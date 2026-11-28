@@ -89,6 +89,11 @@ export interface ProjectGroupDeliverable {
   fileBase64?: string;
   status: "Submitted" | "Verified" | "Needs Review";
   scanFingerprint?: string;
+  studentId?: string;
+  studentName?: string;
+  verificationStatus?: "unverified" | "pending" | "verified" | "flagged" | "needs_review";
+  verificationScore?: number;
+  sha256Hash?: string;
 }
 
 export interface ProjectGroup {

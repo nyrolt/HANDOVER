@@ -13,12 +13,15 @@ import {
   Sparkles,
   Award,
   Crown,
+  Eye,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/services/db";
 import { useAuth } from "@/services/auth";
+import { SubmissionsBulkVerificationModal } from "./SubmissionsBulkVerificationModal";
 import type { ProjectGroup } from "@/types";
 
 export function GroupProjectsManager() {
@@ -47,6 +50,11 @@ export function GroupProjectsManager() {
   // Add member modal
   const [addMemberGroupId, setAddMemberGroupId] = useState<string | null>(null);
   const [studentToAddId, setStudentToAddId] = useState<string>("");
+
+  // Verification & Deliverables Forensics Modal
+  const [selectedProjectForVerification, setSelectedProjectForVerification] =
+    useState<ProjectGroup | null>(null);
+  const [verificationMode, setVerificationMode] = useState<"view" | "scan">("view");
 
   const groups = db.getProjectGroups(selectedSectionId);
   const requests = db.getGroupRequests(selectedSectionId);
@@ -425,35 +433,105 @@ export function GroupProjectsManager() {
                 </div>
               </div>
 
-              {/* Action Bar */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleDeleteGroup(group.id)}
-                  className="h-8 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5 mr-1" />
-                  <span>Delete</span>
-                </Button>
+              {/* Deliverables Stats Summary */}
+              {(() => {
+                const deliverables = group.deliverables || [];
+                const deliverablesCount = deliverables.length;
+                const pendingScanCount = deliverables.filter(
+                  (d) => d.verificationStatus === "unverified" || d.verificationStatus === "pending"
+                ).length;
+                const verifiedCount = deliverables.filter((d) => d.verificationStatus === "verified").length;
+                const needsReviewCount = deliverables.filter(
+                  (d) => d.verificationStatus === "flagged" || d.verificationStatus === "needs_review"
+                ).length;
 
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setEditingGroup(group);
-                    setEditGroupName(group.groupName);
-                    setEditProjectTitle(group.projectTitle);
-                    setEditDescription(group.projectDescription || "");
-                    setEditGuide(group.guide);
-                    setEditMarks(group.projectMarks);
-                    setEditStatus(group.status);
-                  }}
-                  className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-md cursor-pointer"
-                >
-                  <Edit2 className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
-                  <span>Edit Details & Score</span>
-                </Button>
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 bg-slate-50 border border-slate-200/80 rounded-lg text-xs font-mono">
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-sans">
+                        Deliverables
+                      </span>
+                      <span className="font-semibold text-slate-900 text-sm">{deliverablesCount}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-amber-700 uppercase tracking-wider block font-sans">
+                        Pending Scan
+                      </span>
+                      <span className="font-semibold text-amber-700 text-sm">{pendingScanCount}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-emerald-700 uppercase tracking-wider block font-sans">
+                        Verified Files
+                      </span>
+                      <span className="font-semibold text-emerald-700 text-sm">{verifiedCount}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-rose-700 uppercase tracking-wider block font-sans">
+                        Needs Review
+                      </span>
+                      <span className="font-semibold text-rose-700 text-sm">{needsReviewCount}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Action Bar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedProjectForVerification(group);
+                      setVerificationMode("view");
+                    }}
+                    className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-md cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
+                    <span>View Deliverables</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSelectedProjectForVerification(group);
+                      setVerificationMode("scan");
+                    }}
+                    className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-md cursor-pointer shadow-2xs"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-100" />
+                    <span>Scan Project Files</span>
+                  </Button>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-auto">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDeleteGroup(group.id)}
+                    className="h-8 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-1" />
+                    <span>Delete</span>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingGroup(group);
+                      setEditGroupName(group.groupName);
+                      setEditProjectTitle(group.projectTitle);
+                      setEditDescription(group.projectDescription || "");
+                      setEditGuide(group.guide);
+                      setEditMarks(group.projectMarks);
+                      setEditStatus(group.status);
+                    }}
+                    className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-md cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
+                    <span>Edit Details & Score</span>
+                  </Button>
+                </div>
               </div>
             </div>
           ))}
@@ -725,6 +803,16 @@ export function GroupProjectsManager() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Group Project Deliverables & Forensics Modal */}
+      {selectedProjectForVerification && (
+        <SubmissionsBulkVerificationModal
+          projectGroup={selectedProjectForVerification}
+          isOpen={Boolean(selectedProjectForVerification)}
+          initialMode={verificationMode}
+          onClose={() => setSelectedProjectForVerification(null)}
+        />
       )}
     </div>
   );

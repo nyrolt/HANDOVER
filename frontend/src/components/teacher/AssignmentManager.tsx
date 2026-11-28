@@ -8,6 +8,7 @@ import {
   Sparkles,
   CheckCircle2,
   ShieldCheck,
+  Eye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,7 @@ export function AssignmentManager() {
   const [editStatus, setEditStatus] = useState<Assignment["status"]>("Active");
   const [selectedSubmissionsAssignment, setSelectedSubmissionsAssignment] =
     useState<Assignment | null>(null);
+  const [verificationMode, setVerificationMode] = useState<"view" | "scan">("view");
 
   const assignments =
     selectedSectionId === "all" ? db.getAssignments() : db.getAssignments(selectedSectionId);
@@ -186,6 +188,22 @@ export function AssignmentManager() {
             const section = sections.find((s) => s.id === assignment.sectionId);
             const isClosed = assignment.status === "Closed";
 
+            const sectionStudents = assignment.sectionId
+              ? db.getStudents(assignment.sectionId)
+              : db.getStudents();
+            const enrolledCount = sectionStudents.length;
+            const assignmentSubmissions = db.getAssignmentSubmissions(assignment.id);
+            const submittedCount = assignmentSubmissions.length;
+            const verifiedCount = assignmentSubmissions.filter(
+              (s: any) => s.verificationStatus === "Verified" || s.status === "Verified"
+            ).length;
+            const pendingScanCount = assignmentSubmissions.filter(
+              (s: any) =>
+                s.verificationStatus === "Pending" ||
+                s.verificationStatus === "Queued" ||
+                s.status === "Submitted"
+            ).length;
+
             return (
               <div
                 key={assignment.id}
@@ -226,44 +244,88 @@ export function AssignmentManager() {
                   {assignment.description}
                 </p>
 
-                <div className="flex items-center justify-between text-xs text-slate-400 pt-1 border-t border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <span>Created by {assignment.createdBy}</span>
+                {/* Assignment Stats Summary */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 bg-slate-50 border border-slate-200/80 rounded-lg text-xs font-mono">
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-sans">
+                      Total Enrolled
+                    </span>
+                    <span className="font-semibold text-slate-900 text-sm">{enrolledCount}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-sans">
+                      Submitted
+                    </span>
+                    <span className="font-semibold text-slate-900 text-sm">{submittedCount}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-emerald-700 uppercase tracking-wider block font-sans">
+                      Verified
+                    </span>
+                    <span className="font-semibold text-emerald-700 text-sm">{verifiedCount}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-amber-700 uppercase tracking-wider block font-sans">
+                      Pending Scan
+                    </span>
+                    <span className="font-semibold text-amber-700 text-sm">{pendingScanCount}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400 pt-2 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => setSelectedSubmissionsAssignment(assignment)}
-                      className="text-xs h-7 px-2.5 bg-indigo-50/50 hover:bg-indigo-50 border-indigo-200 text-indigo-700 font-medium"
+                      onClick={() => {
+                        setSelectedSubmissionsAssignment(assignment);
+                        setVerificationMode("view");
+                      }}
+                      className="text-xs h-7 px-3 bg-white hover:bg-slate-50 border-slate-200 text-slate-700 font-medium cursor-pointer"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 mr-1 text-indigo-600" />
-                      Submissions & Bulk Verification
+                      <Eye className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
+                      View Submissions
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setSelectedSubmissionsAssignment(assignment);
+                        setVerificationMode("scan");
+                      }}
+                      className="text-xs h-7 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer shadow-2xs"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-100" />
+                      Scan Submissions
                     </Button>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => {
-                        setEditingAssignment(assignment);
-                        setEditTitle(assignment.title);
-                        setEditSubject(assignment.subject);
-                        setEditSectionId(assignment.sectionId);
-                        setEditDeadline(assignment.deadline);
-                        setEditDescription(assignment.description);
-                        setEditStatus(assignment.status);
-                      }}
-                      className="p-1 text-slate-500 hover:text-slate-800 rounded flex items-center gap-1 font-medium transition-colors"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                      Edit
-                    </button>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] text-slate-400">Created by {assignment.createdBy}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          setEditingAssignment(assignment);
+                          setEditTitle(assignment.title);
+                          setEditSubject(assignment.subject);
+                          setEditSectionId(assignment.sectionId);
+                          setEditDeadline(assignment.deadline);
+                          setEditDescription(assignment.description);
+                          setEditStatus(assignment.status);
+                        }}
+                        className="p-1 text-slate-500 hover:text-slate-800 rounded flex items-center gap-1 font-medium transition-colors"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
 
-                    <button
-                      onClick={() => handleDelete(assignment.id)}
-                      className="p-1 text-slate-500 hover:text-rose-600 rounded flex items-center gap-1 font-medium transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Delete
-                    </button>
+                      <button
+                        onClick={() => handleDelete(assignment.id)}
+                        className="p-1 text-slate-500 hover:text-rose-600 rounded flex items-center gap-1 font-medium transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -483,6 +545,7 @@ export function AssignmentManager() {
         <SubmissionsBulkVerificationModal
           assignment={selectedSubmissionsAssignment}
           isOpen={Boolean(selectedSubmissionsAssignment)}
+          initialMode={verificationMode}
           onClose={() => setSelectedSubmissionsAssignment(null)}
         />
       )}

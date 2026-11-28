@@ -15,10 +15,14 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Nitro / Vinxi / TanStack / Vercel
 .output
 .vinxi
 .tanstack/**
 .nitro
+.vercel
+.vercel/
+frontend/.vercel/
 *.local
 
 # Wrangler / Cloudflare

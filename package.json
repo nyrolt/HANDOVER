@@ -8,7 +8,7 @@
     "dev:frontend": "npm run --prefix frontend dev",
     "dev:server": "npm run --prefix server dev",
     "dev:monolith": "vite dev",
-    "build": "npm run --prefix frontend build",
+    "build": "npm run --prefix frontend build && node scripts/prepare-vercel.js",
     "build:dev": "vite build --mode development",
     "preview": "npm run --prefix frontend preview",
     "lint": "eslint .",
