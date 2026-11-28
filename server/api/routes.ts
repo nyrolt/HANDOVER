@@ -276,6 +276,18 @@ export const apiRoutes: RouteDefinition[] = [
   },
   {
     method: "POST",
+    path: "/api/submissions/preflight-scan",
+    middlewares: [authenticate],
+    handler: (req, res) => submissionController.preflightScan(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/v1/submissions/preflight-scan",
+    middlewares: [authenticate],
+    handler: (req, res) => submissionController.preflightScan(req, res),
+  },
+  {
+    method: "POST",
     path: "/api/submissions/:id/review",
     middlewares: [authenticate, requireRole("teacher")],
     handler: (req, res) => submissionController.reviewSubmission(req, res),

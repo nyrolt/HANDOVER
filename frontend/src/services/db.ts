@@ -6,6 +6,7 @@ import type {
   Assignment,
   ProjectGroup,
   ProjectGroupMember,
+  ProjectGroupDeliverable,
   GroupRequest,
   Announcement,
   ActivityLog,
@@ -733,6 +734,51 @@ class CollegeDatabase {
     );
 
     return true;
+  }
+
+  public submitProjectDeliverable(
+    groupId: string,
+    data: Omit<ProjectGroupDeliverable, "id" | "submittedAt">,
+  ): ProjectGroupDeliverable | null {
+    const group = this.state.projectGroups.find((g) => g.id === groupId);
+    if (!group) return null;
+
+    const newDeliverable: ProjectGroupDeliverable = {
+      id: `del-${Date.now()}`,
+      filename: data.filename,
+      fileSize: data.fileSize,
+      fileMimeType: data.fileMimeType,
+      submittedAt: new Date().toISOString(),
+      submittedBy: data.submittedBy,
+      fileBase64: data.fileBase64,
+      status: data.status || "Submitted",
+      scanFingerprint: data.scanFingerprint,
+    };
+
+    const updatedGroups = this.state.projectGroups.map((g) => {
+      if (g.id === groupId) {
+        const existing = g.deliverables || [];
+        return {
+          ...g,
+          deliverables: [newDeliverable, ...existing],
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return g;
+    });
+
+    this.saveState({
+      ...this.state,
+      projectGroups: updatedGroups,
+    });
+
+    this.addActivity(
+      "Project Deliverable Submitted",
+      `Uploaded deliverable "${data.filename}" for group "${group.groupName}".`,
+      "project",
+    );
+
+    return newDeliverable;
   }
 
   // --- Assignments ---

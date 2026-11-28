@@ -9,10 +9,18 @@ import {
   Check,
   Crown,
   Sparkles,
+  FileText,
+  Upload,
+  RefreshCw,
+  FileCheck2,
+  ShieldCheck,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { db } from "@/services/db";
+import { PreflightScanControl } from "@/components/common/PreflightScanControl";
+import type { PreflightScanResult } from "@/services/submissionsApi";
 import type { Student, ProjectGroup, GroupRequest } from "@/types";
 
 interface StudentGroupProjectProps {
@@ -63,10 +71,51 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
   const [submittedNotice, setSubmittedNotice] = useState(false);
   const [searchDirectoryQuery, setSearchDirectoryQuery] = useState("");
 
+  // Project deliverable upload & scan state
+  const [projectDeliverableFile, setProjectDeliverableFile] = useState<File | null>(null);
+  const [projectDeliverableBase64, setProjectDeliverableBase64] = useState("");
+  const [projectScanResult, setProjectScanResult] = useState<PreflightScanResult | null>(null);
+  const [isSubmittingDeliverable, setIsSubmittingDeliverable] = useState(false);
+  const [deliverableSuccessMsg, setDeliverableSuccessMsg] = useState<string | null>(null);
+  const [deliverableErrorMsg, setDeliverableErrorMsg] = useState<string | null>(null);
+  const [, setReloadCount] = useState(0);
+
   // Eligible unassigned classmates in section
   const availableClassmates = sectionStudents.filter(
     (s) => s.id !== student.id && !s.projectGroupId,
   );
+
+  const handleSubmitDeliverable = () => {
+    if (!projectDeliverableFile || !approvedGroup) return;
+    setIsSubmittingDeliverable(true);
+    setDeliverableErrorMsg(null);
+    setDeliverableSuccessMsg(null);
+
+    try {
+      db.submitProjectDeliverable(approvedGroup.id, {
+        filename: projectDeliverableFile.name,
+        fileSize: projectDeliverableFile.size,
+        fileMimeType: projectDeliverableFile.type || "application/octet-stream",
+        submittedBy: student.name,
+        fileBase64: projectDeliverableBase64,
+        status: "Submitted",
+        scanFingerprint: projectScanResult?.fileFingerprint,
+      });
+
+      setDeliverableSuccessMsg(
+        `Successfully submitted project deliverable "${projectDeliverableFile.name}" for your group!`,
+      );
+      setProjectDeliverableFile(null);
+      setProjectDeliverableBase64("");
+      setProjectScanResult(null);
+      setReloadCount((c) => c + 1);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Deliverable submission failed.";
+      setDeliverableErrorMsg(msg);
+    } finally {
+      setIsSubmittingDeliverable(false);
+    }
+  };
 
   const handleTogglePartner = (id: string) => {
     if (selectedPartnerIds.includes(id)) {
@@ -275,6 +324,130 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                 );
               })}
             </div>
+          </div>
+
+          {/* Project Deliverables & Academic Document Submission */}
+          <div className="pt-6 border-t border-slate-100 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900 font-sans flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-blue-600" />
+                  Project Deliverables &amp; Document Submission
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Upload project reports, synopsis, architecture diagrams, or code documentation for
+                  faculty evaluation.
+                </p>
+              </div>
+              <span className="font-mono text-[11px] px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 self-start">
+                Team Submissions Active
+              </span>
+            </div>
+
+            {deliverableSuccessMsg && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{deliverableSuccessMsg}</span>
+                </div>
+                <button
+                  onClick={() => setDeliverableSuccessMsg(null)}
+                  className="text-emerald-700 hover:text-emerald-900 font-bold ml-2 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {deliverableErrorMsg && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{deliverableErrorMsg}</span>
+              </div>
+            )}
+
+            {/* Reusable Preflight Scan & Upload Control */}
+            <PreflightScanControl
+              selectedFile={projectDeliverableFile}
+              fileBase64={projectDeliverableBase64}
+              onFileSelect={(file) => {
+                setProjectDeliverableFile(file);
+                const reader = new FileReader();
+                reader.onload = () => setProjectDeliverableBase64(reader.result as string);
+                reader.readAsDataURL(file);
+              }}
+              onFileRemove={() => {
+                setProjectDeliverableFile(null);
+                setProjectDeliverableBase64("");
+                setProjectScanResult(null);
+              }}
+              projectId={approvedGroup.id}
+              sectionId={approvedGroup.sectionId}
+              allowedFormats={["pdf", "docx", "doc", "txt", "zip", "png", "jpg", "jpeg"]}
+              maxSizeBytes={25 * 1024 * 1024}
+              onScanResultChange={(res) => setProjectScanResult(res)}
+            />
+
+            {/* Submission CTA */}
+            {projectDeliverableFile && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <span className="text-xs text-slate-500 font-mono">
+                  {projectScanResult?.readyToSubmit
+                    ? "✓ Document verified ready for submission"
+                    : "Pre-scan recommended before submission"}
+                </span>
+                <Button
+                  onClick={handleSubmitDeliverable}
+                  disabled={isSubmittingDeliverable}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 font-medium gap-1.5 shadow-xs"
+                >
+                  {isSubmittingDeliverable ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Transmitting Deliverable...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Submit Deliverable for Group</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+
+            {/* Team Submission History / Deliverables List */}
+            {approvedGroup.deliverables && approvedGroup.deliverables.length > 0 && (
+              <div className="space-y-2 pt-2">
+                <div className="text-[11px] font-mono uppercase text-slate-400 font-semibold tracking-wider">
+                  Submitted Deliverables ({approvedGroup.deliverables.length})
+                </div>
+                <div className="space-y-2">
+                  {approvedGroup.deliverables.map((del) => (
+                    <div
+                      key={del.id}
+                      className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">
+                            {del.filename}
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {(del.fileSize / 1024).toFixed(1)} KB · Submitted by {del.submittedBy}{" "}
+                            on {new Date(del.submittedAt).toLocaleDateString()}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] font-medium px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                        Submitted
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       ) : myCreatedRequest ? (

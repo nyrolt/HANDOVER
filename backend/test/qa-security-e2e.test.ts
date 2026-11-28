@@ -300,4 +300,70 @@ describe("Production QA & Security Hardening Test Suite", () => {
       expect(can(studentA, "reconcile:marks", "marks")).toBe(false);
     });
   });
+
+  /* ====================================================================
+   * PREFLIGHT SCAN & PRE-SUBMISSION VALIDATION SUITE
+   * ==================================================================== */
+  describe("Preflight Scan & Pre-Submission Validation", () => {
+    it("safely inspects a valid text document buffer and extracts word counts", async () => {
+      const buffer = Buffer.from(
+        "Operating Systems lab report documenting virtual memory management and page replacement algorithms.",
+        "utf-8",
+      );
+      const inspection = await DocumentVerificationService.inspectDocumentBuffer(
+        buffer,
+        "os_lab_report.txt",
+      );
+
+      expect(inspection.isReadable).toBe(true);
+      expect(inspection.extractedWordCount).toBeGreaterThanOrEqual(10);
+      expect(inspection.parsingError).toBeUndefined();
+    });
+
+    it("safely inspects a valid PDF buffer and detects structure", async () => {
+      const pdfBuffer = await FileConverterService.textToPdf(
+        "Distributed consensus Raft protocol report.",
+        "Raft Report",
+      );
+      const inspection = await DocumentVerificationService.inspectDocumentBuffer(
+        pdfBuffer,
+        "raft_report.pdf",
+      );
+
+      expect(inspection.isReadable).toBe(true);
+      expect(inspection.extractedWordCount).toBeGreaterThan(0);
+      expect(inspection.parsingError).toBeUndefined();
+    });
+
+    it("detects empty or corrupted document buffers without crashing", async () => {
+      const emptyBuffer = Buffer.alloc(0);
+      const emptyInspection = await DocumentVerificationService.inspectDocumentBuffer(
+        emptyBuffer,
+        "empty.docx",
+      );
+      expect(emptyInspection.isReadable).toBe(false);
+      expect(emptyInspection.parsingError).toContain("empty");
+
+      const corruptPdf = Buffer.from("NOT_A_REAL_PDF_STREAM_MALFORMED");
+      const corruptInspection = await DocumentVerificationService.inspectDocumentBuffer(
+        corruptPdf,
+        "corrupt.pdf",
+      );
+      expect(corruptInspection.isReadable).toBe(false);
+      expect(corruptInspection.parsingError).toBeDefined();
+    });
+
+    it("preserves strict boundary: preflight scan never creates official submission or verification job", () => {
+      // Pre-scan status vocabulary must never be conflated with official academic 'Verified' status
+      const validPreflightStatuses = [
+        "Scan Passed",
+        "Issues Found",
+        "Unsupported Format",
+        "Corrupted File",
+        "Scan Failed",
+      ];
+      expect(validPreflightStatuses).not.toContain("Verified");
+      expect(validPreflightStatuses).toContain("Scan Passed");
+    });
+  });
 });

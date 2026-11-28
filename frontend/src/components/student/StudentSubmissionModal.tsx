@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import {
   Upload,
   FileText,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { submissionsApi, SubmissionDetailsResponse } from "@/services/submissionsApi";
+import { PreflightScanControl } from "@/components/common/PreflightScanControl";
 import type { Assignment, Student } from "@/types";
 
 interface StudentSubmissionModalProps {
@@ -36,7 +37,6 @@ export function StudentSubmissionModal({
   const [activeTab, setActiveTab] = useState<"submit" | "converter" | "details">("submit");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileBase64, setFileBase64] = useState<string>("");
-  const [isDragging, setIsDragging] = useState(false);
   const [autoConvert, setAutoConvert] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -54,9 +54,6 @@ export function StudentSubmissionModal({
     extractedText: string;
   } | null>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const converterInputRef = useRef<HTMLInputElement>(null);
-
   if (!isOpen) return null;
 
   const handleFileChange = (file: File) => {
@@ -71,24 +68,6 @@ export function StudentSubmissionModal({
       setErrorMsg("Failed to read file.");
     };
     reader.readAsDataURL(file);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileChange(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
   };
 
   const handleSubmit = async () => {
@@ -277,73 +256,21 @@ export function StudentSubmissionModal({
           {/* TAB 1: UPLOAD & SUBMIT */}
           {activeTab === "submit" && (
             <div className="space-y-4">
-              {/* Drag and Drop Zone */}
-              <div
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
-                  isDragging
-                    ? "border-indigo-500 bg-indigo-50/50 scale-[0.99]"
-                    : "border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300"
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      handleFileChange(e.target.files[0]);
-                    }
-                  }}
-                />
-
-                <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-center mx-auto mb-3 text-slate-700">
-                  <Upload className="w-5 h-5 text-indigo-600" />
-                </div>
-
-                <div className="text-sm font-semibold text-slate-800">
-                  {selectedFile
-                    ? selectedFile.name
-                    : "Click to browse or drag and drop your file here"}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Supports DOCX, PDF, Plain Text, PNG, or JPG up to 25 MB
-                </p>
-              </div>
-
-              {/* Selected File Card */}
-              {selectedFile && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700">
-                      <FileText className="w-4.5 h-4.5" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-slate-800">
-                        {selectedFile.name}
-                      </div>
-                      <div className="text-[11px] text-slate-500 font-mono">
-                        {(selectedFile.size / 1024).toFixed(1)} KB ·{" "}
-                        {selectedFile.type || "Document"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      setSelectedFile(null);
-                      setFileBase64("");
-                    }}
-                    className="p-1 rounded text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
+              {/* Preflight Scan and Upload Control */}
+              <PreflightScanControl
+                selectedFile={selectedFile}
+                fileBase64={fileBase64}
+                onFileSelect={(file) => handleFileChange(file)}
+                onFileRemove={() => {
+                  setSelectedFile(null);
+                  setFileBase64("");
+                }}
+                assignmentId={assignment.id}
+                sectionId={student.sectionId}
+                allowedFormats={["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"]}
+                maxSizeBytes={25 * 1024 * 1024}
+                onOpenConverter={() => setActiveTab("converter")}
+              />
 
               {/* Auto convert checkbox */}
               <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer pt-1">
@@ -411,32 +338,22 @@ export function StudentSubmissionModal({
                 </p>
               </div>
 
-              <div
-                onClick={() => converterInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center cursor-pointer hover:bg-slate-50 transition-colors"
-              >
-                <input
-                  ref={converterInputRef}
-                  type="file"
-                  className="hidden"
-                  accept=".docx,.doc,.txt,.png,.jpg,.jpeg"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      const f = e.target.files[0];
-                      setConverterFile(f);
-                      const r = new FileReader();
-                      r.onload = () => setConverterBase64(r.result as string);
-                      r.readAsDataURL(f);
-                    }
-                  }}
-                />
-                <div className="text-xs font-semibold text-slate-800">
-                  {converterFile
-                    ? converterFile.name
-                    : "Select DOCX, TXT, or Image file to convert"}
-                </div>
-                <div className="text-[11px] text-slate-400 mt-1">Target format: PDF (.pdf)</div>
-              </div>
+              <PreflightScanControl
+                selectedFile={converterFile}
+                fileBase64={converterBase64}
+                onFileSelect={(f) => {
+                  setConverterFile(f);
+                  const r = new FileReader();
+                  r.onload = () => setConverterBase64(r.result as string);
+                  r.readAsDataURL(f);
+                }}
+                onFileRemove={() => {
+                  setConverterFile(null);
+                  setConverterBase64("");
+                }}
+                allowedFormats={["docx", "doc", "txt", "png", "jpg", "jpeg"]}
+                maxSizeBytes={25 * 1024 * 1024}
+              />
 
               {converterFile && (
                 <Button

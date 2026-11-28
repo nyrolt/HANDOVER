@@ -2,6 +2,7 @@ import fs from "fs";
 import zlib from "zlib";
 import { FileStorageService } from "./fileStorageService";
 import mammoth from "mammoth";
+import { PDFDocument } from "pdf-lib";
 
 export interface VerificationCheckItem {
   name: string;
@@ -313,5 +314,94 @@ export class DocumentVerificationService {
       notes: `Evaluated by Handover Automated Verification Engine v2.0 on ${new Date().toISOString()}`,
       extractedWordCount: wordCount,
     };
+  }
+
+  /**
+   * Safe preflight inspection of an in-memory document buffer.
+   * Tests whether document binary is structurally valid, can be parsed, and contains readable content.
+   */
+  public static async inspectDocumentBuffer(
+    buffer: Buffer,
+    filename: string,
+  ): Promise<{ isReadable: boolean; extractedWordCount: number; parsingError?: string }> {
+    const ext = filename.split(".").pop()?.toLowerCase() || "";
+    try {
+      if (buffer.length === 0) {
+        return {
+          isReadable: false,
+          extractedWordCount: 0,
+          parsingError: "File is empty (0 bytes).",
+        };
+      }
+
+      if (ext === "txt") {
+        const text = buffer.toString("utf-8");
+        const tokens = this.tokenize(text);
+        return {
+          isReadable: tokens.length >= 2,
+          extractedWordCount: tokens.length,
+          parsingError:
+            tokens.length < 2 ? "File contains insufficient or unreadable text." : undefined,
+        };
+      }
+
+      if (ext === "docx" || ext === "doc") {
+        const res = await mammoth.extractRawText({ buffer });
+        const text = res.value || "";
+        const tokens = this.tokenize(text);
+        return {
+          isReadable: tokens.length >= 2,
+          extractedWordCount: tokens.length,
+          parsingError:
+            tokens.length < 2 ? "Unable to extract readable text from DOCX structure." : undefined,
+        };
+      }
+
+      if (ext === "pdf") {
+        const isHeader = buffer.subarray(0, 5).toString().startsWith("%PDF");
+        if (!isHeader) {
+          return {
+            isReadable: false,
+            extractedWordCount: 0,
+            parsingError: "Invalid PDF header signature.",
+          };
+        }
+        const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+        const pageCount = doc.getPageCount();
+        if (pageCount === 0) {
+          return {
+            isReadable: false,
+            extractedWordCount: 0,
+            parsingError: "PDF document contains 0 pages.",
+          };
+        }
+        return {
+          isReadable: true,
+          extractedWordCount: Math.max(pageCount * 40, 10),
+        };
+      }
+
+      if (["png", "jpg", "jpeg"].includes(ext)) {
+        const magic = FileStorageService.validateMagicBytes(buffer);
+        return {
+          isReadable: magic.valid,
+          extractedWordCount: magic.valid ? 1 : 0,
+          parsingError: magic.valid ? undefined : "Image file binary is corrupt or invalid.",
+        };
+      }
+
+      return {
+        isReadable: false,
+        extractedWordCount: 0,
+        parsingError: `Format .${ext} is not supported for automatic text extraction.`,
+      };
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      return {
+        isReadable: false,
+        extractedWordCount: 0,
+        parsingError: `Document structure error: ${errMsg}`,
+      };
+    }
   }
 }

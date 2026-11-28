@@ -80,7 +80,47 @@ export interface ConversionResponse {
   extractedText: string;
 }
 
+export interface PreflightScanResult {
+  fileFingerprint: string;
+  filename: string;
+  fileSize: number;
+  detectedMimeType: string;
+  isFormatSupported: boolean;
+  status: "Scan Passed" | "Issues Found" | "Unsupported Format" | "Corrupted File" | "Scan Failed";
+  readyToSubmit: boolean;
+  contextType: "assignment" | "project" | "general";
+  assignmentTitle: string;
+  checks: {
+    integrity: { passed: boolean; label: string; message: string };
+    format: { passed: boolean; label: string; message: string; supportedFormats: string[] };
+    size: { passed: boolean; label: string; message: string; maxSizeBytes: number };
+    readability: {
+      passed: boolean;
+      label: string;
+      message: string;
+      extractedWordCount: number;
+    };
+    requirements: { passed: boolean; label: string; message: string };
+  };
+  summary: string;
+  recommendations: string[];
+  canConvert: boolean;
+}
+
 export const submissionsApi = {
+  /**
+   * Preflight scan: Validates file integrity, format, readability, and guidelines before submission
+   */
+  async preflightScan(payload: {
+    filename: string;
+    fileBase64: string;
+    assignmentId?: string;
+    projectId?: string;
+    sectionId?: string;
+  }): Promise<ApiResponse<{ scanResult: PreflightScanResult }>> {
+    return api.post("/api/submissions/preflight-scan", payload);
+  },
+
   /**
    * Submit an assignment with file
    */

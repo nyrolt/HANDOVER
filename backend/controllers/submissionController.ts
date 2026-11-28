@@ -6,6 +6,7 @@ import { FileStorageService } from "../../server/services/fileStorageService";
 import { FileConverterService } from "../../server/services/fileConverterService";
 import { VerificationQueueService } from "../../server/services/verificationQueueService";
 import { NotificationService } from "../../server/services/notificationService";
+import { DocumentVerificationService } from "../../server/services/documentVerificationService";
 import { db } from "../db/database";
 import crypto from "crypto";
 import fs from "fs";
@@ -538,6 +539,216 @@ export class SubmissionController {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Review submission failed";
       return res.status(500).json({ success: false, error: msg });
+    }
+  }
+
+  /**
+   * Preflight scan: Validates file integrity, format, readability, and guidelines
+   * before submission. Does NOT create official submission records, does NOT trigger
+   * official teacher verification queues, and cleans up all temporary buffers in-memory.
+   */
+  async preflightScan(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user as User;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+
+      // Check student authorization
+      const student =
+        db.getStudentByUserId(user.id) ||
+        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+
+      if (!student && user.role !== "student" && user.role !== "admin") {
+        return res
+          .status(403)
+          .json({ success: false, error: "Only enrolled students can perform preflight scans." });
+      }
+
+      const body = req.body as {
+        filename: string;
+        fileBase64: string;
+        assignmentId?: string;
+        projectId?: string;
+        sectionId?: string;
+      };
+
+      if (!body.filename || !body.fileBase64) {
+        return res.status(400).json({
+          success: false,
+          error: "Missing required parameters: filename and fileBase64 are required.",
+        });
+      }
+
+      // Safe base64 decoding
+      const cleanBase64 = body.fileBase64.replace(/^data:[^;]+;base64,/, "");
+      const buffer = Buffer.from(cleanBase64, "base64");
+
+      // 1. Check size limit (25MB safety boundary)
+      const maxAllowedSize = 25 * 1024 * 1024;
+      const fileSize = buffer.length;
+
+      // Calculate SHA-256 fingerprint for association with exact file
+      const fileFingerprint = crypto.createHash("sha256").update(buffer).digest("hex");
+
+      // Extract extension
+      const ext = body.filename.split(".").pop()?.toLowerCase() || "";
+
+      // 2. Validate magic bytes and MIME
+      const magic = FileStorageService.validateMagicBytes(buffer);
+      const detectedMime = magic.detectedMime;
+
+      // 3. Assignment or Project context check
+      const allowedFormats = ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"];
+      let assignmentTitle = "Academic Document";
+      let contextType: "assignment" | "project" | "general" = "general";
+
+      if (body.assignmentId) {
+        const assignment = db.getAssignments().find((a) => a.id === body.assignmentId);
+        if (assignment) {
+          contextType = "assignment";
+          assignmentTitle = assignment.title;
+          if (student && assignment.sectionId && assignment.sectionId !== student.sectionId) {
+            return res.status(403).json({
+              success: false,
+              error:
+                "Forbidden: You are not enrolled in the section for this coursework assignment.",
+            });
+          }
+        }
+      } else if (body.projectId) {
+        const project = db.getProjectGroups().find((p) => p.id === body.projectId);
+        if (project) {
+          contextType = "project";
+          assignmentTitle = project.projectTitle;
+          if (student) {
+            const isMember = project.members.some(
+              (m) => m.studentId === student.id || m.rollNumber === student.rollNumber,
+            );
+            if (!isMember && user.role !== "admin") {
+              return res.status(403).json({
+                success: false,
+                error: "Forbidden: You are not an authorized member of this project group.",
+              });
+            }
+          }
+        }
+      }
+
+      // Check format allowed
+      const isFormatSupported = allowedFormats.includes(ext);
+
+      // 4. File integrity check (magic bytes + non-empty)
+      const isIntegrityPassed = magic.valid && fileSize > 50;
+
+      // 5. File size check
+      const isSizePassed = fileSize > 0 && fileSize <= maxAllowedSize;
+
+      // 6. Document readability inspection
+      const inspection = await DocumentVerificationService.inspectDocumentBuffer(
+        buffer,
+        body.filename,
+      );
+      const isReadable = inspection.isReadable;
+      const extractedWordCount = inspection.extractedWordCount;
+      const parsingError = inspection.parsingError;
+
+      // 7. Requirements check
+      const isRequirementsPassed = isFormatSupported && isSizePassed;
+
+      // Overall status determination
+      let status:
+        "Scan Passed" | "Issues Found" | "Unsupported Format" | "Corrupted File" | "Scan Failed" =
+        "Scan Passed";
+      const recommendations: string[] = [];
+
+      if (!isFormatSupported) {
+        status = "Unsupported Format";
+        recommendations.push(
+          `The file format .${ext.toUpperCase()} is not accepted. Please convert it to PDF or DOCX using the integrated converter tool.`,
+        );
+      } else if (!isIntegrityPassed || !isReadable) {
+        status = "Corrupted File";
+        recommendations.push(
+          parsingError ||
+            "The file appears damaged, empty, or unreadable. Please re-export or save the document as a clean PDF/DOCX.",
+        );
+      } else if (!isSizePassed) {
+        status = "Issues Found";
+        recommendations.push(
+          `File size (${(fileSize / (1024 * 1024)).toFixed(1)} MB) exceeds the maximum limit of 25 MB.`,
+        );
+      } else {
+        status = "Scan Passed";
+      }
+
+      const readyToSubmit = status === "Scan Passed";
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          scanResult: {
+            fileFingerprint,
+            filename: body.filename,
+            fileSize,
+            detectedMimeType: detectedMime,
+            isFormatSupported,
+            status,
+            readyToSubmit,
+            contextType,
+            assignmentTitle,
+            checks: {
+              integrity: {
+                passed: isIntegrityPassed,
+                label: "File Integrity",
+                message: isIntegrityPassed
+                  ? `Valid binary signature detected (${detectedMime})`
+                  : "Invalid binary signature or empty file.",
+              },
+              format: {
+                passed: isFormatSupported,
+                label: "File Format",
+                message: isFormatSupported
+                  ? `Format .${ext.toUpperCase()} is supported`
+                  : `Format .${ext.toUpperCase()} is unsupported`,
+                supportedFormats: allowedFormats,
+              },
+              size: {
+                passed: isSizePassed,
+                label: "File Size",
+                message: `${(fileSize / 1024).toFixed(1)} KB (within 25 MB limit)`,
+                maxSizeBytes: maxAllowedSize,
+              },
+              readability: {
+                passed: isReadable,
+                label: "Document Readability",
+                message: isReadable
+                  ? `Document content successfully parsed (${extractedWordCount} words/indicators)`
+                  : parsingError || "Unable to extract readable content from document.",
+                extractedWordCount,
+              },
+              requirements: {
+                passed: isRequirementsPassed,
+                label: "Submission Requirements",
+                message: isRequirementsPassed
+                  ? "Meets all preliminary submission criteria."
+                  : "Does not meet basic submission guidelines.",
+              },
+            },
+            summary: readyToSubmit
+              ? "Ready to Submit. All preliminary file guidelines and integrity checks passed."
+              : `Preliminary issues detected: ${recommendations[0] || "Please review the file guidelines."}`,
+            recommendations,
+            canConvert: ["docx", "doc", "txt", "png", "jpg", "jpeg"].includes(ext),
+          },
+        },
+      });
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      return res.status(500).json({
+        success: false,
+        error: `Preflight scan failed: ${errMsg}`,
+      });
     }
   }
 }

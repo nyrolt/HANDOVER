@@ -79,6 +79,18 @@ export interface ProjectGroupMember {
   role: "Leader" | "Member";
 }
 
+export interface ProjectGroupDeliverable {
+  id: string;
+  filename: string;
+  fileSize: number;
+  fileMimeType: string;
+  submittedAt: string;
+  submittedBy: string;
+  fileBase64?: string;
+  status: "Submitted" | "Verified" | "Needs Review";
+  scanFingerprint?: string;
+}
+
 export interface ProjectGroup {
   id: string;
   groupName: string;
@@ -92,6 +104,7 @@ export interface ProjectGroup {
   maxProjectMarks: number;
   approvedBy: string;
   members: ProjectGroupMember[];
+  deliverables?: ProjectGroupDeliverable[];
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null | undefined;
