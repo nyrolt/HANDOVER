@@ -438,11 +438,15 @@ export function GroupProjectsManager() {
                 const deliverables = group.deliverables || [];
                 const deliverablesCount = deliverables.length;
                 const pendingScanCount = deliverables.filter(
-                  (d) => d.verificationStatus === "unverified" || d.verificationStatus === "pending"
+                  (d) =>
+                    d.verificationStatus === "unverified" || d.verificationStatus === "pending",
                 ).length;
-                const verifiedCount = deliverables.filter((d) => d.verificationStatus === "verified").length;
+                const verifiedCount = deliverables.filter(
+                  (d) => d.verificationStatus === "verified",
+                ).length;
                 const needsReviewCount = deliverables.filter(
-                  (d) => d.verificationStatus === "flagged" || d.verificationStatus === "needs_review"
+                  (d) =>
+                    d.verificationStatus === "flagged" || d.verificationStatus === "needs_review",
                 ).length;
 
                 return (
@@ -451,25 +455,33 @@ export function GroupProjectsManager() {
                       <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-sans">
                         Deliverables
                       </span>
-                      <span className="font-semibold text-slate-900 text-sm">{deliverablesCount}</span>
+                      <span className="font-semibold text-slate-900 text-sm">
+                        {deliverablesCount}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-amber-700 uppercase tracking-wider block font-sans">
                         Pending Scan
                       </span>
-                      <span className="font-semibold text-amber-700 text-sm">{pendingScanCount}</span>
+                      <span className="font-semibold text-amber-700 text-sm">
+                        {pendingScanCount}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-emerald-700 uppercase tracking-wider block font-sans">
                         Verified Files
                       </span>
-                      <span className="font-semibold text-emerald-700 text-sm">{verifiedCount}</span>
+                      <span className="font-semibold text-emerald-700 text-sm">
+                        {verifiedCount}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-rose-700 uppercase tracking-wider block font-sans">
                         Needs Review
                       </span>
-                      <span className="font-semibold text-rose-700 text-sm">{needsReviewCount}</span>
+                      <span className="font-semibold text-rose-700 text-sm">
+                        {needsReviewCount}
+                      </span>
                     </div>
                   </div>
                 );

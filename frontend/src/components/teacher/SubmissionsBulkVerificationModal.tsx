@@ -85,9 +85,7 @@ export function SubmissionsBulkVerificationModal({
         if (res.success && res.data) {
           setSubmissions(res.data);
           // By default, pre-select unverified submissions for quick scanning
-          const unverified = res.data
-            .filter((s) => s.status !== "Verified")
-            .map((s) => s.id);
+          const unverified = res.data.filter((s) => s.status !== "Verified").map((s) => s.id);
           setSelectedSubIds(unverified);
         }
       } else if (projectGroup) {
@@ -96,9 +94,7 @@ export function SubmissionsBulkVerificationModal({
         let groupSubs: SubmissionDetailsResponse[] = [];
         if (res.success && res.data) {
           const memberIds = new Set(projectGroup.members.map((m) => m.studentId));
-          groupSubs = res.data.filter((s) =>
-            memberIds.has(s.student_id || s.studentId || ""),
-          );
+          groupSubs = res.data.filter((s) => memberIds.has(s.student_id || s.studentId || ""));
         }
 
         // Also map any group deliverables stored locally on the project group
@@ -121,7 +117,8 @@ export function SubmissionsBulkVerificationModal({
             file_mime_type: d.fileMimeType,
             sha256_hash: d.sha256Hash || "sha256-" + d.id,
             verification_status: d.verificationStatus === "verified" ? "PASS" : "PENDING",
-            verification_score: d.verificationScore || (d.verificationStatus === "verified" ? 98 : 0),
+            verification_score:
+              d.verificationScore || (d.verificationStatus === "verified" ? 98 : 0),
             flag_count: d.verificationStatus === "flagged" ? 1 : 0,
             forensic_analysis: {
               similarityScore: d.verificationScore ? 100 - d.verificationScore : 4.2,
@@ -131,7 +128,11 @@ export function SubmissionsBulkVerificationModal({
                 { page: 1, textChangeRatio: 0.02, fontConsistency: "Consistent", status: "Clean" },
               ],
               imageForensics: [
-                { filename: "figure1.png", perceptualHash: "ph-98218731", modificationStatus: "Original" },
+                {
+                  filename: "figure1.png",
+                  perceptualHash: "ph-98218731",
+                  modificationStatus: "Original",
+                },
               ],
               documentMetadata: {
                 producer: "Modern Document Engine",
@@ -148,9 +149,7 @@ export function SubmissionsBulkVerificationModal({
         }
 
         setSubmissions(groupSubs);
-        const unverified = groupSubs
-          .filter((s) => s.status !== "Verified")
-          .map((s) => s.id);
+        const unverified = groupSubs.filter((s) => s.status !== "Verified").map((s) => s.id);
         setSelectedSubIds(unverified);
       }
     } catch {
@@ -309,9 +308,7 @@ export function SubmissionsBulkVerificationModal({
                 {totalCount} Total Submissions
               </span>
             </div>
-            <h2 className="text-xl font-serif font-semibold text-slate-900 mt-2">
-              {contextTitle}
-            </h2>
+            <h2 className="text-xl font-serif font-semibold text-slate-900 mt-2">{contextTitle}</h2>
             <p className="text-xs text-slate-500 mt-0.5">{contextSubtitle}</p>
           </div>
 

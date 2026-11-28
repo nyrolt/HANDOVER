@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/services/db";
 import { useAuth } from "@/services/auth";
 import { SubmissionsBulkVerificationModal } from "./SubmissionsBulkVerificationModal";
-import type { Assignment } from "@/types";
+import type { Assignment, AssignmentSubmission } from "@/types";
 
 export function AssignmentManager() {
   const { user } = useAuth();
@@ -195,13 +195,14 @@ export function AssignmentManager() {
             const assignmentSubmissions = db.getAssignmentSubmissions(assignment.id);
             const submittedCount = assignmentSubmissions.length;
             const verifiedCount = assignmentSubmissions.filter(
-              (s: any) => s.verificationStatus === "Verified" || s.status === "Verified"
+              (s: AssignmentSubmission) =>
+                s.verificationStatus === "Verified" || s.status === "Verified",
             ).length;
             const pendingScanCount = assignmentSubmissions.filter(
-              (s: any) =>
+              (s: AssignmentSubmission) =>
                 s.verificationStatus === "Pending" ||
                 s.verificationStatus === "Queued" ||
-                s.status === "Submitted"
+                s.status === "Submitted",
             ).length;
 
             return (
@@ -300,7 +301,9 @@ export function AssignmentManager() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-[11px] text-slate-400">Created by {assignment.createdBy}</span>
+                    <span className="text-[11px] text-slate-400">
+                      Created by {assignment.createdBy}
+                    </span>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => {

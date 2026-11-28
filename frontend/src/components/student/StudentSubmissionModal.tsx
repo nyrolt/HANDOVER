@@ -87,6 +87,8 @@ export function StudentSubmissionModal({
     try {
       const res = await submissionsApi.submitAssignment({
         assignmentId: assignment.id,
+        assignmentTitle: assignment.title,
+        assignmentDeadline: assignment.deadline,
         sectionId: student.sectionId,
         filename: selectedFile.name,
         fileBase64,
@@ -266,6 +268,8 @@ export function StudentSubmissionModal({
                   setFileBase64("");
                 }}
                 assignmentId={assignment.id}
+                assignmentTitle={assignment.title}
+                assignmentDeadline={assignment.deadline}
                 sectionId={student.sectionId}
                 allowedFormats={["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"]}
                 maxSizeBytes={25 * 1024 * 1024}

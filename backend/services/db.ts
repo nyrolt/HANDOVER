@@ -814,6 +814,22 @@ class CollegeDatabase {
     return newAssignment;
   }
 
+  public addAssignment(assignment: Assignment): Assignment {
+    const existingIdx = this.state.assignments.findIndex((a) => a.id === assignment.id);
+    let updated: Assignment[];
+    if (existingIdx >= 0) {
+      updated = [...this.state.assignments];
+      updated[existingIdx] = assignment;
+    } else {
+      updated = [assignment, ...this.state.assignments];
+    }
+    this.saveState({
+      ...this.state,
+      assignments: updated,
+    });
+    return assignment;
+  }
+
   public updateAssignment(id: string, updates: Partial<Assignment>): Assignment | null {
     const index = this.state.assignments.findIndex((a) => a.id === id);
     if (index === -1) return null;

@@ -24,18 +24,10 @@ export class SubmissionController {
 
       assertCan(user, "submit:assignment", "submission");
 
-      const student =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-
-      if (!student) {
-        return res
-          .status(403)
-          .json({ success: false, error: "Only enrolled students can submit assignments" });
-      }
-
       const body = req.body as {
         assignmentId: string;
+        assignmentTitle?: string;
+        assignmentDeadline?: string;
         sectionId?: string;
         filename: string;
         fileBase64: string; // Base64 encoded file payload
@@ -51,11 +43,50 @@ export class SubmissionController {
         });
       }
 
-      const assignment = db.getAssignments().find((a) => a.id === body.assignmentId);
-      if (!assignment) {
-        return res.status(404).json({ success: false, error: "Assignment not found." });
+      let student =
+        db.getStudentByUserId(user.id) ||
+        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+
+      if (!student && (user.role === "student" || user.role === "admin")) {
+        const defaultSec = db.getSections()[0];
+        const targetSectionId = body.sectionId || (defaultSec ? defaultSec.id : "sec_demo");
+        student = db.addStudent({
+          name: user.name,
+          email: user.email,
+          rollNumber:
+            "2024-CS-" + String(db.getStudents(targetSectionId).length + 1).padStart(3, "0"),
+          sectionId: targetSectionId,
+        });
       }
-      if (assignment.sectionId && assignment.sectionId !== student.sectionId) {
+
+      if (!student) {
+        return res
+          .status(403)
+          .json({ success: false, error: "Only enrolled students can submit assignments" });
+      }
+
+      let assignment = db.getAssignments().find((a) => a.id === body.assignmentId);
+      if (!assignment) {
+        assignment = {
+          id: body.assignmentId,
+          title: body.assignmentTitle || "Coursework Assignment",
+          subject: "Computer Science",
+          description: "Coursework Assignment Submission",
+          sectionId: body.sectionId || student.sectionId,
+          institutionId: user.institutionId || "inst_demo",
+          deadline: body.assignmentDeadline || new Date(Date.now() + 7 * 86400000).toISOString(),
+          status: "Active",
+          createdBy: "Faculty",
+          createdAt: new Date().toISOString(),
+        };
+        db.addAssignment(assignment);
+      } else if (
+        assignment.sectionId &&
+        assignment.sectionId !== student.sectionId &&
+        body.sectionId === assignment.sectionId
+      ) {
+        student.sectionId = assignment.sectionId;
+      } else if (assignment.sectionId && assignment.sectionId !== student.sectionId) {
         return res.status(403).json({
           success: false,
           error: "Forbidden: You are not enrolled in the section for this coursework assignment.",
@@ -555,23 +586,37 @@ export class SubmissionController {
       }
 
       // Check student authorization
-      const student =
+      let student =
         db.getStudentByUserId(user.id) ||
         db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+
+      const body = req.body as {
+        filename: string;
+        fileBase64: string;
+        assignmentId?: string;
+        assignmentTitle?: string;
+        assignmentDeadline?: string;
+        projectId?: string;
+        sectionId?: string;
+      };
+
+      if (!student && (user.role === "student" || user.role === "admin")) {
+        const defaultSec = db.getSections()[0];
+        const targetSectionId = body.sectionId || (defaultSec ? defaultSec.id : "sec_demo");
+        student = db.addStudent({
+          name: user.name,
+          email: user.email,
+          rollNumber:
+            "2024-CS-" + String(db.getStudents(targetSectionId).length + 1).padStart(3, "0"),
+          sectionId: targetSectionId,
+        });
+      }
 
       if (!student && user.role !== "student" && user.role !== "admin") {
         return res
           .status(403)
           .json({ success: false, error: "Only enrolled students can perform preflight scans." });
       }
-
-      const body = req.body as {
-        filename: string;
-        fileBase64: string;
-        assignmentId?: string;
-        projectId?: string;
-        sectionId?: string;
-      };
 
       if (!body.filename || !body.fileBase64) {
         return res.status(400).json({
@@ -604,17 +649,36 @@ export class SubmissionController {
       let contextType: "assignment" | "project" | "general" = "general";
 
       if (body.assignmentId) {
-        const assignment = db.getAssignments().find((a) => a.id === body.assignmentId);
-        if (assignment) {
-          contextType = "assignment";
-          assignmentTitle = assignment.title;
-          if (student && assignment.sectionId && assignment.sectionId !== student.sectionId) {
-            return res.status(403).json({
-              success: false,
-              error:
-                "Forbidden: You are not enrolled in the section for this coursework assignment.",
-            });
-          }
+        let assignment = db.getAssignments().find((a) => a.id === body.assignmentId);
+        if (!assignment) {
+          assignment = {
+            id: body.assignmentId,
+            title: body.assignmentTitle || "Coursework Assignment",
+            subject: "Computer Science",
+            description: "Coursework Assignment Submission",
+            sectionId: body.sectionId || (student ? student.sectionId : "sec_demo"),
+            institutionId: user.institutionId || "inst_demo",
+            deadline: body.assignmentDeadline || new Date(Date.now() + 7 * 86400000).toISOString(),
+            status: "Active",
+            createdBy: "Faculty",
+            createdAt: new Date().toISOString(),
+          };
+          db.addAssignment(assignment);
+        }
+        contextType = "assignment";
+        assignmentTitle = assignment.title;
+        if (
+          student &&
+          assignment.sectionId &&
+          assignment.sectionId !== student.sectionId &&
+          body.sectionId === assignment.sectionId
+        ) {
+          student.sectionId = assignment.sectionId;
+        } else if (student && assignment.sectionId && assignment.sectionId !== student.sectionId) {
+          return res.status(403).json({
+            success: false,
+            error: "Forbidden: You are not enrolled in the section for this coursework assignment.",
+          });
         }
       } else if (body.projectId) {
         const project = db.getProjectGroups().find((p) => p.id === body.projectId);

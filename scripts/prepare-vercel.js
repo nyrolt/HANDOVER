@@ -26,7 +26,9 @@ function copyDirSync(src, dest) {
 try {
   // 1. Move/Copy frontend/.vercel/output to repo root .vercel/output for Vercel Build Output API v3
   if (fs.existsSync(frontendVercelOutput)) {
-    console.log(`[prepare-vercel] Syncing Build Output API from ${frontendVercelOutput} to ${rootVercelOutput}`);
+    console.log(
+      `[prepare-vercel] Syncing Build Output API from ${frontendVercelOutput} to ${rootVercelOutput}`,
+    );
     copyDirSync(frontendVercelOutput, rootVercelOutput);
   }
 

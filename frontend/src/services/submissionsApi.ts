@@ -115,6 +115,8 @@ export const submissionsApi = {
     filename: string;
     fileBase64: string;
     assignmentId?: string;
+    assignmentTitle?: string;
+    assignmentDeadline?: string;
     projectId?: string;
     sectionId?: string;
   }): Promise<ApiResponse<{ scanResult: PreflightScanResult }>> {
@@ -126,6 +128,8 @@ export const submissionsApi = {
    */
   async submitAssignment(payload: {
     assignmentId: string;
+    assignmentTitle?: string;
+    assignmentDeadline?: string;
     sectionId?: string;
     filename: string;
     fileBase64: string;

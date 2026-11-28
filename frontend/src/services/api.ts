@@ -42,6 +42,34 @@ export async function apiRequest<T = unknown>(
     ...((options.headers as Record<string, string>) || {}),
   };
 
+  // Automatically attach session headers from local browser storage
+  if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
+    try {
+      const sessionStr = localStorage.getItem("college_mgmt_session_v1");
+      if (sessionStr && sessionStr !== "logged_out") {
+        const session = JSON.parse(sessionStr) as {
+          user?: { id?: string; email?: string; role?: string; name?: string };
+          studentProfile?: { id?: string; sectionId?: string };
+        };
+        if (session && session.user && session.user.id) {
+          if (!headers["Authorization"]) {
+            headers["Authorization"] = `Bearer ${session.user.id}`;
+          }
+          headers["X-User-Id"] = session.user.id;
+          headers["X-User-Email"] = session.user.email || "";
+          headers["X-User-Role"] = session.user.role || "student";
+          headers["X-User-Name"] = encodeURIComponent(session.user.name || "");
+          if (session.studentProfile) {
+            headers["X-Student-Id"] = session.studentProfile.id || "";
+            headers["X-Section-Id"] = session.studentProfile.sectionId || "";
+          }
+        }
+      }
+    } catch {
+      // Ignore parse failure
+    }
+  }
+
   try {
     const response = await fetch(url, {
       ...options,

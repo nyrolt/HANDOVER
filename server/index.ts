@@ -22,7 +22,18 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "X-Requested-With"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-CSRF-Token",
+      "X-Requested-With",
+      "X-User-Id",
+      "X-User-Email",
+      "X-User-Role",
+      "X-User-Name",
+      "X-Section-Id",
+      "X-Student-Id",
+    ],
   }),
 );
 

@@ -23,6 +23,8 @@ export interface PreflightScanControlProps {
   onFileSelect: (file: File) => void;
   onFileRemove: () => void;
   assignmentId?: string;
+  assignmentTitle?: string;
+  assignmentDeadline?: string;
   projectId?: string;
   sectionId?: string;
   allowedFormats?: string[];
@@ -38,6 +40,8 @@ export function PreflightScanControl({
   onFileSelect,
   onFileRemove,
   assignmentId,
+  assignmentTitle,
+  assignmentDeadline,
   projectId,
   sectionId,
   allowedFormats = ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"],
@@ -80,6 +84,8 @@ export function PreflightScanControl({
         filename: selectedFile.name,
         fileBase64,
         assignmentId,
+        assignmentTitle,
+        assignmentDeadline,
         projectId,
         sectionId,
       });
