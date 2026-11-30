@@ -90,6 +90,11 @@ export function StudentSubmissionModal({
         assignmentTitle: assignment.title,
         assignmentDeadline: assignment.deadline,
         sectionId: student.sectionId,
+        studentId: student.id,
+        studentName: student.name,
+        studentEmail: student.email,
+        studentRollNumber: student.rollNumber,
+        userId: student.userId,
         filename: selectedFile.name,
         fileBase64,
         autoConvertDocx: autoConvert,
@@ -271,6 +276,10 @@ export function StudentSubmissionModal({
                 assignmentTitle={assignment.title}
                 assignmentDeadline={assignment.deadline}
                 sectionId={student.sectionId}
+                studentId={student.id}
+                studentName={student.name}
+                studentEmail={student.email}
+                userId={student.userId}
                 allowedFormats={["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"]}
                 maxSizeBytes={25 * 1024 * 1024}
                 onOpenConverter={() => setActiveTab("converter")}

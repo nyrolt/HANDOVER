@@ -292,6 +292,18 @@ export const apiRoutes: RouteDefinition[] = [
     middlewares: [authenticate, requireRole("teacher")],
     handler: (req, res) => submissionController.reviewSubmission(req, res),
   },
+  {
+    method: "GET",
+    path: "/api/submissions/:id/forensics",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => submissionController.inspectForensics(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/submissions/:id/forensics",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => submissionController.inspectForensics(req, res),
+  },
 
   // --- VERIFICATION QUEUE & BATCH ROUTES ---
   {

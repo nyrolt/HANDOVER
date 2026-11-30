@@ -8,6 +8,26 @@ import type {
   Notification,
 } from "@/types";
 
+export interface EditPredictionData {
+  isEdited: boolean;
+  prediction: "EDITED" | "ORIGINAL";
+  confidence: number;
+  summary: string;
+  author: string;
+  lastModifiedBy: string;
+  authorMismatch: boolean;
+  revisionCount: number;
+  totalEditingTimeMinutes: number | null;
+  editIndicators: string[];
+}
+
+export interface PythonForensicsResponse {
+  editPrediction?: EditPredictionData;
+  metadata?: Record<string, Record<string, unknown>>;
+  signals?: Array<{ category: string; signal: string; points: number; details: string }>;
+  [key: string]: unknown;
+}
+
 export interface SubmissionDetailsResponse extends Partial<AssignmentSubmission> {
   id: string;
   assignmentId?: string;
@@ -46,6 +66,8 @@ export interface SubmissionDetailsResponse extends Partial<AssignmentSubmission>
     matchedStudentName?: string;
     flagged: boolean;
   };
+  edit_prediction?: EditPredictionData;
+  forensic_analysis?: Record<string, unknown>;
   verification_summary?: string;
   verification_notes?: string;
 }
@@ -119,6 +141,10 @@ export const submissionsApi = {
     assignmentDeadline?: string;
     projectId?: string;
     sectionId?: string;
+    studentId?: string;
+    studentName?: string;
+    studentEmail?: string;
+    userId?: string;
   }): Promise<ApiResponse<{ scanResult: PreflightScanResult }>> {
     return api.post("/api/submissions/preflight-scan", payload);
   },
@@ -131,6 +157,11 @@ export const submissionsApi = {
     assignmentTitle?: string;
     assignmentDeadline?: string;
     sectionId?: string;
+    studentId?: string;
+    studentName?: string;
+    studentEmail?: string;
+    studentRollNumber?: string;
+    userId?: string;
     filename: string;
     fileBase64: string;
     autoConvertDocx?: boolean;
@@ -176,6 +207,13 @@ export const submissionsApi = {
     payload: { status: "Approved" | "Rejected" | "Resubmission Requested"; reviewNotes?: string },
   ): Promise<ApiResponse<AssignmentSubmission>> {
     return api.post(`/api/submissions/${id}/review`, payload);
+  },
+
+  /**
+   * Run or retrieve deep Python forensics & edit prediction
+   */
+  async getSubmissionForensics(id: string): Promise<ApiResponse<PythonForensicsResponse>> {
+    return api.post(`/api/submissions/${id}/forensics`);
   },
 
   /**

@@ -27,6 +27,10 @@ export interface PreflightScanControlProps {
   assignmentDeadline?: string;
   projectId?: string;
   sectionId?: string;
+  studentId?: string;
+  studentName?: string;
+  studentEmail?: string;
+  userId?: string;
   allowedFormats?: string[];
   maxSizeBytes?: number;
   onScanResultChange?: (result: PreflightScanResult | null) => void;
@@ -44,6 +48,10 @@ export function PreflightScanControl({
   assignmentDeadline,
   projectId,
   sectionId,
+  studentId,
+  studentName,
+  studentEmail,
+  userId,
   allowedFormats = ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"],
   maxSizeBytes = 25 * 1024 * 1024,
   onScanResultChange,
@@ -88,6 +96,10 @@ export function PreflightScanControl({
         assignmentDeadline,
         projectId,
         sectionId,
+        studentId,
+        studentName,
+        studentEmail,
+        userId,
       });
 
       if (res.success && res.data?.scanResult) {

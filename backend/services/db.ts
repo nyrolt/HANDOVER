@@ -12,6 +12,7 @@ import type {
   GroupRequest,
   Announcement,
   ActivityLog,
+  AssignmentSubmission,
 } from "../models/types";
 
 const STORAGE_KEY = "handover_academic_system_v2";
@@ -29,6 +30,7 @@ export interface DatabaseState {
   groupRequests: GroupRequest[];
   announcements: Announcement[];
   activityLogs: ActivityLog[];
+  submissions?: AssignmentSubmission[];
 }
 
 export const INITIAL_DEMO_DATA: DatabaseState = {
@@ -41,6 +43,7 @@ export const INITIAL_DEMO_DATA: DatabaseState = {
   groupRequests: [],
   announcements: [],
   activityLogs: [],
+  submissions: [],
 };
 
 class CollegeDatabase {
@@ -774,6 +777,30 @@ class CollegeDatabase {
   }
 
   // --- Assignments ---
+  public getAssignmentSubmissions(assignmentId?: string): AssignmentSubmission[] {
+    const list = this.state.submissions || [];
+    if (assignmentId) {
+      return list.filter((s) => s.assignmentId === assignmentId);
+    }
+    return list;
+  }
+
+  public recordAssignmentSubmission(submission: AssignmentSubmission): void {
+    const currentSubmissions = this.state.submissions || [];
+    const idx = currentSubmissions.findIndex((s) => s.id === submission.id);
+    let updated: AssignmentSubmission[];
+    if (idx >= 0) {
+      updated = [...currentSubmissions];
+      updated[idx] = submission;
+    } else {
+      updated = [submission, ...currentSubmissions];
+    }
+    this.saveState({
+      ...this.state,
+      submissions: updated,
+    });
+  }
+
   public getAssignments(sectionId?: string): Assignment[] {
     if (sectionId) {
       return this.state.assignments.filter((a) => a.sectionId === sectionId);

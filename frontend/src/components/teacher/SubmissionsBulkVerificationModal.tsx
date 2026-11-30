@@ -20,6 +20,7 @@ import {
   Calendar,
   UserCheck,
   RotateCcw,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,6 +68,55 @@ export function SubmissionsBulkVerificationModal({
   >("Approved");
   const [reviewNotes, setReviewNotes] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [scanningForensics, setScanningForensics] = useState(false);
+
+  const handleOpenInspect = async (sub: SubmissionDetailsResponse) => {
+    setInspectingSub(sub);
+    setReviewNotes(sub.teacher_review_notes || sub.teacherReviewNotes || "");
+    try {
+      const res = await submissionsApi.getSubmissionDetails(sub.id);
+      if (res.success && res.data) {
+        setInspectingSub((prev) => (prev && prev.id === sub.id ? { ...prev, ...res.data } : prev));
+      }
+    } catch {
+      // Keep existing sub
+    }
+  };
+
+  const handleRunForensicsScan = async (subId: string) => {
+    try {
+      setScanningForensics(true);
+      const res = await submissionsApi.getSubmissionForensics(subId);
+      if (res.success && res.data) {
+        const forensicsData = res.data;
+        setInspectingSub((prev) =>
+          prev && prev.id === subId
+            ? {
+                ...prev,
+                edit_prediction: forensicsData.editPrediction,
+                forensic_analysis: forensicsData as Record<string, unknown>,
+              }
+            : prev,
+        );
+        // Also update in submissions list
+        setSubmissions((prevList) =>
+          prevList.map((item) =>
+            item.id === subId
+              ? {
+                  ...item,
+                  edit_prediction: forensicsData.editPrediction,
+                  forensic_analysis: forensicsData as Record<string, unknown>,
+                }
+              : item,
+          ),
+        );
+      }
+    } catch (err) {
+      console.error("Forensics scan error:", err);
+    } finally {
+      setScanningForensics(false);
+    }
+  };
 
   // Identify context
   const isProject = Boolean(projectGroup && !assignment);
@@ -534,6 +584,23 @@ export function SubmissionsBulkVerificationModal({
                               sub.created_at || sub.createdAt || Date.now(),
                             ).toLocaleDateString()}
                           </span>
+                          {sub.edit_prediction && (
+                            <>
+                              <span>·</span>
+                              <span
+                                className={`px-2 py-0.2 rounded-full border text-[10px] font-semibold ${
+                                  sub.edit_prediction.isEdited
+                                    ? "bg-amber-50 text-amber-700 border-amber-300"
+                                    : "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                }`}
+                              >
+                                {sub.edit_prediction.isEdited ? "⚠️ Edited" : "✓ Original"}
+                                {sub.edit_prediction.totalEditingTimeMinutes
+                                  ? ` (${sub.edit_prediction.totalEditingTimeMinutes}m)`
+                                  : ""}
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -571,10 +638,7 @@ export function SubmissionsBulkVerificationModal({
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => {
-                          setInspectingSub(sub);
-                          setReviewNotes(sub.teacher_review_notes || sub.teacherReviewNotes || "");
-                        }}
+                        onClick={() => handleOpenInspect(sub)}
                         className="text-xs h-7.5 px-3 border-slate-300 hover:bg-slate-100 font-medium"
                       >
                         <span>Inspect &amp; Review</span>
@@ -621,6 +685,147 @@ export function SubmissionsBulkVerificationModal({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              {/* Word & PDF Edit Prediction Hero Card (Teacher Scan Engine) */}
+              {inspectingSub.edit_prediction ? (
+                <div
+                  className={`p-4 rounded-xl border space-y-2.5 ${
+                    inspectingSub.edit_prediction.isEdited
+                      ? "bg-amber-50/70 border-amber-300 text-amber-900"
+                      : "bg-emerald-50/70 border-emerald-300 text-emerald-900"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                          inspectingSub.edit_prediction.isEdited
+                            ? "bg-amber-100 text-amber-800 border-amber-300"
+                            : "bg-emerald-100 text-emerald-800 border-emerald-300"
+                        }`}
+                      >
+                        {inspectingSub.edit_prediction.isEdited
+                          ? "⚠️ Edited Document Detected"
+                          : "✓ Original / Clean Document"}
+                      </span>
+                      <span className="text-xs font-mono font-medium">
+                        {inspectingSub.edit_prediction.confidence}% confidence
+                      </span>
+                    </div>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleRunForensicsScan(inspectingSub.id)}
+                      disabled={scanningForensics}
+                      className="text-[11px] h-7 bg-white hover:bg-slate-50 border-slate-200"
+                    >
+                      {scanningForensics ? (
+                        <>
+                          <Loader2 className="w-3 h-3 animate-spin mr-1 text-blue-600" />
+                          <span>Scanning...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3 h-3 mr-1 text-purple-600" />
+                          <span>Re-Scan Forensics</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  <p className="text-xs leading-relaxed font-medium">
+                    {inspectingSub.edit_prediction.summary}
+                  </p>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-xs">
+                    <div className="p-2 bg-white/80 rounded-lg border border-slate-200/60">
+                      <span className="text-[10px] text-slate-500 uppercase block font-sans">
+                        Original Author
+                      </span>
+                      <span className="font-semibold text-slate-900 truncate block">
+                        {inspectingSub.edit_prediction.author || "Unknown"}
+                      </span>
+                    </div>
+                    <div className="p-2 bg-white/80 rounded-lg border border-slate-200/60">
+                      <span className="text-[10px] text-slate-500 uppercase block font-sans">
+                        Last Modified By
+                      </span>
+                      <span
+                        className={`font-semibold truncate block ${
+                          inspectingSub.edit_prediction.authorMismatch
+                            ? "text-rose-600 font-bold"
+                            : "text-slate-900"
+                        }`}
+                      >
+                        {inspectingSub.edit_prediction.lastModifiedBy || "Unknown"}
+                      </span>
+                    </div>
+                    <div className="p-2 bg-white/80 rounded-lg border border-slate-200/60">
+                      <span className="text-[10px] text-slate-500 uppercase block font-sans">
+                        Editing Time
+                      </span>
+                      <span className="font-semibold text-slate-900 block">
+                        {inspectingSub.edit_prediction.totalEditingTimeMinutes !== null &&
+                        inspectingSub.edit_prediction.totalEditingTimeMinutes !== undefined
+                          ? `${inspectingSub.edit_prediction.totalEditingTimeMinutes} min(s)`
+                          : "Not recorded"}
+                      </span>
+                    </div>
+                    <div className="p-2 bg-white/80 rounded-lg border border-slate-200/60">
+                      <span className="text-[10px] text-slate-500 uppercase block font-sans">
+                        Revision Number
+                      </span>
+                      <span className="font-semibold text-slate-900 block">
+                        Rev {inspectingSub.edit_prediction.revisionCount || 1}
+                      </span>
+                    </div>
+                  </div>
+
+                  {inspectingSub.edit_prediction.editIndicators &&
+                    inspectingSub.edit_prediction.editIndicators.length > 0 && (
+                      <div className="space-y-1 pt-1 border-t border-amber-200/60 text-[11px]">
+                        <span className="font-semibold text-slate-700 block">
+                          Detected Forensic Edit Indicators:
+                        </span>
+                        <ul className="list-disc list-inside space-y-0.5 text-slate-600 font-mono">
+                          {inspectingSub.edit_prediction.editIndicators.map((ind, idx) => (
+                            <li key={idx} className="truncate">
+                              {ind}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div className="text-xs text-slate-600">
+                    <span className="font-semibold text-slate-800">Teacher Scan Forensics:</span>{" "}
+                    Run deep Python inspection to predict whether this document has been modified or
+                    edited.
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleRunForensicsScan(inspectingSub.id)}
+                    disabled={scanningForensics}
+                    className="text-xs h-7.5 bg-white border-slate-300 font-medium shrink-0"
+                  >
+                    {scanningForensics ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5 text-blue-600" />
+                        <span>Analyzing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5 mr-1.5 text-purple-600" />
+                        <span>Run Forensics Scan</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
 
               {/* Navigation Tabs for Forensics */}
               <div className="flex border-b border-slate-100 text-xs gap-4">
@@ -829,14 +1034,16 @@ export function SubmissionsBulkVerificationModal({
                   <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                       <div className="text-slate-400 uppercase text-[10px]">Author / Creator</div>
-                      <div className="text-slate-800 font-semibold mt-0.5">
-                        {inspectingSub.student_name || "Student"}
+                      <div className="text-slate-800 font-semibold mt-0.5 truncate">
+                        {inspectingSub.edit_prediction?.author ||
+                          inspectingSub.student_name ||
+                          "Student"}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-slate-400 uppercase text-[10px]">Producer Tool</div>
-                      <div className="text-slate-800 font-semibold mt-0.5">
-                        pdf-lib / LaTeX Engine 2026
+                      <div className="text-slate-400 uppercase text-[10px]">Last Modified By</div>
+                      <div className="text-slate-800 font-semibold mt-0.5 truncate">
+                        {inspectingSub.edit_prediction?.lastModifiedBy || "Not recorded"}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
@@ -846,10 +1053,50 @@ export function SubmissionsBulkVerificationModal({
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-slate-400 uppercase text-[10px]">PDF Version</div>
-                      <div className="text-slate-800 font-semibold mt-0.5">v1.7 (Acrobat 8.x)</div>
+                      <div className="text-slate-400 uppercase text-[10px]">Editing Duration</div>
+                      <div className="text-slate-800 font-semibold mt-0.5">
+                        {inspectingSub.edit_prediction?.totalEditingTimeMinutes !== null &&
+                        inspectingSub.edit_prediction?.totalEditingTimeMinutes !== undefined
+                          ? `${inspectingSub.edit_prediction.totalEditingTimeMinutes} min(s)`
+                          : "Not recorded"}
+                      </div>
                     </div>
                   </div>
+
+                  {Boolean(inspectingSub.forensic_analysis?.metadata) && (
+                    <div className="mt-3 p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                      <span className="text-[11px] font-bold text-slate-800 block">
+                        Deep Forensics Metadata Manifest
+                      </span>
+                      {Object.entries(
+                        (inspectingSub.forensic_analysis?.metadata || {}) as Record<
+                          string,
+                          unknown
+                        >,
+                      ).map(([secName, secData]: [string, unknown]) =>
+                        typeof secData === "object" && secData !== null ? (
+                          <div key={secName} className="space-y-1">
+                            <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block">
+                              {secName}
+                            </span>
+                            <div className="grid grid-cols-2 gap-1 text-[10px] font-mono">
+                              {Object.entries(secData as Record<string, unknown>)
+                                .slice(0, 6)
+                                .map(([k, v]) => (
+                                  <div
+                                    key={k}
+                                    className="p-1.5 rounded bg-white border border-slate-200/60 truncate"
+                                  >
+                                    <span className="text-slate-400 block">{k}:</span>
+                                    <span className="text-slate-800 font-medium">{String(v)}</span>
+                                  </div>
+                                ))}
+                            </div>
+                          </div>
+                        ) : null,
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

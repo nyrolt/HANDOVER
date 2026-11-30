@@ -1,6 +1,11 @@
 import fs from "fs";
 import zlib from "zlib";
 import { FileStorageService } from "./fileStorageService";
+import {
+  PythonForensicsService,
+  PythonForensicsResult,
+  EditPredictionResult,
+} from "./pythonForensicsService";
 import mammoth from "mammoth";
 import { PDFDocument } from "pdf-lib";
 
@@ -31,6 +36,8 @@ export interface VerificationEvaluation {
   summary: string;
   notes: string;
   extractedWordCount: number;
+  forensics?: PythonForensicsResult;
+  editPrediction?: EditPredictionResult;
 }
 
 export interface ExistingSubmissionText {
@@ -279,13 +286,36 @@ export class DocumentVerificationService {
     });
     if (similarityPassed) passedChecks++;
 
+    // 5. Teacher Scan Engine: Python Deep Forensics & Edit Prediction
+    const forensics = await PythonForensicsService.scanFile(
+      submission.storagePath,
+      submission.originalFilename,
+    );
+    const editPred = forensics.editPrediction;
+    const isCleanForensics = !editPred.authorMismatch && forensics.riskScore < 50;
+
+    checks.push({
+      name: "Deep Forensics & Edit Prediction (Teacher Scan Engine)",
+      passed: isCleanForensics,
+      score: Math.max(0, 100 - (forensics.riskScore || 0)),
+      details: `${editPred.summary} | Prediction: ${editPred.prediction} (${editPred.confidence}% conf) | Creator: ${editPred.author || "Unknown"} -> Editor: ${editPred.lastModifiedBy || "Unknown"}${editPred.revisionCount > 1 ? ` | Rev: ${editPred.revisionCount}` : ""}${editPred.totalEditingTimeMinutes ? ` | Edit Time: ${editPred.totalEditingTimeMinutes}m` : ""}.`,
+    });
+    if (isCleanForensics) passedChecks++;
+
     // Overall Status Determination
     let status: "Verified" | "Needs Review" | "Invalid File" | "Failed" = "Verified";
     const isEmptyFile =
       submission.fileSize < 100 || (wordCount < 5 && ["txt", "docx", "doc"].includes(ext));
     if (!integrityPassed || !magicPassed) {
       status = "Invalid File";
-    } else if (similarityFlagged || !reqPassed || !deadlinePassed || isEmptyFile) {
+    } else if (
+      similarityFlagged ||
+      !reqPassed ||
+      !deadlinePassed ||
+      isEmptyFile ||
+      forensics.riskScore >= 50 ||
+      editPred.authorMismatch
+    ) {
       status = "Needs Review";
     } else {
       status = "Verified";
@@ -309,10 +339,12 @@ export class DocumentVerificationService {
         status === "Verified"
           ? "All automated verification criteria satisfied. Document intact, original, and compliant."
           : status === "Needs Review"
-            ? `Document flagged for teacher attention: ${similarityFlagged ? "High similarity detected" : "Formatting or deadline anomaly"}.`
+            ? `Document flagged for teacher attention: ${editPred.authorMismatch ? "Author mismatch detected" : forensics.riskScore >= 50 ? "Deep tampering risk flagged" : similarityFlagged ? "High similarity detected" : "Formatting or deadline anomaly"}.`
             : "Verification failed: Corrupt binary or invalid file signature.",
-      notes: `Evaluated by Handover Automated Verification Engine v2.0 on ${new Date().toISOString()}`,
+      notes: `Evaluated by Handover Automated Verification Engine v2.0 (with Teacher Scan Python Engine) on ${new Date().toISOString()}`,
       extractedWordCount: wordCount,
+      forensics,
+      editPrediction: editPred,
     };
   }
 
