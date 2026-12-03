@@ -231,6 +231,45 @@ export async function runLocalSeed(): Promise<{
       updated_at = NOW()
   `;
 
+  await sql`
+    INSERT INTO public.marks (
+      id,
+      institution_id,
+      section_id,
+      student_id,
+      internal_marks,
+      lab_record_marks,
+      practical_marks,
+      project_marks,
+      assignment_marks,
+      max_total,
+      updated_by,
+      deleted_at,
+      created_at,
+      updated_at
+    )
+    VALUES (
+      'mark-seed-1',
+      ${institutionId},
+      ${sectionId},
+      ${studentProfileId},
+      0,
+      0,
+      0,
+      0,
+      0,
+      80,
+      ${teacher.userId},
+      NULL,
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT (student_id) DO UPDATE SET
+      section_id = EXCLUDED.section_id,
+      deleted_at = NULL,
+      updated_at = NOW()
+  `;
+
   return {
     institutionId,
     teacherUserId: teacher.userId,
