@@ -116,6 +116,49 @@ export function authenticate(req: ControllerRequest, res: ControllerResponse, ne
     }
   }
 
+  // Body-based fallback for submissions/uploads
+  if (!currentUser && reqAny.body) {
+    const bodyEmail =
+      typeof reqAny.body["studentEmail"] === "string" ? reqAny.body["studentEmail"] : undefined;
+    const bodyUserId =
+      typeof reqAny.body["userId"] === "string" ? reqAny.body["userId"] : undefined;
+    const bodyStudentId =
+      typeof reqAny.body["studentId"] === "string" ? reqAny.body["studentId"] : undefined;
+    const bodyStudentName =
+      typeof reqAny.body["studentName"] === "string" ? reqAny.body["studentName"] : undefined;
+    const bodySectionId =
+      typeof reqAny.body["sectionId"] === "string" ? reqAny.body["sectionId"] : undefined;
+
+    if (bodyUserId) currentUser = db.getUserById(bodyUserId);
+    if (!currentUser && bodyEmail) currentUser = db.getUserByEmail(bodyEmail);
+    if (!currentUser && bodyStudentId) {
+      const existingStudent = db.getStudents().find((s) => s.id === bodyStudentId);
+      if (existingStudent) {
+        currentUser =
+          db.getUserById(existingStudent.userId) || db.getUserByEmail(existingStudent.email);
+      }
+    }
+
+    if (!currentUser && (bodyEmail || bodyStudentName || bodyStudentId)) {
+      currentUser = {
+        id: bodyUserId || `usr_${Date.now()}`,
+        name: bodyStudentName || "Student User",
+        email: bodyEmail || "student@handover.edu",
+        role: "student",
+        institutionId: "inst_demo",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      db.addUser(currentUser);
+      db.addStudent({
+        name: currentUser.name,
+        email: currentUser.email,
+        rollNumber: "2024-CS-001",
+        sectionId: bodySectionId || "sec_demo",
+      });
+    }
+  }
+
   // Fallback to active memory session
   if (!currentUser) {
     currentUser = authService.getUser();

@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Teacher Scan — File Metadata &amp; Edit Forensics</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --ok-bg: #ecfdf5;
+        --ok-border: #a7f3d0;
+        --ok-text: #065f46;
+        --warn-bg: #fffbeb;
+        --warn-border: #fde68a;
+        --warn-text: #92400e;
+        --danger-bg: #fff1f2;
+        --danger-border: #fecdd3;
+        --danger-text: #9f1239;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+
+      .container {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .brand p {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .header-links {
+        display: flex;
+        gap: 10px;
+      }
+
+      .link-btn {
+        display: inline-flex;
+        align-items: center;
+        padding: 8px 12px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        text-decoration: none;
+      }
+
+      .link-btn:hover {
+        background: #f1f5f9;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+
+      .dropzone {
+        border: 2px dashed #cbd5e1;
+        border-radius: 10px;
+        padding: 32px 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      .dropzone.dragover {
+        border-color: var(--primary);
+        background: #eff6ff;
+      }
+
+      .dropzone p {
+        margin: 0 0 12px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 18px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #ffffff;
+        background: var(--primary);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+
+      .btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+
+      .file-pill {
+        font-size: 13px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .status-banner {
+        padding: 14px 16px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        margin-bottom: 16px;
+      }
+
+      .status-banner.ok {
+        background: var(--ok-bg);
+        border-color: var(--ok-border);
+        color: var(--ok-text);
+      }
+
+      .status-banner.warn {
+        background: var(--warn-bg);
+        border-color: var(--warn-border);
+        color: var(--warn-text);
+      }
+
+      .status-banner.danger {
+        background: var(--danger-bg);
+        border-color: var(--danger-border);
+        color: var(--danger-text);
+      }
+
+      .banner-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .verdict-title {
+        font-size: 17px;
+        font-weight: 700;
+      }
+
+      .confidence {
+        font-size: 13px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.7);
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .metric {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        background: #f8fafc;
+      }
+
+      .metric-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .metric-val {
+        font-size: 14px;
+        font-weight: 600;
+        word-break: break-word;
+      }
+
+      .metric-val.mismatch {
+        color: #be123c;
+      }
+
+      h3 {
+        margin: 18px 0 8px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      ul.clean {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 13px;
+      }
+
+      ul.clean li {
+        margin-bottom: 4px;
+      }
+
+      details {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-top: 10px;
+        background: #ffffff;
+      }
+
+      summary {
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .kv-grid {
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        gap: 6px 12px;
+        margin-top: 10px;
+        font-size: 12px;
+      }
+
+      .kv-key {
+        color: var(--muted);
+        font-weight: 500;
+      }
+
+      .kv-val {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        word-break: break-word;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      @media (max-width: 600px) {
+        .kv-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="brand">
+          <h1>Teacher Scan — Document Forensics Inspector</h1>
+          <p>Inspect Word (.docx) &amp; PDF submissions for edits, authorship mismatches, and tampering signals.</p>
+        </div>
+        <div class="header-links">
+          <a class="link-btn" href="/docs" target="_blank" rel="noreferrer">API Docs (/docs)</a>
+          <a class="link-btn" href="http://localhost:5173" target="_blank" rel="noreferrer">Handover App</a>
+        </div>
+      </header>
+
+      <div class="card">
+        <input id="fileInput" type="file" accept=".docx,.doc,.pdf,.png,.jpg,.jpeg,.txt" class="hidden" />
+        <div id="dropzone" class="dropzone">
+          <p><strong>Drop a student document here</strong> or click to browse (.docx, .pdf, images)</p>
+          <button id="browseBtn" type="button" class="link-btn">Choose File</button>
+        </div>
+        <div class="controls">
+          <span id="selectedFileLabel" class="file-pill">No file selected</span>
+          <button id="scanBtn" type="button" class="btn" disabled>Run Forensics Scan</button>
+        </div>
+      </div>
+
+      <div id="errorCard" class="status-banner danger hidden"></div>
+
+      <div id="resultCard" class="card hidden">
+        <div id="banner" class="status-banner">
+          <div class="banner-top">
+            <span id="verdictTitle" class="verdict-title"></span>
+            <span id="confidencePill" class="confidence"></span>
+          </div>
+          <p id="summaryText" style="margin: 6px 0 0; font-size: 13px"></p>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Original Author</div>
+            <div id="authorVal" class="metric-val">-</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Last Modified By</div>
+            <div id="lastModVal" class="metric-val">-</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Editing Time</div>
+            <div id="editTimeVal" class="metric-val">-</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Revisions / Risk</div>
+            <div id="revRiskVal" class="metric-val">-</div>
+          </div>
+        </div>
+
+        <div id="indicatorsSection" class="hidden">
+          <h3>Edit &amp; Tampering Indicators</h3>
+          <ul id="indicatorsList" class="clean"></ul>
+        </div>
+
+        <div id="signalsSection" class="hidden">
+          <h3>Forensic Signals</h3>
+          <ul id="signalsList" class="clean"></ul>
+        </div>
+
+        <h3>Extracted Metadata</h3>
+        <div id="metadataContainer"></div>
+      </div>
+    </div>
+
+    <script>
+      const fileInput = document.getElementById("fileInput");
+      const dropzone = document.getElementById("dropzone");
+      const browseBtn = document.getElementById("browseBtn");
+      const scanBtn = document.getElementById("scanBtn");
+      const selectedFileLabel = document.getElementById("selectedFileLabel");
+      const errorCard = document.getElementById("errorCard");
+      const resultCard = document.getElementById("resultCard");
+
+      let selectedFile = null;
+
+      function setSelectedFile(file) {
+        selectedFile = file || null;
+        if (selectedFile) {
+          selectedFileLabel.textContent = `${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+          scanBtn.disabled = false;
+        } else {
+          selectedFileLabel.textContent = "No file selected";
+          scanBtn.disabled = true;
+        }
+      }
+
+      browseBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fileInput.click();
+      });
+
+      dropzone.addEventListener("click", () => fileInput.click());
+
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files && fileInput.files[0]) {
+          setSelectedFile(fileInput.files[0]);
+        }
+      });
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+
+      dropzone.addEventListener("dragleave", () => {
+        dropzone.classList.remove("dragover");
+      });
+
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          setSelectedFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      scanBtn.addEventListener("click", async () => {
+        if (!selectedFile) return;
+
+        errorCard.classList.add("hidden");
+        resultCard.classList.add("hidden");
+        scanBtn.disabled = true;
+        scanBtn.textContent = "Scanning...";
+
+        try {
+          const formData = new FormData();
+          formData.append("file", selectedFile);
+
+          const res = await fetch("/api/inspect", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+          }
+
+          const data = await res.json();
+          renderResult(data);
+        } catch (err) {
+          errorCard.textContent = err instanceof Error ? err.message : "Scan failed.";
+          errorCard.classList.remove("hidden");
+        } finally {
+          scanBtn.disabled = false;
+          scanBtn.textContent = "Run Forensics Scan";
+        }
+      });
+
+      function renderResult(data) {
+        const pred = data.editPrediction || {};
+        const banner = document.getElementById("banner");
+        banner.className = "status-banner " + (pred.isEdited ? (data.riskScore >= 50 ? "danger" : "warn") : "ok");
+
+        document.getElementById("verdictTitle").textContent =
+          pred.prediction === "EDITED" ? "Edited Document Detected" : "Original / Clean Document";
+        document.getElementById("confidencePill").textContent =
+          `${pred.confidence ?? 90}% Confidence · Risk ${data.riskScore ?? 0}/100`;
+        document.getElementById("summaryText").textContent = pred.summary || data.verdict || "";
+
+        document.getElementById("authorVal").textContent = pred.author || "Unknown";
+        const lastModEl = document.getElementById("lastModVal");
+        lastModEl.textContent = pred.lastModifiedBy || "Unknown";
+        lastModEl.className = "metric-val" + (pred.authorMismatch ? " mismatch" : "");
+
+        document.getElementById("editTimeVal").textContent =
+          pred.totalEditingTimeMinutes != null ? `${pred.totalEditingTimeMinutes} min(s)` : "Not recorded";
+        document.getElementById("revRiskVal").textContent =
+          `Rev ${pred.revisionCount ?? 1} · ${data.fileSizeHuman || ""}`;
+
+        const indicators = pred.editIndicators || [];
+        const indicatorsSection = document.getElementById("indicatorsSection");
+        const indicatorsList = document.getElementById("indicatorsList");
+        if (indicators.length > 0) {
+          indicatorsList.innerHTML = indicators.map((i) => `<li>${escapeHtml(i)}</li>`).join("");
+          indicatorsSection.classList.remove("hidden");
+        } else {
+          indicatorsSection.classList.add("hidden");
+        }
+
+        const signals = data.signals || [];
+        const signalsSection = document.getElementById("signalsSection");
+        const signalsList = document.getElementById("signalsList");
+        if (signals.length > 0) {
+          signalsList.innerHTML = signals
+            .map((s) => `<li><strong>[${escapeHtml(s.category)}] ${escapeHtml(s.signal)}:</strong> ${escapeHtml(s.details)}</li>`)
+            .join("");
+          signalsSection.classList.remove("hidden");
+        } else {
+          signalsSection.classList.add("hidden");
+        }
+
+        const metaContainer = document.getElementById("metadataContainer");
+        const meta = data.metadata || {};
+        metaContainer.innerHTML = Object.entries(meta)
+          .map(([section, entries]) => {
+            if (!entries || typeof entries !== "object") return "";
+            const rows = Object.entries(entries)
+              .map(([k, v]) => {
+                const formatted = typeof v === "object" ? JSON.stringify(v) : String(v);
+                return `<div class="kv-key">${escapeHtml(k)}</div><div class="kv-val">${escapeHtml(formatted)}</div>`;
+              })
+              .join("");
+            return `<details><summary>${escapeHtml(section)}</summary><div class="kv-grid">${rows}</div></details>`;
+          })
+          .join("");
+
+        resultCard.classList.remove("hidden");
+      }
+    </script>
+  </body>
+</html>

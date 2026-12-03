@@ -53,6 +53,18 @@ export class PythonForensicsService {
     return candidates[0]!;
   }
 
+  private static getPythonExecutable(scriptPath: string): string {
+    const scanDir = path.dirname(scriptPath);
+    const venvCandidates = [
+      path.join(scanDir, ".venv", "Scripts", "python.exe"),
+      path.join(scanDir, ".venv", "bin", "python"),
+    ];
+    for (const cand of venvCandidates) {
+      if (fs.existsSync(cand)) return cand;
+    }
+    return "python";
+  }
+
   private static getTempDir(): string {
     const candidates = [
       path.resolve(process.cwd(), "server", "uploads", "tmp"),
@@ -130,8 +142,9 @@ export class PythonForensicsService {
         );
       }
 
+      const pythonExe = this.getPythonExecutable(script);
       execFile(
-        "python",
+        pythonExe,
         [script, filePath],
         { maxBuffer: 10 * 1024 * 1024, timeout: 15000 },
         (error, stdout, stderr) => {

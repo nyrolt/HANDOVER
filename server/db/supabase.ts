@@ -1,26 +1,39 @@
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 import dotenv from "dotenv";
 
-dotenv.config();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootEnvPath = path.resolve(__dirname, "..", "..", ".env");
 
-export const SUPABASE_URL = process.env.SUPABASE_URL || "https://zxpccuvckqhxjtwelvik.supabase.co";
+if (fs.existsSync(rootEnvPath)) {
+  dotenv.config({ path: rootEnvPath });
+}
+
+export const SUPABASE_URL = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "";
 export const SUPABASE_KEY =
-  process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_gyDTUwRs-CoYD6sqmUB42A_DYKQhQK_";
+  process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_ANON_KEY"] || "";
+export const DATABASE_URL = process.env["DATABASE_URL"] || "";
 
-export const DATABASE_URL =
-  process.env.DATABASE_URL ||
-  "postgresql://postgres.zxpccuvckqhxjtwelvik:Handover%40%231257@aws-0-ap-south-1.pooler.supabase.com:6543/postgres";
-
-// 1. Supabase Client SDK
-export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+// 1. Supabase Client SDK (only initialized when URL and key are configured)
+export const supabase =
+  SUPABASE_URL && SUPABASE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_KEY)
+    : (null as unknown as ReturnType<typeof createClient>);
 
 // 2. Direct PostgreSQL Client (for server queries with SSL)
-export const sql = postgres(DATABASE_URL, {
-  ssl: "require",
-  max: 10,
-  idle_timeout: 20,
-  connect_timeout: 10,
-});
+export const sql = DATABASE_URL
+  ? postgres(DATABASE_URL, {
+      ssl: "require",
+      max: 10,
+      idle_timeout: 20,
+      connect_timeout: 10,
+    })
+  : ((() =>
+      Promise.reject(new Error("DATABASE_URL is not configured in .env"))) as unknown as ReturnType<
+      typeof postgres
+    >);
 
 export default { supabase, sql };

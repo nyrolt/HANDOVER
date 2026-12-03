@@ -2188,6 +2188,18 @@ if __name__ == "__main__":
             print("Uvicorn not installed. Run: pip install uvicorn")
             sys.exit(1)
     else:
+        venv_python = BASE_DIR / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        if (
+            venv_python.exists()
+            and Path(sys.executable).resolve() != venv_python.resolve()
+            and not os.environ.get("TEACHER_SCAN_REEXEC")
+        ):
+            import subprocess
+            proc = subprocess.run(
+                [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]],
+                env={**os.environ, "TEACHER_SCAN_REEXEC": "1"},
+            )
+            sys.exit(proc.returncode)
         print("FastAPI is not installed. To run the HTTP server: pip install fastapi uvicorn")
         print("Usage for CLI file inspection: python app.py <path_to_file>")
         sys.exit(1)

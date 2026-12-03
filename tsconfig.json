@@ -4,8 +4,6 @@
     "frontend/**/*.ts",
     "frontend/**/*.tsx",
     "server/**/*.ts",
-    "vite.config.ts",
-    "vitest.config.ts",
     "eslint.config.js"
   ],
   "compilerOptions": {
@@ -32,7 +30,7 @@
     "exactOptionalPropertyTypes": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "@/*": ["./src/*"],
+      "@/*": ["./frontend/src/*"],
       "@/backend/*": ["./backend/*"],
       "@/frontend/*": ["./frontend/*"],
       "@/server/*": ["./server/*"]

@@ -52,24 +52,34 @@ graph TD
 
 ## 3. Directory Layout
 
-```
-src/
-├── types/                      # Canonical data contracts & interfaces
-├── services/                   # Business logic layer (Thin controllers, thick services)
-│   ├── permissions.ts          # Central can(user, action, resource) authorization engine
-│   ├── db.ts                   # Multi-tenant state store & schema persistence
-│   ├── auth.ts                 # Session and authentication management
-│   ├── teacher.ts              # Marks calculations, CSV export/import
-│   ├── student.ts              # Student scoped view logic
-│   └── logger.ts               # Structured logger with redaction
-├── components/
-│   ├── layout/                 # Sidebar, Header, AppLayout shell
-│   ├── teacher/                # Spreadsheet, Sections, Marks, Groups, Assignments
-│   ├── student/                # Student Overview, Assignments, Marks, Team Propose
-│   ├── common/                 # Modals, Badges, Confirm Dialogs
-│   └── ui/                     # Shadcn / Radix accessible atomic primitives
-├── routes/                     # TanStack file-based routes (/, /auth, /dashboard)
-└── styles.css                  # Global tokens, light/dark themes, Tailwind v4
+```text
+handover/
+├── frontend/                   # React 19 + TanStack Start / Router + Tailwind v4 UI
+│   ├── public/                 # Static assets, logo, icons
+│   └── src/
+│       ├── types/              # Canonical frontend data contracts & interfaces
+│       ├── services/           # API client, auth session, local store sync & RBAC mirror
+│       ├── components/
+│       │   ├── layout/         # Sidebar, Header, AppLayout shell
+│       │   ├── teacher/        # Spreadsheet, Sections, Marks, Groups, Assignments, Bulk Verify
+│       │   ├── student/        # Student Overview, Assignments, Submissions, Marks, Team Propose
+│       │   ├── common/         # Modals, PreflightScanControl, Badges
+│       │   └── ui/             # Shadcn / Radix accessible atomic primitives
+│       ├── routes/             # TanStack file-based routes (/, /auth, /dashboard)
+│       └── styles.css          # Global tokens, themes, Tailwind v4
+├── backend/                    # Pure TypeScript domain logic, controllers, RBAC & tests
+│   ├── controllers/            # Request handlers (auth, teacher, student, marks, submissions)
+│   ├── middleware/             # Authentication & authorization boundary middleware
+│   ├── services/               # Centralized can(), db, validators, rate-limiter, logger
+│   └── test/                   # Vitest unit & integration test suites
+├── server/                     # Express 5 REST API host, DB migrations & file processing services
+│   ├── api/                    # REST route bindings (/api/*)
+│   ├── db/                     # Supabase / Postgres connection & SQL migrations
+│   └── services/               # FileStorage, FileConverter, VerificationQueue, MarksReconciliation,
+│                               # Notification, and PythonForensicsService
+├── Teacher Scan/               # Python FastAPI / CLI document forensics & edit prediction engine
+├── docs/                       # Architecture docs, ADRs, runbooks & threat model
+└── scripts/                    # Build/deployment preparation scripts
 ```
 
 ---

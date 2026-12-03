@@ -263,26 +263,16 @@ export function StudentSubmissionModal({
           {/* TAB 1: UPLOAD & SUBMIT */}
           {activeTab === "submit" && (
             <div className="space-y-4">
-              {/* Preflight Scan and Upload Control */}
+              {/* File Upload Control */}
               <PreflightScanControl
                 selectedFile={selectedFile}
-                fileBase64={fileBase64}
                 onFileSelect={(file) => handleFileChange(file)}
                 onFileRemove={() => {
                   setSelectedFile(null);
                   setFileBase64("");
                 }}
-                assignmentId={assignment.id}
-                assignmentTitle={assignment.title}
-                assignmentDeadline={assignment.deadline}
-                sectionId={student.sectionId}
-                studentId={student.id}
-                studentName={student.name}
-                studentEmail={student.email}
-                userId={student.userId}
                 allowedFormats={["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"]}
                 maxSizeBytes={25 * 1024 * 1024}
-                onOpenConverter={() => setActiveTab("converter")}
               />
 
               {/* Auto convert checkbox */}
@@ -353,7 +343,6 @@ export function StudentSubmissionModal({
 
               <PreflightScanControl
                 selectedFile={converterFile}
-                fileBase64={converterBase64}
                 onFileSelect={(f) => {
                   setConverterFile(f);
                   const r = new FileReader();

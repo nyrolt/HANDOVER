@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { db } from "@/services/db";
 import { PreflightScanControl } from "@/components/common/PreflightScanControl";
-import type { PreflightScanResult } from "@/services/submissionsApi";
 import type { Student, ProjectGroup, GroupRequest } from "@/types";
 
 interface StudentGroupProjectProps {
@@ -71,10 +70,9 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
   const [submittedNotice, setSubmittedNotice] = useState(false);
   const [searchDirectoryQuery, setSearchDirectoryQuery] = useState("");
 
-  // Project deliverable upload & scan state
+  // Project deliverable upload state
   const [projectDeliverableFile, setProjectDeliverableFile] = useState<File | null>(null);
   const [projectDeliverableBase64, setProjectDeliverableBase64] = useState("");
-  const [projectScanResult, setProjectScanResult] = useState<PreflightScanResult | null>(null);
   const [isSubmittingDeliverable, setIsSubmittingDeliverable] = useState(false);
   const [deliverableSuccessMsg, setDeliverableSuccessMsg] = useState<string | null>(null);
   const [deliverableErrorMsg, setDeliverableErrorMsg] = useState<string | null>(null);
@@ -99,7 +97,6 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
         submittedBy: student.name,
         fileBase64: projectDeliverableBase64,
         status: "Submitted",
-        scanFingerprint: projectScanResult?.fileFingerprint,
       });
 
       setDeliverableSuccessMsg(
@@ -107,7 +104,6 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
       );
       setProjectDeliverableFile(null);
       setProjectDeliverableBase64("");
-      setProjectScanResult(null);
       setReloadCount((c) => c + 1);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Deliverable submission failed.";
@@ -366,10 +362,9 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
               </div>
             )}
 
-            {/* Reusable Preflight Scan & Upload Control */}
+            {/* Reusable File Upload Control */}
             <PreflightScanControl
               selectedFile={projectDeliverableFile}
-              fileBase64={projectDeliverableBase64}
               onFileSelect={(file) => {
                 setProjectDeliverableFile(file);
                 const reader = new FileReader();
@@ -379,23 +374,14 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
               onFileRemove={() => {
                 setProjectDeliverableFile(null);
                 setProjectDeliverableBase64("");
-                setProjectScanResult(null);
               }}
-              projectId={approvedGroup.id}
-              sectionId={approvedGroup.sectionId}
               allowedFormats={["pdf", "docx", "doc", "txt", "zip", "png", "jpg", "jpeg"]}
               maxSizeBytes={25 * 1024 * 1024}
-              onScanResultChange={(res) => setProjectScanResult(res)}
             />
 
             {/* Submission CTA */}
             {projectDeliverableFile && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                <span className="text-xs text-slate-500 font-mono">
-                  {projectScanResult?.readyToSubmit
-                    ? "✓ Document verified ready for submission"
-                    : "Pre-scan recommended before submission"}
-                </span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-2 border-t border-slate-100">
                 <Button
                   onClick={handleSubmitDeliverable}
                   disabled={isSubmittingDeliverable}
