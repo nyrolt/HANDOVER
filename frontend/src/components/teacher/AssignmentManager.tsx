@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { BookOpen, Plus, Calendar, Trash2, ShieldCheck, Eye, AlertCircle } from "lucide-react";
+import {
+  BookOpen,
+  Plus,
+  Calendar,
+  Edit2,
+  Trash2,
+  ShieldCheck,
+  Eye,
+  AlertCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,6 +32,15 @@ export function AssignmentManager() {
   const [newSectionId, setNewSectionId] = useState("");
   const [newDeadline, setNewDeadline] = useState("2026-11-30");
   const [newDescription, setNewDescription] = useState("");
+
+  // Edit Assignment Modal
+  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editSubject, setEditSubject] = useState("");
+  const [editSectionId, setEditSectionId] = useState("");
+  const [editDeadline, setEditDeadline] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editStatus, setEditStatus] = useState<Assignment["status"]>("Active");
 
   const [selectedSubmissionsAssignment, setSelectedSubmissionsAssignment] =
     useState<Assignment | null>(null);
@@ -87,6 +105,29 @@ export function AssignmentManager() {
     setNewTitle("");
     setNewSubject("");
     setNewDescription("");
+    notifyDataChanged();
+    await loadData();
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAssignment) return;
+
+    const res = await academicApi.updateAssignment(editingAssignment.id, {
+      title: editTitle.trim(),
+      subject: editSubject.trim(),
+      sectionId: editSectionId,
+      deadline: editDeadline,
+      description: editDescription.trim(),
+      status: editStatus,
+    });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to update assignment.");
+      return;
+    }
+
+    setEditingAssignment(null);
     notifyDataChanged();
     await loadData();
   };
@@ -311,6 +352,23 @@ export function AssignmentManager() {
                     </span>
                     <div className="flex items-center gap-2">
                       <button
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setEditingAssignment(assignment);
+                          setEditTitle(assignment.title);
+                          setEditSubject(assignment.subject);
+                          setEditSectionId(assignment.sectionId);
+                          setEditDeadline(assignment.deadline);
+                          setEditDescription(assignment.description);
+                          setEditStatus(assignment.status);
+                        }}
+                        className="p-1 text-slate-500 hover:text-slate-800 rounded flex items-center gap-1 font-medium transition-colors"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+
+                      <button
                         onClick={() => handleDelete(assignment.id)}
                         className="p-1 text-slate-500 hover:text-rose-600 rounded flex items-center gap-1 font-medium transition-colors"
                       >
@@ -421,6 +479,111 @@ export function AssignmentManager() {
                   className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
                 >
                   Publish Assignment
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Assignment Modal */}
+      {editingAssignment && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl border border-slate-200 max-w-lg w-full p-6 animate-in fade-in-50 zoom-in-95">
+            <h3 className="text-base font-semibold text-slate-900">Edit Assignment</h3>
+
+            <form onSubmit={handleEditSubmit} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Assignment Title
+                </label>
+                <Input
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  required
+                  className="text-xs h-8 rounded-md"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
+                  <Input
+                    value={editSubject}
+                    onChange={(e) => setEditSubject(e.target.value)}
+                    required
+                    className="text-xs h-8 rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Section</label>
+                  <select
+                    value={editSectionId}
+                    onChange={(e) => setEditSectionId(e.target.value)}
+                    className="w-full text-xs h-8 bg-white border border-slate-200 rounded-md px-2"
+                  >
+                    {sections.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.sectionName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as Assignment["status"])}
+                    className="w-full text-xs h-8 bg-white border border-slate-200 rounded-md px-2"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Closed">Closed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Deadline Date
+                </label>
+                <Input
+                  type="date"
+                  value={editDeadline}
+                  onChange={(e) => setEditDeadline(e.target.value)}
+                  required
+                  className="text-xs h-8 rounded-md font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
+                <Textarea
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="text-xs rounded-md"
+                  rows={4}
+                  required
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingAssignment(null)}
+                  className="text-xs h-8 rounded-md border-slate-200 text-slate-700"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                >
+                  Save Changes
                 </Button>
               </div>
             </form>

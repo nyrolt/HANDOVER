@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { FolderGit2, Plus, Trash2, ArrowRight, School, AlertCircle } from "lucide-react";
+import { FolderGit2, Plus, Edit2, Trash2, ArrowRight, School, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
@@ -25,6 +25,12 @@ export function SectionManager({
   const [newSectionName, setNewSectionName] = useState("");
   const [newCourseName, setNewCourseName] = useState("Computer Science & Engineering");
   const [newAcademicYear, setNewAcademicYear] = useState("2026-2027");
+
+  // Edit section modal
+  const [editingSection, setEditingSection] = useState<Section | null>(null);
+  const [editSectionName, setEditSectionName] = useState("");
+  const [editCourseName, setEditCourseName] = useState("");
+  const [editAcademicYear, setEditAcademicYear] = useState("");
 
   // Delete section confirm modal
   const [deletingSectionId, setDeletingSectionId] = useState<string | null>(null);
@@ -80,6 +86,26 @@ export function SectionManager({
 
     setNewSectionName("");
     setCreateOpen(false);
+    notifyDataChanged();
+    await loadData();
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSection || !editSectionName.trim()) return;
+
+    const res = await academicApi.updateSection(editingSection.id, {
+      sectionName: editSectionName.trim(),
+      courseName: editCourseName.trim(),
+      academicYear: editAcademicYear.trim(),
+    });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to update section.");
+      return;
+    }
+
+    setEditingSection(null);
     notifyDataChanged();
     await loadData();
   };
@@ -262,6 +288,19 @@ export function SectionManager({
                   </button>
 
                   <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setEditingSection(section);
+                        setEditSectionName(section.sectionName);
+                        setEditCourseName(section.courseName);
+                        setEditAcademicYear(section.academicYear);
+                      }}
+                      className="p-1 text-neutral-400 hover:text-neutral-700 rounded transition-colors"
+                      title="Edit section"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
                     {sections.length > 1 && (
                       <button
                         onClick={() => setDeletingSectionId(section.id)}
@@ -378,6 +417,70 @@ export function SectionManager({
                   className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
                 >
                   Create Section
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Section Modal */}
+      {editingSection && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl border border-slate-200 max-w-md w-full p-6 animate-in fade-in-50 zoom-in-95">
+            <h3 className="text-base font-semibold text-slate-900">Edit Section Details</h3>
+
+            <form onSubmit={handleEditSubmit} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Section Name
+                </label>
+                <Input
+                  value={editSectionName}
+                  onChange={(e) => setEditSectionName(e.target.value)}
+                  required
+                  className="text-xs h-8 rounded-md"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Course Name</label>
+                <Input
+                  value={editCourseName}
+                  onChange={(e) => setEditCourseName(e.target.value)}
+                  required
+                  className="text-xs h-8 rounded-md"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Academic Year
+                </label>
+                <Input
+                  value={editAcademicYear}
+                  onChange={(e) => setEditAcademicYear(e.target.value)}
+                  required
+                  className="text-xs h-8 rounded-md font-mono"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingSection(null)}
+                  className="text-xs h-8 rounded-md border-slate-200 text-slate-700"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                >
+                  Save Changes
                 </Button>
               </div>
             </form>

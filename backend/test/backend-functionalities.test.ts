@@ -160,6 +160,25 @@ describe("Backend Architecture & Complete Functionalities", () => {
       const sections = (listRes.data as { data: Array<{ id: string }> }).data;
       expect(sections.some((s) => s.id === newSection.id)).toBe(true);
 
+      const updRes = createMockResponse();
+      await teacherController.updateSection(
+        {
+          user: teacherUser,
+          params: { sectionId: newSection.id },
+          body: {
+            sectionName: "AI & ML - Section C Updated",
+            academicYear: "2027-2028",
+          },
+        },
+        updRes,
+      );
+      expect(updRes.statusCode).toBe(200);
+      const updatedSection = (
+        updRes.data as { data: { id: string; sectionName: string; academicYear: string } }
+      ).data;
+      expect(updatedSection.sectionName).toBe("AI & ML - Section C Updated");
+      expect(updatedSection.academicYear).toBe("2027-2028");
+
       const delRes = createMockResponse();
       await teacherController.deleteSection(
         {
@@ -206,6 +225,27 @@ describe("Backend Architecture & Complete Functionalities", () => {
       expect(listRes.statusCode).toBe(200);
       const assignments = (listRes.data as { data: Array<{ id: string }> }).data;
       expect(assignments.some((a) => a.id === assignment.id)).toBe(true);
+
+      const updAsgRes = createMockResponse();
+      await teacherController.updateAssignment(
+        {
+          user: teacherUser,
+          params: { assignmentId: assignment.id },
+          body: {
+            title: "Distributed Systems Lab 1 (Closed)",
+            status: "Closed",
+            deadline: "2026-12-22",
+          },
+        },
+        updAsgRes,
+      );
+      expect(updAsgRes.statusCode).toBe(200);
+      const updatedAsg = (
+        updAsgRes.data as { data: { title: string; status: string; deadline: string } }
+      ).data;
+      expect(updatedAsg.title).toBe("Distributed Systems Lab 1 (Closed)");
+      expect(updatedAsg.status).toBe("Closed");
+      expect(updatedAsg.deadline).toBe("2026-12-22");
 
       const delRes = createMockResponse();
       await teacherController.deleteAssignment(
@@ -332,7 +372,96 @@ describe("Backend Architecture & Complete Functionalities", () => {
         (s) => s.id === proposerStudent.id,
       );
       expect(updatedStudent?.projectGroupId).toBe(provisioned?.id);
-    });
+
+      // Update group details & project marks, add/remove members, and soft-delete group
+      const mateStudent = await db.addStudent(
+        {
+          rollNumber: `2026-GM-${testInstId.slice(-6)}`,
+          name: "Group Mate",
+          email: `group.mate.${testInstId}@example.com`,
+          sectionId: baseSection.id,
+        },
+        teacherUser,
+      );
+
+      const updGroupRes = createMockResponse();
+      await teacherController.updateProjectGroup(
+        {
+          user: teacherUser,
+          params: { groupId: provisioned!.id },
+          body: {
+            groupName: `Alpha Squad Updated ${testInstId.slice(-4)}`,
+            projectTitle: "Zero-Copy Ledger v2",
+            guideName: "Dr. Rao",
+            projectMarks: 18,
+            status: "Completed",
+          },
+        },
+        updGroupRes,
+      );
+      expect(updGroupRes.statusCode).toBe(200);
+      const updatedGroup = (
+        updGroupRes.data as { data: { groupName: string; projectMarks: number; status: string } }
+      ).data;
+      expect(updatedGroup.groupName).toBe(`Alpha Squad Updated ${testInstId.slice(-4)}`);
+      expect(updatedGroup.projectMarks).toBe(18);
+      expect(updatedGroup.status).toBe("Completed");
+
+      const addMemberRes = createMockResponse();
+      await teacherController.addProjectGroupMember(
+        {
+          user: teacherUser,
+          params: { groupId: provisioned!.id },
+          body: { studentId: mateStudent.id },
+        },
+        addMemberRes,
+      );
+      expect(addMemberRes.statusCode).toBe(200);
+      const afterAddGroup = (
+        addMemberRes.data as { data: { members: Array<{ studentId: string; role: string }> } }
+      ).data;
+      expect(afterAddGroup.members.map((m) => m.studentId)).toEqual([
+        proposerStudent.id,
+        mateStudent.id,
+      ]);
+
+      const removeLeaderRes = createMockResponse();
+      await teacherController.removeProjectGroupMember(
+        {
+          user: teacherUser,
+          params: { groupId: provisioned!.id, studentId: proposerStudent.id },
+          body: {},
+        },
+        removeLeaderRes,
+      );
+      expect(removeLeaderRes.statusCode).toBe(200);
+      const afterRemoveGroup = (
+        removeLeaderRes.data as { data: { members: Array<{ studentId: string; role: string }> } }
+      ).data;
+      expect(afterRemoveGroup.members).toEqual([
+        expect.objectContaining({ studentId: mateStudent.id, role: "Leader" }),
+      ]);
+
+      const delGroupRes = createMockResponse();
+      await teacherController.deleteProjectGroup(
+        {
+          user: teacherUser,
+          params: { groupId: provisioned!.id },
+          body: {},
+        },
+        delGroupRes,
+      );
+      expect(delGroupRes.statusCode).toBe(200);
+      expect(
+        (await db.getProjectGroups(teacherUser, baseSection.id)).some(
+          (g) => g.id === provisioned!.id,
+        ),
+      ).toBe(false);
+      const mateAfterGroupDelete = (await db.getStudents(baseSection.id, teacherUser)).find(
+        (s) => s.id === mateStudent.id,
+      );
+      expect(mateAfterGroupDelete?.projectGroupId).toBeUndefined();
+    }, 30000);
   });
 
   describe("Student Portal & Read-Only Protection", () => {

@@ -67,6 +67,17 @@ export const academicApi = {
     return api.post("/api/teacher/sections", payload);
   },
 
+  updateSection(
+    sectionId: string,
+    payload: {
+      sectionName?: string;
+      courseName?: string;
+      academicYear?: string;
+    },
+  ): Promise<ApiResponse<Section>> {
+    return api.put(`/api/teacher/sections/${encodeURIComponent(sectionId)}`, payload);
+  },
+
   deleteSection(sectionId: string): Promise<ApiResponse<unknown>> {
     return api.delete(`/api/teacher/sections/${encodeURIComponent(sectionId)}`);
   },
@@ -160,6 +171,20 @@ export const academicApi = {
     return api.post("/api/teacher/assignments", payload);
   },
 
+  updateAssignment(
+    assignmentId: string,
+    payload: {
+      title?: string;
+      subject?: string;
+      description?: string;
+      sectionId?: string;
+      deadline?: string;
+      status?: "Active" | "Closed";
+    },
+  ): Promise<ApiResponse<Assignment>> {
+    return api.put(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}`, payload);
+  },
+
   deleteAssignment(assignmentId: string): Promise<ApiResponse<unknown>> {
     return api.delete(`/api/teacher/assignments/${encodeURIComponent(assignmentId)}`);
   },
@@ -206,6 +231,37 @@ export const academicApi = {
     return api.patch(`/api/teacher/projects/groups/${encodeURIComponent(groupId)}/status`, {
       status,
     });
+  },
+
+  updateProjectGroup(
+    groupId: string,
+    payload: {
+      groupName?: string;
+      projectTitle?: string;
+      projectDescription?: string;
+      guideName?: string;
+      projectMarks?: number;
+      status?: "In Progress" | "Completed" | "Pending Review";
+      memberStudentIds?: string[];
+    },
+  ): Promise<ApiResponse<ProjectGroup>> {
+    return api.put(`/api/teacher/projects/groups/${encodeURIComponent(groupId)}`, payload);
+  },
+
+  deleteProjectGroup(groupId: string): Promise<ApiResponse<unknown>> {
+    return api.delete(`/api/teacher/projects/groups/${encodeURIComponent(groupId)}`);
+  },
+
+  addProjectGroupMember(groupId: string, studentId: string): Promise<ApiResponse<ProjectGroup>> {
+    return api.post(`/api/teacher/projects/groups/${encodeURIComponent(groupId)}/members`, {
+      studentId,
+    });
+  },
+
+  removeProjectGroupMember(groupId: string, studentId: string): Promise<ApiResponse<ProjectGroup>> {
+    return api.delete(
+      `/api/teacher/projects/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(studentId)}`,
+    );
   },
 
   // Teacher Announcements

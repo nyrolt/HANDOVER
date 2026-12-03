@@ -447,6 +447,59 @@ class PostgresAcademicStore {
     });
   }
 
+  public async updateSection(
+    sectionId: string,
+    data: {
+      sectionName?: string | undefined;
+      courseName?: string | undefined;
+      academicYear?: string | undefined;
+    },
+    actor: User,
+  ): Promise<Section> {
+    const institutionId = requireInstitutionId(actor);
+
+    return sql.begin(async (tx) => {
+      const q = tx as unknown as QueryClient;
+      const existing = await this.assertSectionAccess(sectionId, actor, q);
+
+      const nextSectionName =
+        data.sectionName !== undefined ? data.sectionName.trim() : existing.sectionName;
+      const nextCourseName =
+        data.courseName !== undefined ? data.courseName.trim() : existing.courseName;
+      const nextAcademicYear =
+        data.academicYear !== undefined ? data.academicYear.trim() : existing.academicYear;
+
+      const updatedRows = (await q<SectionRow[]>`
+        UPDATE public.sections
+        SET
+          section_name = ${nextSectionName},
+          course_name = ${nextCourseName},
+          academic_year = ${nextAcademicYear},
+          updated_at = NOW()
+        WHERE id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        RETURNING
+          id, institution_id, section_name, course_name, academic_year,
+          teacher_id, created_at, updated_at, deleted_at
+      `) as SectionRow[];
+
+      const updated = updatedRows[0];
+      if (!updated) throw new Error("Failed to update section");
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Section Updated",
+        `Updated section "${updated.section_name}".`,
+        "section",
+      );
+
+      return mapSection(updated);
+    });
+  }
+
   public async deleteSection(sectionId: string, actor: User): Promise<boolean> {
     const institutionId = requireInstitutionId(actor);
     return sql.begin(async (tx) => {
@@ -1216,6 +1269,86 @@ class PostgresAcademicStore {
     });
   }
 
+  public async updateAssignment(
+    assignmentId: string,
+    data: {
+      title?: string | undefined;
+      subject?: string | undefined;
+      description?: string | undefined;
+      sectionId?: string | undefined;
+      deadline?: string | undefined;
+      status?: "Active" | "Closed" | undefined;
+    },
+    actor: User,
+  ): Promise<Assignment> {
+    const institutionId = requireInstitutionId(actor);
+
+    return sql.begin(async (tx) => {
+      const q = tx as unknown as QueryClient;
+      const rows = (await q<AssignmentRow[]>`
+        SELECT
+          id, institution_id, section_id, title, subject, description,
+          deadline, status, created_by, created_at, updated_at, deleted_at
+        FROM public.assignments
+        WHERE id = ${assignmentId}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as AssignmentRow[];
+
+      const existing = rows[0];
+      if (!existing) {
+        throw new AuthorizationError("Assignment not found", "NOT_FOUND");
+      }
+
+      await this.assertSectionAccess(existing.section_id, actor, q);
+      const nextSectionId =
+        data.sectionId !== undefined ? data.sectionId.trim() : existing.section_id;
+      if (nextSectionId !== existing.section_id) {
+        await this.assertSectionAccess(nextSectionId, actor, q);
+      }
+
+      const nextTitle = data.title !== undefined ? data.title.trim() : existing.title;
+      const nextSubject = data.subject !== undefined ? data.subject.trim() : existing.subject;
+      const nextDescription =
+        data.description !== undefined ? data.description.trim() : existing.description;
+      const nextDeadline = data.deadline !== undefined ? data.deadline.trim() : existing.deadline;
+      const nextStatus = data.status !== undefined ? data.status : existing.status;
+
+      const updatedRows = (await q<AssignmentRow[]>`
+        UPDATE public.assignments
+        SET
+          title = ${nextTitle},
+          subject = ${nextSubject},
+          description = ${nextDescription},
+          section_id = ${nextSectionId},
+          deadline = ${nextDeadline},
+          status = ${nextStatus},
+          updated_at = NOW()
+        WHERE id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        RETURNING
+          id, institution_id, section_id, title, subject, description,
+          deadline, status, created_by, created_at, updated_at, deleted_at
+      `) as AssignmentRow[];
+
+      const updated = updatedRows[0];
+      if (!updated) throw new Error("Failed to update assignment");
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Assignment Updated",
+        `Updated assignment "${updated.title}".`,
+        "assignment",
+      );
+
+      return mapAssignment(updated);
+    });
+  }
+
   public async deleteAssignment(assignmentId: string, actor: User): Promise<boolean> {
     const institutionId = requireInstitutionId(actor);
 
@@ -1445,6 +1578,378 @@ class PostgresAcademicStore {
       );
 
       return mapProjectGroup(created);
+    });
+  }
+
+  public async updateProjectGroup(
+    groupId: string,
+    data: {
+      groupName?: string | undefined;
+      projectTitle?: string | undefined;
+      projectDescription?: string | undefined;
+      guide?: string | undefined;
+      projectMarks?: number | undefined;
+      status?: "In Progress" | "Completed" | "Pending Review" | undefined;
+      memberStudentIds?: string[] | undefined;
+    },
+    actor: User,
+  ): Promise<ProjectGroup> {
+    const institutionId = requireInstitutionId(actor);
+
+    return sql.begin(async (tx) => {
+      const q = tx as unknown as QueryClient;
+      const existingRows = (await q<ProjectGroupRow[]>`
+        SELECT
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+        FROM public.project_groups
+        WHERE id = ${groupId}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as ProjectGroupRow[];
+
+      const existing = existingRows[0];
+      if (!existing) {
+        throw new AuthorizationError("Project group not found", "NOT_FOUND");
+      }
+
+      await this.assertSectionAccess(existing.section_id, actor, q);
+
+      if (
+        data.projectMarks !== undefined &&
+        (Number.isNaN(data.projectMarks) || data.projectMarks < 0 || data.projectMarks > 20)
+      ) {
+        throw new DomainError("Project marks must be between 0 and 20", 400);
+      }
+
+      let nextMembers = parseJsonArray<ProjectGroupMember>(existing.members);
+      if (data.memberStudentIds !== undefined) {
+        const memberStudents = await this.validateSameSectionMembers(
+          q,
+          existing.section_id,
+          institutionId,
+          data.memberStudentIds,
+        );
+        const conflict = memberStudents.find(
+          (st) => st.project_group_id && st.project_group_id !== existing.id,
+        );
+        if (conflict) {
+          throw new DomainError(
+            `Student "${conflict.name}" is already assigned to another project group`,
+            409,
+          );
+        }
+
+        const existingRoleByStudent = new Map(
+          nextMembers.map((m) => [m.studentId, m.role] as const),
+        );
+        nextMembers = memberStudents.map((st, idx) => ({
+          studentId: st.id,
+          studentName: st.name,
+          rollNumber: st.roll_number,
+          role: existingRoleByStudent.get(st.id) || (idx === 0 ? "Leader" : "Member"),
+        }));
+        if (nextMembers.length > 0 && !nextMembers.some((m) => m.role === "Leader")) {
+          nextMembers[0] = { ...nextMembers[0]!, role: "Leader" };
+        }
+
+        const nextIds = memberStudents.map((s) => s.id);
+        await q`
+          UPDATE public.students
+          SET project_group_id = NULL, updated_at = NOW()
+          WHERE project_group_id = ${existing.id}
+            AND section_id = ${existing.section_id}
+            AND institution_id = ${institutionId}
+            AND deleted_at IS NULL
+            AND NOT (id = ANY(${nextIds}))
+        `;
+        if (nextIds.length > 0) {
+          await q`
+            UPDATE public.students
+            SET project_group_id = ${existing.id}, updated_at = NOW()
+            WHERE id = ANY(${nextIds})
+              AND section_id = ${existing.section_id}
+              AND institution_id = ${institutionId}
+              AND deleted_at IS NULL
+          `;
+        }
+      }
+
+      const nextGroupName =
+        data.groupName !== undefined ? data.groupName.trim() : existing.group_name;
+      const nextProjectTitle =
+        data.projectTitle !== undefined ? data.projectTitle.trim() : existing.project_title;
+      const nextDescription =
+        data.projectDescription !== undefined
+          ? data.projectDescription.trim()
+          : (existing.project_description ?? "");
+      const nextGuide = data.guide !== undefined ? data.guide.trim() : existing.guide;
+      const nextMarks =
+        data.projectMarks !== undefined ? data.projectMarks : Number(existing.project_marks ?? 0);
+      const nextStatus = data.status !== undefined ? data.status : existing.status;
+
+      const updatedRows = (await q<ProjectGroupRow[]>`
+        UPDATE public.project_groups
+        SET
+          group_name = ${nextGroupName},
+          project_title = ${nextProjectTitle},
+          project_description = ${nextDescription},
+          guide = ${nextGuide},
+          project_marks = ${nextMarks},
+          status = ${nextStatus},
+          members = ${JSON.stringify(nextMembers)}::jsonb,
+          updated_at = NOW()
+        WHERE id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        RETURNING
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+      `) as ProjectGroupRow[];
+
+      const updated = updatedRows[0];
+      if (!updated) throw new Error("Failed to update project group");
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Group Updated",
+        `Updated project group "${updated.group_name}".`,
+        "group",
+      );
+
+      return mapProjectGroup(updated);
+    });
+  }
+
+  public async addProjectGroupMember(
+    groupId: string,
+    studentId: string,
+    actor: User,
+  ): Promise<ProjectGroup> {
+    const institutionId = requireInstitutionId(actor);
+
+    return sql.begin(async (tx) => {
+      const q = tx as unknown as QueryClient;
+      const existingRows = (await q<ProjectGroupRow[]>`
+        SELECT
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+        FROM public.project_groups
+        WHERE id = ${groupId}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as ProjectGroupRow[];
+
+      const existing = existingRows[0];
+      if (!existing) {
+        throw new AuthorizationError("Project group not found", "NOT_FOUND");
+      }
+
+      await this.assertSectionAccess(existing.section_id, actor, q);
+
+      const memberStudents = await this.validateSameSectionMembers(
+        q,
+        existing.section_id,
+        institutionId,
+        [studentId],
+      );
+      const studentRow = memberStudents[0];
+      if (!studentRow) {
+        throw new DomainError("Student not found in section", 404);
+      }
+      if (studentRow.project_group_id && studentRow.project_group_id !== existing.id) {
+        throw new DomainError(
+          `Student "${studentRow.name}" is already assigned to another project group`,
+          409,
+        );
+      }
+
+      const members = parseJsonArray<ProjectGroupMember>(existing.members);
+      if (members.some((m) => m.studentId === studentRow.id)) {
+        throw new DomainError("Student is already a member of this group", 409);
+      }
+
+      const nextMembers: ProjectGroupMember[] = [
+        ...members,
+        {
+          studentId: studentRow.id,
+          studentName: studentRow.name,
+          rollNumber: studentRow.roll_number,
+          role: members.length === 0 ? "Leader" : "Member",
+        },
+      ];
+
+      await q`
+        UPDATE public.students
+        SET project_group_id = ${existing.id}, updated_at = NOW()
+        WHERE id = ${studentRow.id}
+          AND section_id = ${existing.section_id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+      `;
+
+      const updatedRows = (await q<ProjectGroupRow[]>`
+        UPDATE public.project_groups
+        SET members = ${JSON.stringify(nextMembers)}::jsonb, updated_at = NOW()
+        WHERE id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        RETURNING
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+      `) as ProjectGroupRow[];
+
+      const updated = updatedRows[0];
+      if (!updated) throw new Error("Failed to add member to project group");
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Group Member Added",
+        `Added ${studentRow.name} to project group "${existing.group_name}".`,
+        "group",
+      );
+
+      return mapProjectGroup(updated);
+    });
+  }
+
+  public async removeProjectGroupMember(
+    groupId: string,
+    studentId: string,
+    actor: User,
+  ): Promise<ProjectGroup> {
+    const institutionId = requireInstitutionId(actor);
+
+    return sql.begin(async (tx) => {
+      const q = tx as unknown as QueryClient;
+      const existingRows = (await q<ProjectGroupRow[]>`
+        SELECT
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+        FROM public.project_groups
+        WHERE id = ${groupId}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as ProjectGroupRow[];
+
+      const existing = existingRows[0];
+      if (!existing) {
+        throw new AuthorizationError("Project group not found", "NOT_FOUND");
+      }
+
+      await this.assertSectionAccess(existing.section_id, actor, q);
+
+      const members = parseJsonArray<ProjectGroupMember>(existing.members);
+      if (!members.some((m) => m.studentId === studentId)) {
+        throw new AuthorizationError("Student is not a member of this project group", "NOT_FOUND");
+      }
+
+      const nextMembers = members.filter((m) => m.studentId !== studentId);
+      if (nextMembers.length > 0 && !nextMembers.some((m) => m.role === "Leader")) {
+        nextMembers[0] = { ...nextMembers[0]!, role: "Leader" };
+      }
+
+      await q`
+        UPDATE public.students
+        SET project_group_id = NULL, updated_at = NOW()
+        WHERE id = ${studentId}
+          AND project_group_id = ${existing.id}
+          AND section_id = ${existing.section_id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+      `;
+
+      const updatedRows = (await q<ProjectGroupRow[]>`
+        UPDATE public.project_groups
+        SET members = ${JSON.stringify(nextMembers)}::jsonb, updated_at = NOW()
+        WHERE id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        RETURNING
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+      `) as ProjectGroupRow[];
+
+      const updated = updatedRows[0];
+      if (!updated) throw new Error("Failed to remove member from project group");
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Group Member Removed",
+        `Removed member from project group "${existing.group_name}".`,
+        "group",
+      );
+
+      return mapProjectGroup(updated);
+    });
+  }
+
+  public async deleteProjectGroup(groupId: string, actor: User): Promise<boolean> {
+    const institutionId = requireInstitutionId(actor);
+
+    return sql.begin(async (tx) => {
+      const q = tx as unknown as QueryClient;
+      const existingRows = (await q<ProjectGroupRow[]>`
+        SELECT
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+        FROM public.project_groups
+        WHERE id = ${groupId}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as ProjectGroupRow[];
+
+      const existing = existingRows[0];
+      if (!existing) {
+        throw new AuthorizationError("Project group not found", "NOT_FOUND");
+      }
+
+      await this.assertSectionAccess(existing.section_id, actor, q);
+
+      await q`
+        UPDATE public.project_groups
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+      `;
+
+      await q`
+        UPDATE public.students
+        SET project_group_id = NULL, updated_at = NOW()
+        WHERE project_group_id = ${existing.id}
+          AND section_id = ${existing.section_id}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+      `;
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Group Deleted",
+        `Deleted project group "${existing.group_name}".`,
+        "group",
+      );
+
+      return true;
     });
   }
 

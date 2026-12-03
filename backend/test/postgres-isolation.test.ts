@@ -639,4 +639,446 @@ describe("Commit 3: Pure Postgres Multi-Tenant Isolation, Ownership, Soft Delete
     `;
     expect(Number(checkMarksA[0]?.internal_marks)).toBe(0);
   });
+
+  it("enforces CSRF, ownership, allowlists, same-section membership, and transactional unlinking on section, assignment, group, and member editing/deletion", async () => {
+    const teacherAUser = {
+      id: teacherAId,
+      name: "Teacher A",
+      email: `teacher.a.${runId}@example.com`,
+      role: "teacher" as const,
+      institutionId: instA,
+      createdAt: "",
+    };
+
+    const ownedExtraSec = await db.createSection(
+      { sectionName: "Iso Sec A2", courseName: "CS", academicYear: "2026-2027" },
+      teacherAUser,
+    );
+    const studA2 = await db.addStudent(
+      {
+        name: "Student A2",
+        email: `student.a2.${runId}@example.com`,
+        rollNumber: "ISO-A-002",
+        sectionId: secAId,
+      },
+      teacherAUser,
+    );
+    const studASoftDel = await db.addStudent(
+      {
+        name: "Student A Deleted",
+        email: `student.adel.${runId}@example.com`,
+        rollNumber: "ISO-A-DEL",
+        sectionId: secAId,
+      },
+      teacherAUser,
+    );
+    await db.deleteStudent(studASoftDel.id, teacherAUser);
+
+    const groupA1Res = await fetch(`${baseUrl}/api/teacher/projects/groups`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({
+        groupName: "Iso Team A1",
+        projectTitle: "Secure Compiler",
+        guideName: "Prof. Nair",
+        sectionId: secAId,
+        memberStudentIds: [studAProfileId],
+      }),
+    });
+    expect(groupA1Res.status).toBe(201);
+    const groupA1Id = ((await groupA1Res.json()) as { data: { id: string } }).data.id;
+
+    const groupA2Res = await fetch(`${baseUrl}/api/teacher/projects/groups`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({
+        groupName: "Iso Team A2",
+        projectTitle: "Distributed KV",
+        sectionId: secAId,
+        memberStudentIds: [studA2.id],
+      }),
+    });
+    expect(groupA2Res.status).toBe(201);
+    const groupA2Id = ((await groupA2Res.json()) as { data: { id: string } }).data.id;
+
+    // 1. CSRF enforcement (403 without X-CSRF-Token)
+    const noCsrfChecks = [
+      fetch(`${baseUrl}/api/teacher/sections/${ownedExtraSec.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ sectionName: "No CSRF" }),
+      }),
+      fetch(`${baseUrl}/api/teacher/assignments/${asgAId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ title: "No CSRF" }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ projectMarks: 15 }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ studentId: studA2.id }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members/${studAProfileId}`, {
+        method: "DELETE",
+        headers: { Origin: allowedOrigin, Cookie: teacherACookie },
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+        method: "DELETE",
+        headers: { Origin: allowedOrigin, Cookie: teacherACookie },
+      }),
+    ];
+    for (const res of await Promise.all(noCsrfChecks)) {
+      expect(res.status).toBe(403);
+    }
+
+    // 2. Student RBAC denial (403)
+    const studentDeniedChecks = [
+      fetch(`${baseUrl}/api/teacher/sections/${secAId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": studentACsrf,
+          Cookie: studentACookie,
+        },
+        body: JSON.stringify({ sectionName: "Student Hack" }),
+      }),
+      fetch(`${baseUrl}/api/teacher/assignments/${asgAId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": studentACsrf,
+          Cookie: studentACookie,
+        },
+        body: JSON.stringify({ title: "Student Hack" }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": studentACsrf,
+          Cookie: studentACookie,
+        },
+        body: JSON.stringify({ projectMarks: 20 }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": studentACsrf,
+          Cookie: studentACookie,
+        },
+        body: JSON.stringify({ studentId: studA2.id }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members/${studAProfileId}`, {
+        method: "DELETE",
+        headers: {
+          Origin: allowedOrigin,
+          "X-CSRF-Token": studentACsrf,
+          Cookie: studentACookie,
+        },
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+        method: "DELETE",
+        headers: {
+          Origin: allowedOrigin,
+          "X-CSRF-Token": studentACsrf,
+          Cookie: studentACookie,
+        },
+      }),
+    ];
+    for (const res of await Promise.all(studentDeniedChecks)) {
+      expect(res.status).toBe(403);
+    }
+
+    // 3. Cross-teacher ownership checks (403)
+    const crossTeacherChecks = [
+      fetch(`${baseUrl}/api/teacher/sections/${secAId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherBCsrf,
+          Cookie: teacherBCookie,
+        },
+        body: JSON.stringify({ sectionName: "Hijacked Section" }),
+      }),
+      fetch(`${baseUrl}/api/teacher/assignments/${asgAId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherBCsrf,
+          Cookie: teacherBCookie,
+        },
+        body: JSON.stringify({ title: "Hijacked Assignment" }),
+      }),
+      // Teacher A cannot reassign their own assignment into Teacher B's unowned section
+      fetch(`${baseUrl}/api/teacher/assignments/${asgAId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherACsrf,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ sectionId: secBId }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherBCsrf,
+          Cookie: teacherBCookie,
+        },
+        body: JSON.stringify({ projectMarks: 19 }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherBCsrf,
+          Cookie: teacherBCookie,
+        },
+        body: JSON.stringify({ studentId: studA2.id }),
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members/${studAProfileId}`, {
+        method: "DELETE",
+        headers: {
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherBCsrf,
+          Cookie: teacherBCookie,
+        },
+      }),
+      fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+        method: "DELETE",
+        headers: {
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherBCsrf,
+          Cookie: teacherBCookie,
+        },
+      }),
+    ];
+    for (const res of await Promise.all(crossTeacherChecks)) {
+      expect(res.status).toBe(403);
+    }
+
+    // 4. Strict field allowlists & bounds validation (400)
+    const badSecField = await fetch(`${baseUrl}/api/teacher/sections/${ownedExtraSec.id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({ sectionName: "Valid", institutionId: instB }),
+    });
+    expect(badSecField.status).toBe(400);
+
+    const badAsgField = await fetch(`${baseUrl}/api/teacher/assignments/${asgAId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({ createdBy: teacherBId }),
+    });
+    expect(badAsgField.status).toBe(400);
+
+    const badGroupMarks = await fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({ projectMarks: 21 }),
+    });
+    expect(badGroupMarks.status).toBe(400);
+
+    const badGroupField = await fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({ projectMarks: 15, approvedBy: teacherBId }),
+    });
+    expect(badGroupField.status).toBe(400);
+
+    // 5. Same-section & conflict validation on group member operations
+    const crossSecMemberRes = await fetch(
+      `${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherACsrf,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ studentId: studBProfileId }),
+      },
+    );
+    expect(crossSecMemberRes.status).toBe(400);
+
+    const softDelMemberRes = await fetch(
+      `${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherACsrf,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ studentId: studASoftDel.id }),
+      },
+    );
+    expect(softDelMemberRes.status).toBe(400);
+
+    const otherGroupConflictRes = await fetch(
+      `${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherACsrf,
+          Cookie: teacherACookie,
+        },
+        body: JSON.stringify({ studentId: studA2.id }),
+      },
+    );
+    expect(otherGroupConflictRes.status).toBe(409);
+
+    // 6. Happy-path HTTP edit + member transfer + soft-delete with transactional unlinking
+    const updSecOk = await fetch(`${baseUrl}/api/teacher/sections/${ownedExtraSec.id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({ sectionName: "Iso Sec A2 Edited", academicYear: "2027-2028" }),
+    });
+    expect(updSecOk.status).toBe(200);
+
+    const updAsgOk = await fetch(`${baseUrl}/api/teacher/assignments/${asgAId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({
+        title: "Sec A Assignment Edited",
+        sectionId: ownedExtraSec.id,
+        status: "Closed",
+      }),
+    });
+    expect(updAsgOk.status).toBe(200);
+
+    // Remove studA2 from groupA2, add to groupA1, update groupA1, then delete groupA1
+    const removeFromA2 = await fetch(
+      `${baseUrl}/api/teacher/projects/groups/${groupA2Id}/members/${studA2.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Origin: allowedOrigin,
+          "X-CSRF-Token": teacherACsrf,
+          Cookie: teacherACookie,
+        },
+      },
+    );
+    expect(removeFromA2.status).toBe(200);
+
+    const addToA1 = await fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}/members`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({ studentId: studA2.id }),
+    });
+    expect(addToA1.status).toBe(200);
+
+    const updGroupOk = await fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+      body: JSON.stringify({ projectMarks: 17, status: "Completed" }),
+    });
+    expect(updGroupOk.status).toBe(200);
+
+    const delGroupOk = await fetch(`${baseUrl}/api/teacher/projects/groups/${groupA1Id}`, {
+      method: "DELETE",
+      headers: {
+        Origin: allowedOrigin,
+        "X-CSRF-Token": teacherACsrf,
+        Cookie: teacherACookie,
+      },
+    });
+    expect(delGroupOk.status).toBe(200);
+
+    const [deletedGrpRow] = await sql<Array<{ deleted_at: string | null }>>`
+      SELECT deleted_at FROM public.project_groups WHERE id = ${groupA1Id}
+    `;
+    expect(deletedGrpRow?.deleted_at).not.toBeNull();
+
+    const unlinkedStudents = await sql<Array<{ id: string; project_group_id: string | null }>>`
+      SELECT id, project_group_id FROM public.students WHERE id IN (${studAProfileId}, ${studA2.id})
+    `;
+    expect(unlinkedStudents.every((row) => row.project_group_id === null)).toBe(true);
+  }, 30000);
 });

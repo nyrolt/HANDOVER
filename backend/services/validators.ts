@@ -26,6 +26,21 @@ export const CreateSectionSchema = z
   })
   .strict();
 
+export const UpdateSectionSchema = z
+  .object({
+    sectionName: z.string().trim().min(1, "Section name is required").max(100).optional(),
+    courseName: z.string().trim().min(1, "Course name is required").max(100).optional(),
+    academicYear: z.string().trim().min(4, "Academic year required").max(20).optional(),
+  })
+  .strict()
+  .refine(
+    (val) =>
+      val.sectionName !== undefined ||
+      val.courseName !== undefined ||
+      val.academicYear !== undefined,
+    { message: "At least one section field is required" },
+  );
+
 export const CreateStudentSchema = z
   .object({
     name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
@@ -90,6 +105,27 @@ export const CreateAssignmentSchema = z
   })
   .strict();
 
+export const UpdateAssignmentSchema = z
+  .object({
+    title: z.string().trim().min(3, "Title must be at least 3 characters").max(150).optional(),
+    subject: z.string().trim().min(2, "Subject is required").max(100).optional(),
+    description: z.string().trim().min(1, "Description is required").max(2000).optional(),
+    sectionId: z.string().trim().min(1, "Section ID required").max(100).optional(),
+    deadline: z.string().trim().min(4, "Deadline is required").max(50).optional(),
+    status: z.enum(["Active", "Closed"]).optional(),
+  })
+  .strict()
+  .refine(
+    (val) =>
+      val.title !== undefined ||
+      val.subject !== undefined ||
+      val.description !== undefined ||
+      val.sectionId !== undefined ||
+      val.deadline !== undefined ||
+      val.status !== undefined,
+    { message: "At least one assignment field is required" },
+  );
+
 export const CreateProjectGroupSchema = z
   .object({
     groupName: z.string().trim().min(2, "Group name must be at least 2 characters").max(100),
@@ -98,6 +134,54 @@ export const CreateProjectGroupSchema = z
     projectDescription: z.string().trim().max(2000).optional(),
     guideName: z.string().trim().min(2).max(100).optional(),
     memberStudentIds: z.array(z.string().trim().min(1)).max(10).optional(),
+  })
+  .strict();
+
+export const UpdateProjectGroupSchema = z
+  .object({
+    groupName: z
+      .string()
+      .trim()
+      .min(2, "Group name must be at least 2 characters")
+      .max(100)
+      .optional(),
+    projectTitle: z
+      .string()
+      .trim()
+      .min(3, "Project title must be at least 3 characters")
+      .max(200)
+      .optional(),
+    projectDescription: z.string().trim().max(2000).optional(),
+    guideName: z
+      .string()
+      .trim()
+      .min(2, "Guide name must be at least 2 characters")
+      .max(100)
+      .optional(),
+    projectMarks: z
+      .number()
+      .min(0, "Project marks cannot be negative")
+      .max(20, "Project marks cannot exceed 20")
+      .optional(),
+    status: z.enum(["In Progress", "Completed", "Pending Review"]).optional(),
+    memberStudentIds: z.array(z.string().trim().min(1)).max(10).optional(),
+  })
+  .strict()
+  .refine(
+    (val) =>
+      val.groupName !== undefined ||
+      val.projectTitle !== undefined ||
+      val.projectDescription !== undefined ||
+      val.guideName !== undefined ||
+      val.projectMarks !== undefined ||
+      val.status !== undefined ||
+      val.memberStudentIds !== undefined,
+    { message: "At least one project group field is required" },
+  );
+
+export const ProjectGroupMemberMutationSchema = z
+  .object({
+    studentId: z.string().trim().min(1, "Student ID is required").max(100),
   })
   .strict();
 

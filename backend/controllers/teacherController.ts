@@ -11,8 +11,12 @@ import {
   CreateProjectGroupSchema,
   CreateSectionSchema,
   CreateStudentSchema,
+  ProjectGroupMemberMutationSchema,
   ReviewGroupProposalSchema,
+  UpdateAssignmentSchema,
+  UpdateProjectGroupSchema,
   UpdateProjectGroupStatusSchema,
+  UpdateSectionSchema,
   UpdateStudentSchema,
 } from "../services/validators";
 import type { User } from "../models/types";
@@ -150,6 +154,39 @@ export class TeacherController {
       return res.status(201).json({ success: true, data: section });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to create section");
+    }
+  }
+
+  async updateSection(
+    req: ControllerRequest<{
+      sectionName?: string | undefined;
+      courseName?: string | undefined;
+      academicYear?: string | undefined;
+    }>,
+    res: ControllerResponse,
+  ) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const sectionId = req.params?.["sectionId"] || "";
+      if (!sectionId) {
+        return res.status(400).json({ success: false, error: "Section ID is required" });
+      }
+      assertCan(user, "update:section", "section", {
+        institutionId: user.institutionId,
+        sectionId,
+      });
+      const parsed = UpdateSectionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid section update payload",
+        });
+      }
+      const updated = await db.updateSection(sectionId, parsed.data, user);
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to update section");
     }
   }
 
@@ -361,6 +398,114 @@ export class TeacherController {
     }
   }
 
+  async updateProjectGroup(
+    req: ControllerRequest<{
+      groupName?: string | undefined;
+      projectTitle?: string | undefined;
+      projectDescription?: string | undefined;
+      guideName?: string | undefined;
+      projectMarks?: number | undefined;
+      status?: "In Progress" | "Completed" | "Pending Review" | undefined;
+      memberStudentIds?: string[] | undefined;
+    }>,
+    res: ControllerResponse,
+  ) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const groupId = req.params?.["groupId"] || "";
+      if (!groupId) {
+        return res.status(400).json({ success: false, error: "Group ID is required" });
+      }
+      assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
+      const parsed = UpdateProjectGroupSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid project group update payload",
+        });
+      }
+      const updated = await db.updateProjectGroup(
+        groupId,
+        {
+          groupName: parsed.data.groupName,
+          projectTitle: parsed.data.projectTitle,
+          projectDescription: parsed.data.projectDescription,
+          guide: parsed.data.guideName,
+          projectMarks: parsed.data.projectMarks,
+          status: parsed.data.status,
+          memberStudentIds: parsed.data.memberStudentIds,
+        },
+        user,
+      );
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to update project group");
+    }
+  }
+
+  async addProjectGroupMember(
+    req: ControllerRequest<{ studentId: string }>,
+    res: ControllerResponse,
+  ) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const groupId = req.params?.["groupId"] || "";
+      if (!groupId) {
+        return res.status(400).json({ success: false, error: "Group ID is required" });
+      }
+      assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
+      const parsed = ProjectGroupMemberMutationSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid member payload",
+        });
+      }
+      const updated = await db.addProjectGroupMember(groupId, parsed.data.studentId, user);
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to add member to project group");
+    }
+  }
+
+  async removeProjectGroupMember(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const groupId = req.params?.["groupId"] || "";
+      const studentId = req.params?.["studentId"] || "";
+      if (!groupId || !studentId) {
+        return res.status(400).json({
+          success: false,
+          error: "Group ID and Student ID are required",
+        });
+      }
+      assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
+      const updated = await db.removeProjectGroupMember(groupId, studentId, user);
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to remove member from project group");
+    }
+  }
+
+  async deleteProjectGroup(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const groupId = req.params?.["groupId"] || "";
+      if (!groupId) {
+        return res.status(400).json({ success: false, error: "Group ID is required" });
+      }
+      assertCan(user, "delete:group", "projectGroup", { institutionId: user.institutionId });
+      await db.deleteProjectGroup(groupId, user);
+      return res.status(200).json({ success: true });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to delete project group");
+    }
+  }
+
   async createAnnouncement(
     req: ControllerRequest<{
       title: string;
@@ -434,6 +579,39 @@ export class TeacherController {
       return res.status(200).json({ success: true, data: assignments });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to load assignments");
+    }
+  }
+
+  async updateAssignment(
+    req: ControllerRequest<{
+      title?: string | undefined;
+      subject?: string | undefined;
+      description?: string | undefined;
+      sectionId?: string | undefined;
+      deadline?: string | undefined;
+      status?: "Active" | "Closed" | undefined;
+    }>,
+    res: ControllerResponse,
+  ) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const assignmentId = req.params?.["assignmentId"] || "";
+      if (!assignmentId) {
+        return res.status(400).json({ success: false, error: "Assignment ID is required" });
+      }
+      assertCan(user, "update:assignment", "assignment", { institutionId: user.institutionId });
+      const parsed = UpdateAssignmentSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid assignment update payload",
+        });
+      }
+      const updated = await db.updateAssignment(assignmentId, parsed.data, user);
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to update assignment");
     }
   }
 

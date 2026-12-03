@@ -82,6 +82,20 @@ export const apiRoutes: RouteDefinition[] = [
       ),
   },
   {
+    method: "PUT",
+    path: "/api/teacher/sections/:sectionId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) =>
+      teacherController.updateSection(
+        req as ControllerRequest<{
+          sectionName?: string | undefined;
+          courseName?: string | undefined;
+          academicYear?: string | undefined;
+        }>,
+        res,
+      ),
+  },
+  {
     method: "DELETE",
     path: "/api/teacher/sections/:sectionId",
     middlewares: [authenticate, requireRole("teacher"), csrfProtection],
@@ -164,6 +178,23 @@ export const apiRoutes: RouteDefinition[] = [
       ),
   },
   {
+    method: "PUT",
+    path: "/api/teacher/assignments/:assignmentId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) =>
+      teacherController.updateAssignment(
+        req as ControllerRequest<{
+          title?: string | undefined;
+          subject?: string | undefined;
+          description?: string | undefined;
+          sectionId?: string | undefined;
+          deadline?: string | undefined;
+          status?: "Active" | "Closed" | undefined;
+        }>,
+        res,
+      ),
+  },
+  {
     method: "DELETE",
     path: "/api/teacher/assignments/:assignmentId",
     middlewares: [authenticate, requireRole("teacher"), csrfProtection],
@@ -214,6 +245,43 @@ export const apiRoutes: RouteDefinition[] = [
         req as ControllerRequest<{ status: "In Progress" | "Completed" | "Pending Review" }>,
         res,
       ),
+  },
+  {
+    method: "PUT",
+    path: "/api/teacher/projects/groups/:groupId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) =>
+      teacherController.updateProjectGroup(
+        req as ControllerRequest<{
+          groupName?: string | undefined;
+          projectTitle?: string | undefined;
+          projectDescription?: string | undefined;
+          guideName?: string | undefined;
+          projectMarks?: number | undefined;
+          status?: "In Progress" | "Completed" | "Pending Review" | undefined;
+          memberStudentIds?: string[] | undefined;
+        }>,
+        res,
+      ),
+  },
+  {
+    method: "DELETE",
+    path: "/api/teacher/projects/groups/:groupId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) => teacherController.deleteProjectGroup(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/teacher/projects/groups/:groupId/members",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) =>
+      teacherController.addProjectGroupMember(req as ControllerRequest<{ studentId: string }>, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/teacher/projects/groups/:groupId/members/:studentId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) => teacherController.removeProjectGroupMember(req, res),
   },
   {
     method: "GET",

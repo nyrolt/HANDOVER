@@ -2,9 +2,13 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   Layers,
   Plus,
+  Edit2,
+  Trash2,
+  UserPlus,
   Clock,
   Search,
   Check,
+  X,
   Crown,
   Eye,
   ShieldCheck,
@@ -36,6 +40,22 @@ export function GroupProjectsManager() {
   const [newDescription, setNewDescription] = useState("");
   const [newGuide, setNewGuide] = useState(user?.name || "Faculty Advisor");
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+
+  // Edit group modal
+  const [editingGroup, setEditingGroup] = useState<ProjectGroup | null>(null);
+  const [editGroupName, setEditGroupName] = useState("");
+  const [editProjectTitle, setEditProjectTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editGuide, setEditGuide] = useState("");
+  const [editMarks, setEditMarks] = useState<string>("0");
+  const [editStatus, setEditStatus] = useState<ProjectGroup["status"]>("In Progress");
+
+  // Add member modal
+  const [addMemberGroupId, setAddMemberGroupId] = useState<string | null>(null);
+  const [studentToAddId, setStudentToAddId] = useState<string>("");
+
+  // Delete group confirm modal
+  const [deletingGroup, setDeletingGroup] = useState<ProjectGroup | null>(null);
 
   // Verification & Deliverables Forensics Modal
   const [selectedProjectForVerification, setSelectedProjectForVerification] =
@@ -107,6 +127,84 @@ export function GroupProjectsManager() {
     setNewProjectTitle("");
     setNewDescription("");
     setSelectedStudentIds([]);
+    notifyDataChanged();
+    await loadSectionGroups();
+  };
+
+  // Handle edit group save
+  const handleSaveEditGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGroup) return;
+
+    const parsedMarks = Number(editMarks);
+    if (
+      editMarks.trim() === "" ||
+      Number.isNaN(parsedMarks) ||
+      parsedMarks < 0 ||
+      parsedMarks > 20
+    ) {
+      setErrorMsg("Project score must be between 0 and 20.");
+      return;
+    }
+
+    setErrorMsg(null);
+    const res = await academicApi.updateProjectGroup(editingGroup.id, {
+      groupName: editGroupName.trim(),
+      projectTitle: editProjectTitle.trim(),
+      projectDescription: editDescription.trim(),
+      guideName: editGuide.trim(),
+      projectMarks: parsedMarks,
+      status: editStatus,
+    });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to update project group.");
+      return;
+    }
+
+    setEditingGroup(null);
+    notifyDataChanged();
+    await loadSectionGroups();
+  };
+
+  // Handle delete group (confirmed via modal)
+  const handleConfirmDeleteGroup = async () => {
+    if (!deletingGroup) return;
+    setErrorMsg(null);
+    const res = await academicApi.deleteProjectGroup(deletingGroup.id);
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to delete project group.");
+      setDeletingGroup(null);
+      return;
+    }
+    setDeletingGroup(null);
+    notifyDataChanged();
+    await loadSectionGroups();
+  };
+
+  // Handle remove member from group
+  const handleRemoveMember = async (groupId: string, studentId: string) => {
+    setErrorMsg(null);
+    const res = await academicApi.removeProjectGroupMember(groupId, studentId);
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to remove group member.");
+      return;
+    }
+    notifyDataChanged();
+    await loadSectionGroups();
+  };
+
+  // Handle add member to group
+  const handleAddMemberToGroup = async () => {
+    if (!addMemberGroupId || !studentToAddId) return;
+    setErrorMsg(null);
+    const res = await academicApi.addProjectGroupMember(addMemberGroupId, studentToAddId);
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to add member to group.");
+      return;
+    }
+    setAddMemberGroupId(null);
+    setStudentToAddId("");
     notifyDataChanged();
     await loadSectionGroups();
   };
@@ -369,6 +467,18 @@ export function GroupProjectsManager() {
                   <span className="font-medium text-slate-500 font-mono">
                     Members ({group.members.length})
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setAddMemberGroupId(group.id);
+                      setStudentToAddId("");
+                    }}
+                    className="text-slate-700 hover:text-slate-900 font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <UserPlus className="w-3 h-3" />
+                    <span>Add Member</span>
+                  </button>
                 </div>
 
                 <div className="space-y-1.5">
@@ -392,6 +502,14 @@ export function GroupProjectsManager() {
                             Lead
                           </span>
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveMember(group.id, m.studentId)}
+                          className="text-slate-400 hover:text-rose-600 p-0.5 rounded transition-colors cursor-pointer"
+                          title="Remove member"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -493,6 +611,35 @@ export function GroupProjectsManager() {
                     <option value="Pending Review">Pending Review</option>
                     <option value="Completed">Completed</option>
                   </select>
+
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setDeletingGroup(group)}
+                    className="h-8 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 mr-1" />
+                    <span>Delete</span>
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setEditingGroup(group);
+                      setEditGroupName(group.groupName);
+                      setEditProjectTitle(group.projectTitle);
+                      setEditDescription(group.projectDescription || "");
+                      setEditGuide(group.guide);
+                      setEditMarks(String(group.projectMarks ?? 0));
+                      setEditStatus(group.status);
+                    }}
+                    className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-md cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
+                    <span>Edit Details & Score</span>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -617,6 +764,200 @@ export function GroupProjectsManager() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Group */}
+      {editingGroup && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-lg p-6 max-w-lg w-full shadow-xl space-y-4 animate-in fade-in">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                Edit Project: {editingGroup.groupName}
+              </h3>
+              <button
+                onClick={() => setEditingGroup(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditGroup} className="space-y-3.5">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-700">Group Name</label>
+                <Input
+                  value={editGroupName}
+                  onChange={(e) => setEditGroupName(e.target.value)}
+                  className="h-8 text-xs border-slate-200 rounded-md"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-700">Project Title</label>
+                <Input
+                  value={editProjectTitle}
+                  onChange={(e) => setEditProjectTitle(e.target.value)}
+                  className="h-8 text-xs border-slate-200 rounded-md"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-700">Project Description</label>
+                <Textarea
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="text-xs border-slate-200 rounded-md resize-none h-20"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-700">Faculty Guide</label>
+                <Input
+                  value={editGuide}
+                  onChange={(e) => setEditGuide(e.target.value)}
+                  className="h-8 text-xs border-slate-200 rounded-md"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-700">Project Score (/20)</label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={editMarks}
+                    onChange={(e) => setEditMarks(e.target.value)}
+                    className="h-8 text-xs border-slate-200 rounded-md font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-700">Milestone Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as ProjectGroup["status"])}
+                    className="w-full h-8 px-2.5 text-xs font-medium bg-white border border-slate-200 rounded-md text-slate-800"
+                  >
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Pending Review">Pending Review</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingGroup(null)}
+                  className="h-8 text-xs rounded-md border-slate-200 text-slate-700"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium px-4"
+                >
+                  Update Group
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Add Member */}
+      {addMemberGroupId && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 max-w-sm w-full shadow-xl space-y-4 animate-in fade-in">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">Add Student to Group</h3>
+              <button
+                onClick={() => setAddMemberGroupId(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-slate-600">
+                Select Unassigned Student
+              </label>
+              <select
+                value={studentToAddId}
+                onChange={(e) => setStudentToAddId(e.target.value)}
+                className="w-full h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-md text-slate-800"
+              >
+                <option value="">-- Choose student --</option>
+                {unassignedStudents.map((s) => (
+                  <option key={s.studentId} value={s.studentId}>
+                    {s.rollNumber} - {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setAddMemberGroupId(null)}
+                className="h-8 text-xs rounded-md border-slate-200 text-slate-700"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => void handleAddMemberToGroup()}
+                disabled={!studentToAddId}
+                className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium px-3"
+              >
+                Add Member
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Delete Group Confirmation */}
+      {deletingGroup && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-lg p-5 max-w-sm w-full shadow-xl space-y-3 animate-in fade-in">
+            <div className="w-9 h-9 rounded-md bg-rose-50 text-rose-600 flex items-center justify-center">
+              <Trash2 className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              Delete project group &quot;{deletingGroup.groupName}&quot;?
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              This will soft-delete the project group and unlink all {deletingGroup.members.length}{" "}
+              member(s) so they can join or propose a different team.
+            </p>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDeletingGroup(null)}
+                className="h-8 text-xs rounded-md border-slate-200 text-slate-700"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => void handleConfirmDeleteGroup()}
+                className="bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 rounded-md font-medium"
+              >
+                Delete Group
+              </Button>
+            </div>
           </div>
         </div>
       )}
