@@ -5,17 +5,37 @@ import dotenv from "dotenv";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "..", ".env") });
 
+function parseAllowedOrigins(): string[] {
+  const raw = process.env["ALLOWED_ORIGINS"] || process.env["VITE_APP_URL"] || "";
+  const parsed = raw
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
+  if (parsed.length > 0) {
+    return Array.from(new Set(parsed));
+  }
+
+  if (process.env["NODE_ENV"] === "production") {
+    return [];
+  }
+
+  return ["http://localhost:5173"];
+}
+
 export const serverConfig = {
   port: parseInt(process.env["PORT"] || "5000", 10),
   host: process.env["HOST"] || "0.0.0.0",
   nodeEnv: process.env["NODE_ENV"] || "development",
-  corsOrigins: (
-    process.env["ALLOWED_ORIGINS"] ||
-    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5000,http://127.0.0.1:5000"
-  ).split(","),
+  isProduction: process.env["NODE_ENV"] === "production",
+  corsOrigins: parseAllowedOrigins(),
+  sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
   rateLimits: {
     windowMs: 60 * 1000,
     maxRequests: 120,
   },
-  institutionId: process.env["DEFAULT_INSTITUTION_ID"] || "inst-university-main",
+  institutionId:
+    process.env["DEFAULT_INSTITUTION_ID"] ||
+    process.env["VITE_DEFAULT_INSTITUTION_ID"] ||
+    "inst-college-1",
 };

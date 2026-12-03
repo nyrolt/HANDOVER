@@ -5,7 +5,8 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
-  password?: string | undefined;
+  authUserId?: string | undefined;
+  emailVerifiedAt?: string | null | undefined;
   department?: string | undefined;
   institutionId?: string | undefined;
   avatar?: string | undefined;

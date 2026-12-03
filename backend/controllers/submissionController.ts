@@ -36,7 +36,7 @@ export class SubmissionController {
    */
   async submitAssignment(req: ControllerRequest, res: ControllerResponse) {
     try {
-      let user = req.user as User;
+      const user = req.user as User;
 
       const body = req.body as {
         assignmentId: string;
@@ -55,43 +55,11 @@ export class SubmissionController {
       };
 
       if (!user) {
-        if (body.studentEmail || body.studentName || body.studentId || body.userId) {
-          const studentEmail = body.studentEmail || "student@handover.edu";
-          user =
-            db.getUserByEmail(studentEmail) ||
-            db.addUser({
-              name: body.studentName || "Student User",
-              email: studentEmail,
-              role: "student",
-            });
-        } else {
-          return res.status(401).json({ success: false, error: "Authentication required" });
-        }
+        return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
-      // If a faculty or admin user is submitting/testing coursework on behalf of a student
-      let actingStudentUser = user;
-      if (user.role !== "student") {
-        if (body.studentEmail || body.studentId || body.studentName) {
-          const sEmail = body.studentEmail || `${user.id}@student.handover.edu`;
-          actingStudentUser = db.getUserByEmail(sEmail) || {
-            id: body.userId || `usr_stud_${Date.now()}`,
-            name: body.studentName || `${user.name} (Student Mode)`,
-            email: sEmail,
-            role: "student",
-            institutionId: user.institutionId || "inst_demo",
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          };
-          if (!db.getUserByEmail(actingStudentUser.email)) {
-            db.addUser(actingStudentUser);
-          }
-        } else {
-          assertCan(user, "submit:assignment", "submission");
-        }
-      } else {
-        assertCan(user, "submit:assignment", "submission");
-      }
+      assertCan(user, "submit:assignment", "submission");
+      const actingStudentUser = user;
 
       if (!body.assignmentId || !body.filename || !body.fileBase64) {
         return res.status(400).json({
@@ -738,7 +706,7 @@ export class SubmissionController {
    */
   async preflightScan(req: ControllerRequest, res: ControllerResponse) {
     try {
-      let user = req.user as User;
+      const user = req.user as User;
 
       const body = req.body as {
         filename: string;
@@ -755,21 +723,10 @@ export class SubmissionController {
       };
 
       if (!user) {
-        if (body.studentEmail || body.studentName || body.studentId || body.userId) {
-          const studentEmail = body.studentEmail || "student@handover.edu";
-          user =
-            db.getUserByEmail(studentEmail) ||
-            db.addUser({
-              name: body.studentName || "Student User",
-              email: studentEmail,
-              role: "student",
-            });
-        } else {
-          return res.status(401).json({ success: false, error: "Authentication required" });
-        }
+        return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
-      // Check student authorization or auto-provision for preflight scan
+      // Check student authorization for preflight scan
       let student =
         (body.studentId ? db.getStudents().find((s) => s.id === body.studentId) : null) ||
         db.getStudentByUserId(user.id) ||

@@ -81,15 +81,40 @@ BASE_DIR = Path(__file__).resolve().parent
 INDEX_HTML = BASE_DIR / "index.html"
 EMU_PER_INCH = 914400.0
 
+def _load_allowed_scan_origins() -> List[str]:
+    env_file = BASE_DIR.parent / ".env"
+    env_vars: Dict[str, str] = {}
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in stripped:
+                continue
+            k, v = stripped.split("=", 1)
+            env_vars[k.strip()] = v.strip().strip('"').strip("'")
+
+    raw = (
+        os.environ.get("ALLOWED_ORIGINS")
+        or env_vars.get("ALLOWED_ORIGINS")
+        or os.environ.get("VITE_APP_URL")
+        or env_vars.get("VITE_APP_URL")
+        or ""
+    )
+    origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip() and o.strip() != "*"]
+    scan_self_origins = ["http://127.0.0.1:8000", "http://localhost:8000"]
+    defaults = ["http://localhost:5173"]
+    combined = (origins or defaults) + scan_self_origins
+    return list(dict.fromkeys(combined))
+
+
 if HAS_FASTAPI:
     app = FastAPI(title="File Metadata & Forensics Inspector", version="8.0.0")
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=_load_allowed_scan_origins(),
         allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
     )
 else:
     app = None

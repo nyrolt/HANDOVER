@@ -1,420 +1,617 @@
-import type { User, UserRole, Student } from "../models/types";
-import { db } from "./db";
+import crypto from "node:crypto";
+import type { Student, User, UserRole } from "../models/types";
+import { serverConfig } from "../../server/config";
+import { createSupabaseAuthClient, getSupabaseAdmin, sql } from "../../server/db/supabase";
+import { logger } from "./logger";
+import { LoginSchema, RegisterSchema } from "./validators";
 
-const SESSION_KEY = "college_mgmt_session_v1";
+export interface AuthResult<T = unknown> {
+  success: boolean;
+  statusCode: number;
+  error?: string;
+  data?: T;
+}
 
-export interface AuthSession {
+export interface RegisterOutput {
+  requiresEmailVerification: boolean;
+  user: User;
+}
+
+export interface LoginOutput {
+  user: User;
+  studentProfile?: Student | undefined;
+  sessionId: string;
+  sessionToken: string;
+  expiresAt: string;
+}
+
+export interface VerifiedSession {
+  sessionId: string;
   user: User;
   studentProfile?: Student | undefined;
 }
 
+interface DbUserRow {
+  id: string;
+  institution_id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  department: string | null;
+  auth_user_id: string | null;
+  email_verified_at: string | Date | null;
+  created_at: string | Date;
+  updated_at: string | Date | null;
+  deleted_at: string | Date | null;
+}
+
+interface DbSessionRow extends DbUserRow {
+  session_id: string;
+  expires_at: string | Date;
+  revoked_at: string | Date | null;
+}
+
+interface DbStudentRow {
+  id: string;
+  user_id: string | null;
+  name: string;
+  email: string;
+  roll_number: string;
+  section_id: string;
+  institution_id: string;
+  project_group_id: string | null;
+  created_at: string | Date;
+  updated_at: string | Date | null;
+  deleted_at: string | Date | null;
+}
+
+function toIsoString(val: string | Date | null | undefined): string | undefined {
+  if (!val) return undefined;
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+function mapUserRow(row: DbUserRow): User {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    authUserId: row.auth_user_id ?? undefined,
+    emailVerifiedAt: toIsoString(row.email_verified_at) ?? null,
+    department: row.department ?? undefined,
+    institutionId: row.institution_id,
+    createdAt: toIsoString(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIsoString(row.updated_at),
+    deletedAt: toIsoString(row.deleted_at) ?? null,
+  };
+}
+
+function mapStudentRow(row: DbStudentRow): Student {
+  return {
+    id: row.id,
+    userId: row.user_id ?? "",
+    name: row.name,
+    email: row.email,
+    rollNumber: row.roll_number,
+    sectionId: row.section_id,
+    institutionId: row.institution_id,
+    projectGroupId: row.project_group_id ?? undefined,
+    createdAt: toIsoString(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIsoString(row.updated_at),
+    deletedAt: toIsoString(row.deleted_at) ?? null,
+  };
+}
+
+export function hashSessionToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
+}
+
+export function generateSessionToken(): string {
+  return crypto.randomBytes(32).toString("base64url");
+}
+
 class AuthService {
-  private currentSession: AuthSession | null = null;
-  private listeners: Set<() => void> = new Set();
-  private activeSessions: Map<string, { sessionId: string; userId: string; createdAt: number }> =
-    new Map();
+  private async findStudentProfile(
+    userId: string,
+    institutionId: string,
+  ): Promise<Student | undefined> {
+    const rows = (await sql<DbStudentRow[]>`
+      SELECT
+        id,
+        user_id,
+        name,
+        email,
+        roll_number,
+        section_id,
+        institution_id,
+        project_group_id,
+        created_at,
+        updated_at,
+        deleted_at
+      FROM public.students
+      WHERE user_id = ${userId}
+        AND institution_id = ${institutionId}
+        AND deleted_at IS NULL
+      ORDER BY created_at ASC
+      LIMIT 1
+    `) as DbStudentRow[];
 
-  constructor() {
-    this.currentSession = this.loadSession();
+    const first = rows[0];
+    return first ? mapStudentRow(first) : undefined;
   }
 
-  public createSession(userId: string): {
-    sessionId: string;
-    user: User;
-    studentProfile?: Student | undefined;
-  } {
-    const user = db.getUserById(userId);
-    if (!user) throw new Error("User not found");
+  /**
+   * Public signup via Supabase Auth.
+   * - Role tampering is rejected (403) and role is always assigned server-side as 'student'.
+   * - Public signup never auto-confirms email and never creates a session until verified.
+   * - If database provisioning fails after Supabase Auth creation, cleans up auth.users to prevent orphans.
+   */
+  public async registerPublicStudent(
+    rawInput: unknown,
+    hooks?: {
+      beforeUserInsert?: () => Promise<void>;
+      signUpOverride?: (params: { email: string; password: string; name: string }) => Promise<{
+        user: { id: string; identities?: unknown[] } | null;
+        error: { message: string } | null;
+      }>;
+    },
+  ): Promise<AuthResult<RegisterOutput>> {
+    const rawObj =
+      rawInput && typeof rawInput === "object" ? (rawInput as Record<string, unknown>) : {};
 
-    const sessionId =
-      "sess_" +
-      Math.random().toString(36).substring(2, 15) +
-      Math.random().toString(36).substring(2, 15);
-    this.activeSessions.set(sessionId, {
-      sessionId,
-      userId,
-      createdAt: Date.now(),
-    });
-
-    let studentProfile: Student | undefined;
-    if (user.role === "student") {
-      studentProfile =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+    if (
+      rawObj["role"] !== undefined &&
+      rawObj["role"] !== null &&
+      String(rawObj["role"]).trim().toLowerCase() !== "student"
+    ) {
+      logger.warn("Blocked signup role-tampering attempt", {
+        attemptedRole: String(rawObj["role"]),
+      });
+      return {
+        success: false,
+        statusCode: 403,
+        error: "Role assignment is controlled by the server",
+      };
     }
 
-    this.saveSession({ user, studentProfile });
-    return { sessionId, user, studentProfile };
-  }
-
-  public verifySession(
-    sessionId: string,
-  ): { user: User; studentProfile?: Student | undefined } | null {
-    const session = this.activeSessions.get(sessionId);
-    if (!session) return null;
-
-    const user = db.getUserById(session.userId);
-    if (!user) {
-      this.activeSessions.delete(sessionId);
-      return null;
+    const parsed = RegisterSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: parsed.error.issues[0]?.message || "Invalid registration details",
+      };
     }
 
-    let studentProfile: Student | undefined;
-    if (user.role === "student") {
-      studentProfile =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+    const { name, email, password, rollNumber, sectionId } = parsed.data;
+
+    const existingUsers = (await sql<Array<{ id: string }>>`
+      SELECT id FROM public.users WHERE LOWER(email) = LOWER(${email}) LIMIT 1
+    `) as Array<{ id: string }>;
+
+    if (existingUsers.length > 0) {
+      return {
+        success: false,
+        statusCode: 409,
+        error: "An account with this email address already exists",
+      };
     }
 
-    return { user, studentProfile };
-  }
+    let data: { user: { id: string; identities?: unknown[] } | null };
+    let error: { message: string } | null;
 
-  public destroySession(sessionId: string): void {
-    this.activeSessions.delete(sessionId);
-  }
-
-  private isBrowser(): boolean {
-    const g = globalThis as unknown as Record<string, unknown>;
-    return (
-      typeof globalThis !== "undefined" &&
-      "localStorage" in globalThis &&
-      g["localStorage"] !== undefined
-    );
-  }
-
-  private loadSession(): AuthSession | null {
-    if (!this.isBrowser()) {
-      return null;
+    if (hooks?.signUpOverride) {
+      const overridden = await hooks.signUpOverride({ email, password, name });
+      data = { user: overridden.user };
+      error = overridden.error;
+    } else {
+      const authClient = createSupabaseAuthClient();
+      const res = await authClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            name,
+          },
+        },
+      });
+      data = { user: res.data.user };
+      error = res.error;
     }
+
+    if (error) {
+      const msg = error.message.toLowerCase();
+      const status = msg.includes("already registered")
+        ? 409
+        : msg.includes("rate limit")
+          ? 429
+          : 400;
+      return {
+        success: false,
+        statusCode: status,
+        error: status === 409 ? "An account with this email address already exists" : error.message,
+      };
+    }
+
+    const createdAuthUser = data.user;
+    if (!createdAuthUser) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: "Unable to create authentication account",
+      };
+    }
+
+    // Supabase returns an obfuscated user with empty identities if the email already exists
+    if (Array.isArray(createdAuthUser.identities) && createdAuthUser.identities.length === 0) {
+      return {
+        success: false,
+        statusCode: 409,
+        error: "An account with this email address already exists",
+      };
+    }
+
+    const userId = `usr_${crypto.randomUUID()}`;
+    const institutionId = serverConfig.institutionId;
 
     try {
-      const stored = localStorage.getItem(SESSION_KEY);
-      if (stored === "logged_out") {
-        return null;
+      if (hooks?.beforeUserInsert) {
+        await hooks.beforeUserInsert();
       }
-      if (stored) {
-        const parsed = JSON.parse(stored) as AuthSession;
-        // Verify user still exists in database
-        const freshUser = db.getUserById(parsed.user.id) || db.getUserByEmail(parsed.user.email);
-        if (freshUser) {
-          let studentProfile: Student | undefined;
-          if (freshUser.role === "student") {
-            studentProfile =
-              db.getStudentByUserId(freshUser.id) ||
-              db.getStudents().find((s) => s.email.toLowerCase() === freshUser.email.toLowerCase());
-          }
-          return { user: freshUser, studentProfile };
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to load session:", e);
-    }
 
-    return null;
+      const inserted = (await sql<DbUserRow[]>`
+        INSERT INTO public.users (
+          id,
+          institution_id,
+          email,
+          name,
+          role,
+          roll_number,
+          section_id,
+          auth_user_id,
+          email_verified_at,
+          created_at,
+          updated_at
+        )
+        VALUES (
+          ${userId},
+          ${institutionId},
+          ${email},
+          ${name},
+          'student',
+          ${rollNumber ?? null},
+          ${sectionId ?? null},
+          ${createdAuthUser.id},
+          NULL,
+          NOW(),
+          NOW()
+        )
+        RETURNING
+          id,
+          institution_id,
+          email,
+          name,
+          role,
+          department,
+          auth_user_id,
+          email_verified_at,
+          created_at,
+          updated_at,
+          deleted_at
+      `) as DbUserRow[];
+
+      const userRow = inserted[0];
+      if (!userRow) {
+        throw new Error("User row insert returned no rows");
+      }
+
+      return {
+        success: true,
+        statusCode: 201,
+        data: {
+          requiresEmailVerification: true,
+          user: mapUserRow(userRow),
+        },
+      };
+    } catch (err) {
+      try {
+        await getSupabaseAdmin().auth.admin.deleteUser(createdAuthUser.id);
+      } catch (cleanupErr) {
+        logger.error(
+          "Failed to clean up orphaned auth user after signup failure",
+          cleanupErr instanceof Error ? cleanupErr : new Error(String(cleanupErr)),
+          { userId: createdAuthUser.id },
+        );
+      }
+
+      logger.error(
+        "Signup failed during database provisioning",
+        err instanceof Error ? err : new Error(String(err)),
+      );
+
+      return {
+        success: false,
+        statusCode: 500,
+        error: "Registration failed. Please try again.",
+      };
+    }
   }
 
-  private saveSession(session: AuthSession | null): void {
-    this.currentSession = session;
-    if (this.isBrowser()) {
-      if (session) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      } else {
-        localStorage.setItem(SESSION_KEY, "logged_out");
-      }
+  /**
+   * Authenticate verified user via Supabase Auth and mint an opaque server-side Postgres session.
+   */
+  public async loginWithPassword(rawInput: unknown): Promise<AuthResult<LoginOutput>> {
+    const parsed = LoginSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: parsed.error.issues[0]?.message || "Email and password are required",
+      };
     }
-    this.notify();
-  }
 
-  public subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
+    const { email, password, role: expectedRole } = parsed.data;
+    const authClient = createSupabaseAuthClient();
+    const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      const code = (error as { code?: string }).code;
+      if (
+        code === "email_not_confirmed" ||
+        error.message.toLowerCase().includes("email not confirmed")
+      ) {
+        return {
+          success: false,
+          statusCode: 403,
+          error: "Please verify your email address before signing in",
+        };
+      }
+      return {
+        success: false,
+        statusCode: 401,
+        error: "Invalid email or password",
+      };
+    }
+
+    const authUser = data.user;
+    if (!authUser) {
+      return {
+        success: false,
+        statusCode: 401,
+        error: "Invalid email or password",
+      };
+    }
+
+    const confirmedAt = authUser.email_confirmed_at;
+    if (!confirmedAt) {
+      return {
+        success: false,
+        statusCode: 403,
+        error: "Please verify your email address before signing in",
+      };
+    }
+
+    let userRows = (await sql<DbUserRow[]>`
+      SELECT
+        id,
+        institution_id,
+        email,
+        name,
+        role,
+        department,
+        auth_user_id,
+        email_verified_at,
+        created_at,
+        updated_at,
+        deleted_at
+      FROM public.users
+      WHERE auth_user_id = ${authUser.id}
+        AND deleted_at IS NULL
+      LIMIT 1
+    `) as DbUserRow[];
+
+    if (userRows.length === 0) {
+      userRows = (await sql<DbUserRow[]>`
+        SELECT
+          id,
+          institution_id,
+          email,
+          name,
+          role,
+          department,
+          auth_user_id,
+          email_verified_at,
+          created_at,
+          updated_at,
+          deleted_at
+        FROM public.users
+        WHERE LOWER(email) = LOWER(${email})
+          AND auth_user_id IS NULL
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as DbUserRow[];
+    }
+
+    const dbUser = userRows[0];
+    if (!dbUser) {
+      return {
+        success: false,
+        statusCode: 403,
+        error: "Account profile not provisioned or disabled",
+      };
+    }
+
+    if (expectedRole && dbUser.role !== expectedRole) {
+      return {
+        success: false,
+        statusCode: 403,
+        error: "Account role does not match selected portal",
+      };
+    }
+
+    // Record verification timestamp and link auth_user_id only once verified
+    const updatedUsers = (await sql<DbUserRow[]>`
+      UPDATE public.users
+      SET
+        auth_user_id = COALESCE(auth_user_id, ${authUser.id}::uuid),
+        email_verified_at = COALESCE(email_verified_at, ${confirmedAt}::timestamptz),
+        updated_at = NOW()
+      WHERE id = ${dbUser.id}
+      RETURNING
+        id,
+        institution_id,
+        email,
+        name,
+        role,
+        department,
+        auth_user_id,
+        email_verified_at,
+        created_at,
+        updated_at,
+        deleted_at
+    `) as DbUserRow[];
+
+    const verifiedUser = mapUserRow(updatedUsers[0] || dbUser);
+
+    // Link pre-provisioned student enrollment records ONLY after email verification
+    let studentProfile: Student | undefined;
+    if (verifiedUser.role === "student") {
+      await sql`
+        UPDATE public.students
+        SET user_id = ${verifiedUser.id}, updated_at = NOW()
+        WHERE LOWER(email) = LOWER(${verifiedUser.email})
+          AND institution_id = ${verifiedUser.institutionId ?? serverConfig.institutionId}
+          AND user_id IS NULL
+          AND deleted_at IS NULL
+      `;
+
+      studentProfile = await this.findStudentProfile(
+        verifiedUser.id,
+        verifiedUser.institutionId ?? serverConfig.institutionId,
+      );
+    }
+
+    const sessionToken = generateSessionToken();
+    const tokenHash = hashSessionToken(sessionToken);
+    const sessionId = `sess_${crypto.randomUUID()}`;
+    const expiresAt = new Date(Date.now() + serverConfig.sessionTtlMs);
+
+    await sql`
+      INSERT INTO public.user_sessions (
+        id,
+        user_id,
+        auth_user_id,
+        token_hash,
+        expires_at,
+        created_at
+      )
+      VALUES (
+        ${sessionId},
+        ${verifiedUser.id},
+        ${authUser.id}::uuid,
+        ${tokenHash},
+        ${expiresAt.toISOString()}::timestamptz,
+        NOW()
+      )
+    `;
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        user: verifiedUser,
+        studentProfile,
+        sessionId,
+        sessionToken,
+        expiresAt: expiresAt.toISOString(),
+      },
     };
   }
 
-  private notify(): void {
-    this.listeners.forEach((l) => l());
+  /**
+   * Verify an opaque session token against public.user_sessions.
+   * Rejects raw JWT / ID tokens, expired sessions, and revoked sessions.
+   */
+  public async verifySession(rawToken: string): Promise<VerifiedSession | null> {
+    if (!rawToken || typeof rawToken !== "string") {
+      return null;
+    }
+
+    const trimmed = rawToken.trim();
+    // Reject JWTs (three dot-separated segments) and malformed short tokens before querying DB
+    if (trimmed.length < 32 || trimmed.includes(".")) {
+      return null;
+    }
+
+    const tokenHash = hashSessionToken(trimmed);
+
+    const rows = (await sql<DbSessionRow[]>`
+      SELECT
+        s.id AS session_id,
+        s.expires_at,
+        s.revoked_at,
+        u.id,
+        u.institution_id,
+        u.email,
+        u.name,
+        u.role,
+        u.department,
+        u.auth_user_id,
+        u.email_verified_at,
+        u.created_at,
+        u.updated_at,
+        u.deleted_at
+      FROM public.user_sessions s
+      JOIN public.users u ON u.id = s.user_id
+      WHERE s.token_hash = ${tokenHash}
+      LIMIT 1
+    `) as DbSessionRow[];
+
+    const row = rows[0];
+    if (!row) {
+      return null;
+    }
+
+    if (row.revoked_at !== null) {
+      return null;
+    }
+
+    if (new Date(row.expires_at).getTime() <= Date.now()) {
+      return null;
+    }
+
+    if (row.deleted_at !== null || row.email_verified_at === null) {
+      return null;
+    }
+
+    const user = mapUserRow(row);
+    const studentProfile =
+      user.role === "student"
+        ? await this.findStudentProfile(user.id, user.institutionId ?? serverConfig.institutionId)
+        : undefined;
+
+    return {
+      sessionId: row.session_id,
+      user,
+      studentProfile,
+    };
   }
 
-  public getSession(): AuthSession | null {
-    if (!this.currentSession) {
-      this.currentSession = this.loadSession();
-    }
-    return this.currentSession;
-  }
-
-  public getUser(): User | null {
-    return this.getSession()?.user || null;
-  }
-
-  public getStudentProfile(): Student | null {
-    const session = this.getSession();
-    if (!session || session.user.role !== "student") return null;
-    return session.studentProfile || db.getStudentByUserId(session.user.id) || null;
-  }
-
-  public login(
-    email: string,
-    role?: UserRole,
-    password?: string,
-  ): {
-    success: boolean;
-    error?: string | undefined;
-    role?: UserRole | undefined;
-    user?: User | undefined;
-    studentProfile?: Student | undefined;
-  } {
-    const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail) {
-      return { success: false, error: "Please enter your college email address." };
+  /**
+   * Revoke an active server-side session token (logout).
+   */
+  public async revokeSession(rawToken: string | undefined): Promise<void> {
+    if (!rawToken || rawToken.includes(".") || rawToken.trim().length < 32) {
+      return;
     }
 
-    const user = db.getUserByEmail(trimmedEmail);
-    if (!user) {
-      if (role === "student") {
-        return {
-          success: false,
-          error:
-            "No student account found with this email. Please register to create your account.",
-        };
-      }
-      if (role === "teacher") {
-        return {
-          success: false,
-          error:
-            "No faculty account found with this email. Please register as faculty to get started.",
-        };
-      }
-      return {
-        success: false,
-        error: "Account not found with this email address. Please check your spelling or register.",
-      };
-    }
-
-    // Password check if password is provided
-    if (user.password && password && user.password !== password) {
-      return {
-        success: false,
-        error: "Incorrect password. Please check your credentials and try again.",
-      };
-    }
-
-    // Role check if explicitly requested
-    if (role && user.role !== role) {
-      return {
-        success: false,
-        error: `This email is registered as a ${user.role}. Please select the ${
-          user.role === "teacher" ? "Teacher" : "Student"
-        } tab to sign in.`,
-      };
-    }
-
-    let studentProfile: Student | undefined;
-    if (user.role === "student") {
-      studentProfile =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-      if (!studentProfile) {
-        const defaultSec = db.getSections()[0];
-        const sectionId = defaultSec ? defaultSec.id : "sec-cse-a";
-        studentProfile = db.addStudent({
-          name: user.name,
-          email: user.email,
-          rollNumber: "2024-CS-" + String(db.getStudents(sectionId).length + 1).padStart(3, "0"),
-          sectionId,
-        });
-      }
-    }
-
-    this.saveSession({ user, studentProfile });
-    return { success: true, role: user.role, user, studentProfile };
-  }
-
-  public registerTeacher(data: {
-    name: string;
-    email: string;
-    department: string;
-    initialSectionName?: string | undefined;
-    password?: string | undefined;
-  }): {
-    success: boolean;
-    error?: string | undefined;
-    role?: UserRole | undefined;
-    user?: User | undefined;
-  } {
-    const trimmedEmail = data.email.trim().toLowerCase();
-    const trimmedName = data.name.trim();
-    const trimmedDept = data.department.trim();
-
-    if (!trimmedName) {
-      return { success: false, error: "Please enter your full name." };
-    }
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      return { success: false, error: "Please enter a valid institutional email address." };
-    }
-    if (!trimmedDept) {
-      return { success: false, error: "Please specify your academic department." };
-    }
-
-    const existingUser = db.getUserByEmail(trimmedEmail);
-    if (existingUser) {
-      return {
-        success: false,
-        error: "An account with this email address already exists. Please sign in instead.",
-      };
-    }
-
-    // 1. Create Teacher User
-    const newTeacher = db.addUser({
-      name: trimmedName,
-      email: trimmedEmail,
-      role: "teacher",
-      department: trimmedDept,
-      password: data.password || undefined,
-    });
-
-    // 2. Create their initial Section so they have a workspace ready
-    const sectionTitle = data.initialSectionName?.trim() || `${trimmedDept} - Section A`;
-    db.createSection({
-      sectionName: sectionTitle,
-      courseName: trimmedDept,
-      academicYear: "2026-2027",
-      teacherId: newTeacher.id,
-    });
-
-    // 3. Save session
-    this.saveSession({ user: newTeacher });
-    return { success: true, role: "teacher", user: newTeacher };
-  }
-
-  public registerStudent(data: {
-    name: string;
-    email: string;
-    rollNumber: string;
-    sectionId: string;
-    password?: string | undefined;
-  }): {
-    success: boolean;
-    error?: string | undefined;
-    role?: UserRole | undefined;
-    user?: User | undefined;
-    studentProfile?: Student | undefined;
-  } {
-    const trimmedEmail = data.email.trim().toLowerCase();
-    const trimmedRoll = data.rollNumber.trim();
-    const trimmedName = data.name.trim();
-    const rawSection = data.sectionId.trim();
-
-    if (!trimmedName) {
-      return { success: false, error: "Please enter your full name." };
-    }
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      return { success: false, error: "Please enter a valid college email address." };
-    }
-    if (!trimmedRoll) {
-      return { success: false, error: "Please enter your student roll number." };
-    }
-    if (!rawSection) {
-      return { success: false, error: "Please select or enter your class / section." };
-    }
-
-    // Check if user already exists
-    const existingUser = db.getUserByEmail(trimmedEmail);
-    if (existingUser) {
-      return {
-        success: false,
-        error: "An account with this email address already exists. Please sign in instead.",
-      };
-    }
-
-    // Resolve target section or dynamically create if new section name provided
-    let targetSection = db.getSectionById(rawSection);
-    if (!targetSection) {
-      targetSection = db
-        .getSections()
-        .find((s) => s.sectionName.toLowerCase() === rawSection.toLowerCase());
-    }
-    if (!targetSection) {
-      targetSection = db.createSection({
-        sectionName: rawSection,
-        courseName: "Academic Program",
-        academicYear: "2026-2027",
-        teacherId: "faculty-pending",
-      });
-    }
-
-    const resolvedSectionId = targetSection.id;
-
-    // Check if roll number already taken in this section
-    const existingStudentsInSection = db.getStudents(resolvedSectionId);
-    if (
-      existingStudentsInSection.some(
-        (s) => s.rollNumber.toLowerCase() === trimmedRoll.toLowerCase(),
-      )
-    ) {
-      return {
-        success: false,
-        error: `Roll Number "${trimmedRoll}" is already registered in this section. If this is an error, contact your faculty.`,
-      };
-    }
-
-    // 1. Create User
-    const newUser = db.addUser({
-      name: trimmedName,
-      email: trimmedEmail,
-      role: "student",
-      password: data.password || undefined,
-    });
-
-    // 2. Create Student Profile
-    const newStudent = db.addStudent({
-      name: trimmedName,
-      email: trimmedEmail,
-      rollNumber: trimmedRoll,
-      sectionId: resolvedSectionId,
-    });
-
-    // 3. Save session
-    this.saveSession({ user: newUser, studentProfile: newStudent });
-
-    return { success: true, role: "student", user: newUser, studentProfile: newStudent };
-  }
-
-  public loginWithEmail(email: string, role?: UserRole): { success: boolean; error?: string } {
-    let user = db.getUserByEmail(email);
-    if (!user) {
-      const usernamePart = email.split("@")[0] ?? "user";
-      const name = usernamePart.replace(".", " ").replace(/^./, (str) => str.toUpperCase());
-      user = db.addUser({
-        name,
-        email: email.trim().toLowerCase(),
-        role: role || "student",
-      });
-    }
-
-    let studentProfile: Student | undefined;
-    if (user.role === "student") {
-      studentProfile =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-      if (!studentProfile) {
-        const defaultSec = db.getSections()[0];
-        const sectionId = defaultSec ? defaultSec.id : "sec-cse-a";
-        studentProfile = db.addStudent({
-          name: user.name,
-          email: user.email,
-          rollNumber: "2024-CS-" + String(db.getStudents(sectionId).length + 1).padStart(3, "0"),
-          sectionId,
-        });
-      }
-    }
-
-    this.saveSession({ user, studentProfile });
-    return { success: true };
-  }
-
-  public logout(): void {
-    this.saveSession(null);
+    const tokenHash = hashSessionToken(rawToken.trim());
+    await sql`
+      UPDATE public.user_sessions
+      SET revoked_at = NOW()
+      WHERE token_hash = ${tokenHash}
+        AND revoked_at IS NULL
+    `;
   }
 }
 

@@ -15,13 +15,18 @@ export interface RouteDefinition {
   method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
   path: string;
   middlewares?: Array<
-    (req: ControllerRequest, res: ControllerResponse, next: NextFunction) => void
+    (req: ControllerRequest, res: ControllerResponse, next: NextFunction) => void | Promise<unknown>
   >;
   handler: (req: ControllerRequest, res: ControllerResponse) => Promise<unknown> | unknown;
 }
 
 export const apiRoutes: RouteDefinition[] = [
   // --- AUTHENTICATION ROUTES ---
+  {
+    method: "GET",
+    path: "/api/auth/csrf",
+    handler: (req, res) => authController.getCsrfToken(req, res),
+  },
   {
     method: "POST",
     path: "/api/auth/register",
@@ -45,6 +50,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "GET",
     path: "/api/auth/me",
+    middlewares: [authenticate],
     handler: (req, res) => authController.getMe(req, res),
   },
 
@@ -247,7 +253,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/submissions",
-    middlewares: [authenticate],
+    middlewares: [authenticate, csrfProtection],
     handler: (req, res) => submissionController.submitAssignment(req, res),
   },
   {
@@ -271,25 +277,25 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/submissions/convert",
-    middlewares: [authenticate],
+    middlewares: [authenticate, csrfProtection],
     handler: (req, res) => submissionController.convertFileStandalone(req, res),
   },
   {
     method: "POST",
     path: "/api/submissions/preflight-scan",
-    middlewares: [authenticate],
+    middlewares: [authenticate, csrfProtection],
     handler: (req, res) => submissionController.preflightScan(req, res),
   },
   {
     method: "POST",
     path: "/api/v1/submissions/preflight-scan",
-    middlewares: [authenticate],
+    middlewares: [authenticate, csrfProtection],
     handler: (req, res) => submissionController.preflightScan(req, res),
   },
   {
     method: "POST",
     path: "/api/submissions/:id/review",
-    middlewares: [authenticate, requireRole("teacher")],
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
     handler: (req, res) => submissionController.reviewSubmission(req, res),
   },
   {
@@ -301,7 +307,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/submissions/:id/forensics",
-    middlewares: [authenticate, requireRole("teacher")],
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
     handler: (req, res) => submissionController.inspectForensics(req, res),
   },
 
@@ -309,7 +315,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/verification/bulk",
-    middlewares: [authenticate, requireRole("teacher")],
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
     handler: (req, res) => verificationController.triggerBulkVerification(req, res),
   },
   {
@@ -323,7 +329,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/marks/reconciliation/run",
-    middlewares: [authenticate, requireRole("teacher")],
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
     handler: (req, res) => verificationController.runReconciliation(req, res),
   },
   {
@@ -335,7 +341,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/marks/reconciliation/alerts/:id/resolve",
-    middlewares: [authenticate, requireRole("teacher")],
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
     handler: (req, res) => verificationController.resolveReconciliationAlert(req, res),
   },
 
@@ -349,13 +355,13 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "PATCH",
     path: "/api/notifications/:id/read",
-    middlewares: [authenticate],
+    middlewares: [authenticate, csrfProtection],
     handler: (req, res) => verificationController.markNotificationRead(req, res),
   },
   {
     method: "POST",
     path: "/api/notifications/read-all",
-    middlewares: [authenticate],
+    middlewares: [authenticate, csrfProtection],
     handler: (req, res) => verificationController.markAllNotificationsRead(req, res),
   },
 ];

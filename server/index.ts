@@ -8,32 +8,31 @@ import { logger } from "../backend/services/logger";
 import { VerificationQueueService } from "./services/verificationQueueService";
 import { MarksReconciliationService } from "./services/marksReconciliationService";
 
+class CorsOriginError extends Error {
+  public statusCode = 403;
+  public status = 403;
+
+  constructor(origin: string) {
+    super(`CORS origin denied: ${origin}`);
+    this.name = "CorsOriginError";
+  }
+}
+
 export const app = express();
 
-// Middleware configuration
+// Strict CORS allowlist (never falls back to wildcard or permissive dev reflection)
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, or same-origin)
+      // Allow requests with no Origin header (non-browser CLI/server calls)
       if (!origin || serverConfig.corsOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(null, true); // Dev-friendly fallback
+      return callback(new CorsOriginError(origin));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "X-CSRF-Token",
-      "X-Requested-With",
-      "X-User-Id",
-      "X-User-Email",
-      "X-User-Role",
-      "X-User-Name",
-      "X-Section-Id",
-      "X-Student-Id",
-    ],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "X-Requested-With"],
   }),
 );
 
@@ -55,9 +54,9 @@ app.get("/api/health", (_req, res) => {
 apiRoutes.forEach((route) => {
   const method = route.method.toLowerCase() as "get" | "post" | "put" | "delete" | "patch";
   const middlewares = (route.middlewares || []).map(
-    (mw) => (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    (mw) => async (req: express.Request, res: express.Response, next: express.NextFunction) => {
       try {
-        mw(
+        await mw(
           req as unknown as Parameters<typeof mw>[0],
           res as unknown as Parameters<typeof mw>[1],
           next as unknown as Parameters<typeof mw>[2],

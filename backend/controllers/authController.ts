@@ -1,198 +1,247 @@
+import crypto from "node:crypto";
+import { serverConfig } from "../../server/config";
+import type { Student, User } from "../models/types";
 import { authService } from "../services/auth";
-import type { UserRole, User } from "../models/types";
+import { logger } from "../services/logger";
+import { authRateLimiter, RateLimiter } from "../services/rate-limiter";
 
 export interface ControllerRequest<T = unknown> {
   user?: User;
+  studentProfile?: Student;
+  sessionId?: string;
+  method?: string;
   body: T;
   params?: Record<string, string>;
   query?: Record<string, string | undefined>;
+  cookies?: Record<string, string>;
+  headers?: Record<string, string | string[] | undefined>;
+  ip?: string;
+  socket?: { remoteAddress?: string };
 }
 
 export interface ControllerResponse<T = unknown> {
   status: (code: number) => ControllerResponse<T>;
   json: (data: { success: boolean; data?: T; error?: string }) => void;
+  cookie?: (name: string, val: string, options: Record<string, unknown>) => unknown;
+  clearCookie?: (name: string, options?: Record<string, unknown>) => unknown;
+}
+
+const ipAuthLimiter = new RateLimiter(30, 15 * 60);
+
+function getClientIp(req: ControllerRequest): string {
+  return req.ip || req.socket?.remoteAddress || "unknown";
+}
+
+export function extractCookie(req: ControllerRequest, name: string): string | undefined {
+  const fromParser = req.cookies?.[name];
+  if (typeof fromParser === "string" && fromParser.length > 0) {
+    return fromParser;
+  }
+
+  const rawCookieHeader = req.headers?.["cookie"];
+  if (typeof rawCookieHeader !== "string" || !rawCookieHeader) {
+    return undefined;
+  }
+
+  for (const part of rawCookieHeader.split(";")) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key === name) {
+      const val = part.slice(eqIdx + 1).trim();
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    }
+  }
+
+  return undefined;
 }
 
 export class AuthController {
-  public static login(email: string, role?: UserRole, password?: string) {
-    return authService.login(email, role, password);
+  getCsrfToken(_req: ControllerRequest, res: ControllerResponse) {
+    const csrfToken = crypto.randomBytes(24).toString("base64url");
+    if (typeof res.cookie === "function") {
+      res.cookie("handover_csrf", csrfToken, {
+        httpOnly: false,
+        sameSite: "lax",
+        secure: serverConfig.isProduction,
+        path: "/",
+        maxAge: serverConfig.sessionTtlMs,
+      });
+    }
+    return res.status(200).json({ success: true, data: { csrfToken } });
   }
 
-  public static registerStudent(data: {
-    name: string;
-    email: string;
-    rollNumber: string;
-    sectionId: string;
-    password?: string;
-  }) {
-    return authService.registerStudent(data);
-  }
-
-  public static registerTeacher(data: {
-    name: string;
-    email: string;
-    department: string;
-    initialSectionName?: string;
-    password?: string;
-  }) {
-    return authService.registerTeacher(data);
-  }
-
-  public static logout() {
-    authService.logout();
-    return { success: true };
-  }
-
-  public static getSession() {
-    return authService.getSession();
-  }
-
-  // API HTTP Handlers
   async login(
-    req: ControllerRequest<{ email: string; role?: UserRole; password?: string }>,
+    req: ControllerRequest<{ email: string; role?: string; password?: string }>,
     res: ControllerResponse,
   ) {
     try {
-      const { email, role, password } = req.body;
-      const result = authService.login(email, role, password);
-      if (!result.success || !result.user) {
-        return res.status(400).json({ success: false, error: result.error || "Login failed" });
+      const clientIp = getClientIp(req);
+      const rawEmail =
+        typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const accountKey = `login:${clientIp}:${rawEmail || "anonymous"}`;
+      const ipKey = `login-ip:${clientIp}`;
+
+      const ipCheck = ipAuthLimiter.check(ipKey);
+      const accountCheck = authRateLimiter.check(accountKey);
+      if (!ipCheck.allowed || !accountCheck.allowed) {
+        logger.warn("Auth login rate limit exceeded", { clientIp });
+        return res.status(429).json({
+          success: false,
+          error: "Too many login attempts. Please wait and try again.",
+        });
       }
 
-      // Generate session token and set cookie
-      const session = authService.createSession(result.user.id);
-      const resAny = res as unknown as {
-        cookie?: (name: string, val: string, options: Record<string, unknown>) => void;
-      };
-      if (typeof resAny.cookie === "function") {
-        resAny.cookie("handover_session", session.sessionId, {
+      const result = await authService.loginWithPassword(req.body);
+      if (!result.success || !result.data) {
+        return res.status(result.statusCode).json({
+          success: false,
+          error: result.error || "Authentication failed",
+        });
+      }
+
+      authRateLimiter.reset(accountKey);
+
+      const csrfToken = crypto.randomBytes(24).toString("base64url");
+      if (typeof res.cookie === "function") {
+        res.cookie("handover_session", result.data.sessionToken, {
           httpOnly: true,
           sameSite: "lax",
+          secure: serverConfig.isProduction,
           path: "/",
-          maxAge: 7 * 24 * 60 * 60 * 1000,
+          maxAge: serverConfig.sessionTtlMs,
+        });
+        res.cookie("handover_csrf", csrfToken, {
+          httpOnly: false,
+          sameSite: "lax",
+          secure: serverConfig.isProduction,
+          path: "/",
+          maxAge: serverConfig.sessionTtlMs,
         });
       }
 
       return res.status(200).json({
         success: true,
         data: {
-          user: session.user,
-          studentProfile: session.studentProfile,
-          role: session.user.role,
-          token: session.sessionId,
+          user: result.data.user,
+          studentProfile: result.data.studentProfile,
+          role: result.data.user.role,
+          csrfToken,
         },
       });
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : "Internal error";
-      return res.status(500).json({ success: false, error: errorMsg });
+    } catch (err) {
+      logger.error("Auth login error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Authentication service error" });
     }
   }
 
   async register(req: ControllerRequest<Record<string, unknown>>, res: ControllerResponse) {
     try {
-      const { role, ...payload } = req.body;
-      let result;
-      if (role === "teacher") {
-        result = authService.registerTeacher(
-          payload as { name: string; email: string; department: string },
-        );
-      } else {
-        result = authService.registerStudent(
-          payload as { name: string; email: string; rollNumber: string; sectionId: string },
-        );
+      const clientIp = getClientIp(req);
+      const rawEmail =
+        typeof req.body?.["email"] === "string"
+          ? String(req.body["email"]).trim().toLowerCase()
+          : "";
+      const accountKey = `register:${clientIp}:${rawEmail || "anonymous"}`;
+      const ipKey = `register-ip:${clientIp}`;
+
+      const ipCheck = ipAuthLimiter.check(ipKey);
+      const accountCheck = authRateLimiter.check(accountKey);
+      if (!ipCheck.allowed || !accountCheck.allowed) {
+        logger.warn("Auth registration rate limit exceeded", { clientIp });
+        return res.status(429).json({
+          success: false,
+          error: "Too many registration attempts. Please wait and try again.",
+        });
       }
 
-      if (!result.success || !result.user) {
-        return res
-          .status(400)
-          .json({ success: false, error: result.error || "Registration failed" });
-      }
-
-      const session = authService.createSession(result.user.id);
-      const resAny = res as unknown as {
-        cookie?: (name: string, val: string, options: Record<string, unknown>) => void;
-      };
-      if (typeof resAny.cookie === "function") {
-        resAny.cookie("handover_session", session.sessionId, {
-          httpOnly: true,
-          sameSite: "lax",
-          path: "/",
-          maxAge: 7 * 24 * 60 * 60 * 1000,
+      const result = await authService.registerPublicStudent(req.body);
+      if (!result.success || !result.data) {
+        return res.status(result.statusCode).json({
+          success: false,
+          error: result.error || "Registration failed",
         });
       }
 
       return res.status(201).json({
         success: true,
-        data: {
-          user: session.user,
-          studentProfile: session.studentProfile,
-          role: session.user.role,
-          token: session.sessionId,
-        },
+        data: result.data,
       });
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : "Internal error";
-      return res.status(500).json({ success: false, error: errorMsg });
+    } catch (err) {
+      logger.error("Auth registration error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Registration service error" });
     }
   }
 
   async logout(req: ControllerRequest, res: ControllerResponse) {
-    const reqAny = req as unknown as { cookies?: Record<string, string> };
-    const token = reqAny.cookies?.["handover_session"];
-    if (token) {
-      authService.destroySession(token);
+    try {
+      const token = extractCookie(req, "handover_session");
+      if (token) {
+        await authService.revokeSession(token);
+      }
+
+      if (typeof res.clearCookie === "function") {
+        res.clearCookie("handover_session", {
+          path: "/",
+          httpOnly: true,
+          sameSite: "lax",
+          secure: serverConfig.isProduction,
+        });
+        res.clearCookie("handover_csrf", {
+          path: "/",
+          httpOnly: false,
+          sameSite: "lax",
+          secure: serverConfig.isProduction,
+        });
+      }
+
+      return res.status(200).json({ success: true });
+    } catch (err) {
+      logger.error("Auth logout error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Logout failed" });
     }
-    const resAny = res as unknown as {
-      clearCookie?: (name: string, options?: Record<string, unknown>) => void;
-    };
-    if (typeof resAny.clearCookie === "function") {
-      resAny.clearCookie("handover_session", { path: "/" });
-    }
-    authService.logout();
-    return res.status(200).json({ success: true });
   }
 
   async getMe(req: ControllerRequest, res: ControllerResponse) {
-    // If request was authenticated through middleware, req.user is set
-    if (req.user) {
-      const studentProfile =
-        req.user.role === "student"
-          ? authService.getStudentProfile() ||
-            (await import("../db/database")).db.getStudentByUserId(req.user.id)
-          : undefined;
+    try {
+      if (req.user) {
+        return res.status(200).json({
+          success: true,
+          data: {
+            user: req.user,
+            studentProfile: req.studentProfile,
+          },
+        });
+      }
+
+      const token = extractCookie(req, "handover_session");
+      if (!token) {
+        return res.status(401).json({ success: false, error: "Not authenticated" });
+      }
+
+      const verified = await authService.verifySession(token);
+      if (!verified) {
+        return res.status(401).json({ success: false, error: "Not authenticated" });
+      }
+
       return res.status(200).json({
         success: true,
         data: {
-          user: req.user,
-          studentProfile,
+          user: verified.user,
+          studentProfile: verified.studentProfile,
         },
       });
+    } catch (err) {
+      logger.error(
+        "Auth session lookup error",
+        err instanceof Error ? err : new Error(String(err)),
+      );
+      return res.status(500).json({ success: false, error: "Authentication service error" });
     }
-
-    // Check token from cookie or header
-    const reqAny = req as unknown as {
-      cookies?: Record<string, string>;
-      headers?: Record<string, string | string[]>;
-    };
-    const token =
-      reqAny.cookies?.["handover_session"] ||
-      (typeof reqAny.headers?.["authorization"] === "string"
-        ? reqAny.headers["authorization"].replace(/^Bearer\s+/i, "").trim()
-        : undefined);
-
-    if (token) {
-      const verified = authService.verifySession(token);
-      if (verified) {
-        return res.status(200).json({ success: true, data: verified });
-      }
-    }
-
-    const session = authService.getSession();
-    if (session) {
-      return res.status(200).json({ success: true, data: session });
-    }
-
-    return res.status(401).json({ success: false, error: "Not authenticated" });
   }
 }
 

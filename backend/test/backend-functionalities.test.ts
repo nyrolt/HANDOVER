@@ -1,11 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { db } from "../services/db";
-import { authService } from "../services/auth";
-import { authController } from "../controllers/authController";
 import { teacherController } from "../controllers/teacherController";
 import { studentController } from "../controllers/studentController";
 import { can } from "../services/permissions";
-import type { User, Section, Student } from "../models/types";
+import type { User, Section } from "../models/types";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -48,7 +46,6 @@ function createMockResponse() {
 describe("Backend Architecture & Complete Functionalities", () => {
   beforeEach(() => {
     db.resetToDefault();
-    authService.logout();
   });
 
   describe("NO MONGODB GUARANTEE", () => {
@@ -77,105 +74,23 @@ describe("Backend Architecture & Complete Functionalities", () => {
     });
   });
 
-  describe("Authentication & Session Management", () => {
-    beforeEach(() => {
-      authService.registerTeacher({
-        name: "Dr. Eleanor Vance",
-        email: "e.vance@university.edu",
-        department: "Computer Science",
-        initialSectionName: "CS-301: Algorithms & Data Structures",
-        password: "Faculty@2026",
-      });
-      authService.logout();
-    });
-
-    it("should authenticate teacher and issue session token + HTTP cookie", async () => {
-      const res = createMockResponse();
-      await authController.login(
-        {
-          body: {
-            email: "e.vance@university.edu",
-            password: "Faculty@2026",
-            role: "teacher",
-          },
-        },
-        res,
-      );
-
-      expect(res.statusCode).toBe(200);
-      const data = res.data as {
-        success: boolean;
-        data?: { token?: string; user?: { role: string; email: string } };
-      };
-      expect(data.success).toBe(true);
-      expect(data.data?.token).toBeDefined();
-      expect(data.data?.user?.email).toBe("e.vance@university.edu");
-      expect(res.cookies["handover_session"]).toBeDefined();
-      expect(res.cookies["handover_session"]?.value).toBe(data.data?.token);
-    });
-
-    it("should verify active session via session token", async () => {
-      const loginRes = createMockResponse();
-      await authController.login(
-        {
-          body: {
-            email: "e.vance@university.edu",
-            password: "Faculty@2026",
-            role: "teacher",
-          },
-        },
-        loginRes,
-      );
-      const token = (loginRes.data as { data: { token: string } }).data.token;
-
-      const session = authService.verifySession(token);
-      expect(session).not.toBeNull();
-      expect(session?.user.email).toBe("e.vance@university.edu");
-    });
-
-    it("should clear session and remove cookie on logout", async () => {
-      const loginRes = createMockResponse();
-      await authController.login(
-        {
-          body: {
-            email: "e.vance@university.edu",
-            password: "Faculty@2026",
-            role: "teacher",
-          },
-        },
-        loginRes,
-      );
-      const token = (loginRes.data as { data: { token: string } }).data.token;
-
-      const logoutRes = createMockResponse();
-      await authController.logout(
-        {
-          cookies: { handover_session: token },
-          body: {},
-        } as unknown as Parameters<typeof authController.logout>[0],
-        logoutRes,
-      );
-
-      expect(logoutRes.statusCode).toBe(200);
-      expect(logoutRes.clearedCookies).toContain("handover_session");
-      expect(authService.verifySession(token)).toBeNull();
-    });
-  });
-
   describe("Teacher Management Endpoints", () => {
     let teacherUser: User;
     let baseSection: Section;
 
     beforeEach(() => {
-      authService.registerTeacher({
-        name: "Dr. Eleanor Vance",
-        email: "e.vance@university.edu",
+      teacherUser = db.addUser({
+        name: "Fixture Faculty",
+        email: "fixture.faculty@university.edu",
+        role: "teacher",
         department: "Computer Science",
-        initialSectionName: "CS-301: Algorithms & Data Structures",
-        password: "Faculty@2026",
       });
-      teacherUser = db.getUserByEmail("e.vance@university.edu")!;
-      baseSection = db.getSections()[0]!;
+      baseSection = db.createSection({
+        sectionName: "CS-301: Algorithms & Data Structures",
+        courseName: "Computer Science",
+        academicYear: "2026-2027",
+        teacherId: teacherUser.id,
+      });
     });
 
     it("should allow teacher to create, retrieve, and delete class sections", async () => {
@@ -357,28 +272,32 @@ describe("Backend Architecture & Complete Functionalities", () => {
 
   describe("Student Portal & Read-Only Protection", () => {
     let studentUser: User;
-    let studentProfile: Student;
 
     beforeEach(() => {
-      authService.registerTeacher({
-        name: "Dr. Eleanor Vance",
-        email: "e.vance@university.edu",
+      const teacherUser = db.addUser({
+        name: "Fixture Faculty",
+        email: "fixture.faculty@university.edu",
+        role: "teacher",
         department: "Computer Science",
-        initialSectionName: "CS-301: Algorithms & Data Structures",
-        password: "Faculty@2026",
       });
-      const section = db.getSections()[0]!;
+      const section = db.createSection({
+        sectionName: "CS-301: Algorithms & Data Structures",
+        courseName: "Computer Science",
+        academicYear: "2026-2027",
+        teacherId: teacherUser.id,
+      });
 
-      const regStudent = authService.registerStudent({
-        name: "Alexander Wright",
-        email: "a.wright@student.university.edu",
+      studentUser = db.addUser({
+        name: "Fixture Student",
+        email: "fixture.student@student.university.edu",
+        role: "student",
+      });
+      db.addStudent({
+        name: studentUser.name,
+        email: studentUser.email,
         rollNumber: "2024-CS-001",
         sectionId: section.id,
-        password: "Password@123",
       });
-
-      studentUser = db.getUserByEmail("a.wright@student.university.edu")!;
-      studentProfile = db.getStudents(section.id).find((s) => s.email === studentUser.email)!;
     });
 
     it("should retrieve student personal dashboard and verified read-only marks", async () => {
@@ -388,7 +307,7 @@ describe("Backend Architecture & Complete Functionalities", () => {
       const dashData = (
         dashRes.data as { data: { student: { name: string }; verifiedScores: unknown } }
       ).data;
-      expect(dashData.student.name).toBe("Alexander Wright");
+      expect(dashData.student.name).toBe("Fixture Student");
 
       // Verify marks read-only
       const marksRes = createMockResponse();

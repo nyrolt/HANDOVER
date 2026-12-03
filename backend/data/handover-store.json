@@ -1,49 +1,47 @@
 {
   "users": [
     {
-      "name": "Dr. Eleanor Vance",
-      "email": "e.vance@university.edu",
+      "name": "Fixture Faculty",
+      "email": "fixture.faculty@university.edu",
       "role": "teacher",
       "department": "Computer Science",
-      "password": "Faculty@2026",
-      "id": "usr-1796236733858",
-      "createdAt": "2026-12-02T18:38:53.858Z"
+      "id": "usr-1796320942405",
+      "createdAt": "2026-12-03T18:02:22.405Z"
     },
     {
-      "name": "Alexander Wright",
-      "email": "a.wright@student.university.edu",
+      "name": "Fixture Student",
+      "email": "fixture.student@student.university.edu",
       "role": "student",
-      "password": "Password@123",
-      "id": "usr-1796236733860",
-      "createdAt": "2026-12-02T18:38:53.860Z"
+      "id": "usr-1796320942408",
+      "createdAt": "2026-12-03T18:02:22.408Z"
     }
   ],
   "sections": [
     {
-      "id": "sec-1796236733859",
+      "id": "sec-1796320942406",
       "sectionName": "CS-301: Algorithms & Data Structures",
       "courseName": "Computer Science",
       "academicYear": "2026-2027",
-      "teacherId": "usr-1796236733858",
-      "createdAt": "2026-12-02T18:38:53.859Z"
+      "teacherId": "usr-1796320942405",
+      "createdAt": "2026-12-03T18:02:22.406Z"
     }
   ],
   "students": [
     {
-      "id": "stud-1796236733861497",
-      "userId": "usr-1796236733860",
-      "name": "Alexander Wright",
-      "email": "a.wright@student.university.edu",
+      "id": "stud-1796320942409930",
+      "userId": "usr-1796320942408",
+      "name": "Fixture Student",
+      "email": "fixture.student@student.university.edu",
       "rollNumber": "2024-CS-001",
-      "sectionId": "sec-1796236733859",
-      "createdAt": "2026-12-02T18:38:53.861Z"
+      "sectionId": "sec-1796320942406",
+      "createdAt": "2026-12-03T18:02:22.409Z"
     }
   ],
   "marks": [
     {
-      "id": "mark-1796236733861298",
-      "studentId": "stud-1796236733861497",
-      "sectionId": "sec-1796236733859",
+      "id": "mark-1796320942409330",
+      "studentId": "stud-1796320942409930",
+      "sectionId": "sec-1796320942406",
       "internalMarks": 0,
       "labRecordMarks": 0,
       "practicalMarks": 0,
@@ -52,7 +50,7 @@
       "total": 0,
       "maxTotal": 80,
       "updatedBy": "System",
-      "updatedAt": "2026-12-02T18:38:53.861Z"
+      "updatedAt": "2026-12-03T18:02:22.409Z"
     }
   ],
   "assignments": [],
@@ -61,17 +59,17 @@
   "announcements": [],
   "activityLogs": [
     {
-      "id": "act-1796236733862",
+      "id": "act-1796320942410",
       "action": "Student Added",
-      "description": "Added student Alexander Wright (Roll 2024-CS-001).",
-      "timestamp": "2026-12-02T18:38:53.862Z",
+      "description": "Added student Fixture Student (Roll 2024-CS-001).",
+      "timestamp": "2026-12-03T18:02:22.410Z",
       "type": "student"
     },
     {
-      "id": "act-1796236733860",
+      "id": "act-1796320942407",
       "action": "Section Created",
       "description": "Created section \"CS-301: Algorithms & Data Structures\".",
-      "timestamp": "2026-12-02T18:38:53.860Z",
+      "timestamp": "2026-12-03T18:02:22.407Z",
       "type": "section"
     }
   ],

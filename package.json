@@ -17,6 +17,7 @@
     "preview": "node scripts/local-prod.js frontend",
     "lint": "eslint .",
     "format": "prettier --write .",
+    "seed": "npm run --prefix server seed",
     "test": "npm run --prefix backend test",
     "test:backend": "npm run --prefix backend test",
     "test:watch": "npm run --prefix backend test -- --watch"

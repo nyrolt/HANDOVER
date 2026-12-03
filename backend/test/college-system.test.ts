@@ -1,13 +1,11 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { db } from "../services/db";
-import { authService } from "../services/auth";
 import { computeGrade, parseAndImportCSV } from "../services/teacher";
 import { getStudentDashboardData } from "../services/student";
 
 describe("College Management System - Database & Business Logic", () => {
   beforeEach(() => {
     db.resetToDefault();
-    authService.logout();
   });
 
   it("initializes with a clean, empty state without hardcoded mock data", () => {
@@ -242,110 +240,45 @@ describe("College Management System - Database & Business Logic", () => {
       teacherId: "teacher-1",
     });
 
-    const regResult = authService.registerStudent({
+    const studentUser = db.addUser({
       name: "Lucas Vance",
       email: "l.vance@student.university.edu",
+      role: "student",
+    });
+
+    const student = db.addStudent({
+      name: studentUser.name,
+      email: studentUser.email,
       rollNumber: "2024-CS-099",
       sectionId: section.id,
-      password: "Password@123",
     });
 
-    expect(regResult.success).toBe(true);
-    expect(regResult.role).toBe("student");
-
-    // Student profile should exist in DB
-    const student = db
-      .getStudents(section.id)
-      .find((s) => s.email === "l.vance@student.university.edu");
     expect(student).toBeDefined();
-    expect(student?.name).toBe("Lucas Vance");
-    expect(student?.rollNumber).toBe("2024-CS-099");
+    expect(student.name).toBe("Lucas Vance");
+    expect(student.rollNumber).toBe("2024-CS-099");
 
-    // Initial marks should be initialized
-    const marks = db.getStudentMarks(student!.id);
+    const marks = db.getStudentMarks(student.id);
     expect(marks).toBeDefined();
     expect(marks?.total).toBe(0);
-
-    // Active session should reflect the new student
-    const session = authService.getSession();
-    expect(session?.user.role).toBe("student");
-    expect(session?.studentProfile?.name).toBe("Lucas Vance");
   });
 
-  it("handles faculty registration and creates initial department section", () => {
-    const teacherRegResult = authService.registerTeacher({
-      name: "Dr. Marcus Brody",
-      email: "m.brody@university.edu",
-      department: "Data Science & AI",
-      initialSectionName: "DS-101: Foundation of Machine Learning",
-      password: "FacultyPassword@123",
+  it("initializes student dashboard data cleanly without fallback users", () => {
+    const section = db.createSection({
+      sectionName: "CS-101: Programming",
+      courseName: "Computer Science",
+      academicYear: "2026-2027",
+      teacherId: "teacher-1",
     });
 
-    expect(teacherRegResult.success).toBe(true);
-    expect(teacherRegResult.role).toBe("teacher");
-
-    const session = authService.getSession();
-    expect(session?.user.role).toBe("teacher");
-    expect(session?.user.name).toBe("Dr. Marcus Brody");
-
-    const createdSection = db
-      .getSections()
-      .find((s) => s.sectionName === "DS-101: Foundation of Machine Learning");
-    expect(createdSection).toBeDefined();
-    expect(createdSection?.teacherId).toBe(session?.user.id);
-  });
-
-  it("authenticates registered users and assigns the appropriate session role", () => {
-    // Register Teacher
-    authService.registerTeacher({
-      name: "Dr. Sarah Connor",
-      email: "s.connor@university.edu",
-      department: "Computer Science",
-      initialSectionName: "CS-101: Programming",
-      password: "TeacherPassword@123",
-    });
-
-    // Register Student
-    const section = db.getSections()[0]!;
-    authService.registerStudent({
+    const student = db.addStudent({
       name: "John Connor",
       email: "j.connor@student.university.edu",
       rollNumber: "2026-CS-001",
       sectionId: section.id,
-      password: "StudentPassword@123",
     });
 
-    // Teacher login
-    const teacherLogin = authService.login("s.connor@university.edu", "teacher");
-    expect(teacherLogin.success).toBe(true);
-    expect(teacherLogin.role).toBe("teacher");
-    expect(authService.getSession()?.user.role).toBe("teacher");
-
-    // Student login
-    const studentLogin = authService.login("j.connor@student.university.edu", "student");
-    expect(studentLogin.success).toBe(true);
-    expect(studentLogin.role).toBe("student");
-    expect(authService.getSession()?.studentProfile?.name).toBe("John Connor");
-  });
-
-  it("rejects invalid logins and role mismatches with helpful errors", () => {
-    // Register Teacher
-    authService.registerTeacher({
-      name: "Dr. Sarah Connor",
-      email: "s.connor@university.edu",
-      department: "Computer Science",
-      initialSectionName: "CS-101: Programming",
-      password: "TeacherPassword@123",
-    });
-
-    // Non-existent email
-    const nonExistent = authService.login("unknown@student.university.edu", "student");
-    expect(nonExistent.success).toBe(false);
-    expect(nonExistent.error).toContain("No student account found");
-
-    // Role mismatch: Teacher trying to sign in via student tab
-    const roleMismatch = authService.login("s.connor@university.edu", "student");
-    expect(roleMismatch.success).toBe(false);
-    expect(roleMismatch.error).toContain("registered as a teacher");
+    const summary = getStudentDashboardData(student.id);
+    expect(summary?.student.name).toBe("John Connor");
+    expect(summary?.section?.id).toBe(section.id);
   });
 });
