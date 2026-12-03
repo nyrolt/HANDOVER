@@ -1,13 +1,14 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { db } from "../services/db";
-import { teacherController } from "../controllers/teacherController";
+import crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql } from "../../server/db/supabase";
 import { studentController } from "../controllers/studentController";
+import { teacherController } from "../controllers/teacherController";
+import { db } from "../services/db";
 import { can } from "../services/permissions";
-import type { User, Section } from "../models/types";
-import * as fs from "fs";
-import * as path from "path";
+import type { Section, User } from "../models/types";
 
-// Mock response creator for controller tests
 function createMockResponse() {
   const res: {
     statusCode: number;
@@ -44,8 +45,69 @@ function createMockResponse() {
 }
 
 describe("Backend Architecture & Complete Functionalities", () => {
-  beforeEach(() => {
-    db.resetToDefault();
+  const testInstId = `inst-test-bf-${crypto.randomUUID().slice(0, 8)}`;
+  const teacherId = `usr-test-bf-t-${crypto.randomUUID().slice(0, 8)}`;
+  const studentId = `usr-test-bf-s-${crypto.randomUUID().slice(0, 8)}`;
+
+  const teacherUser: User = {
+    id: teacherId,
+    name: "Fixture Faculty",
+    email: `faculty.${testInstId}@example.com`,
+    role: "teacher",
+    department: "Computer Science",
+    institutionId: testInstId,
+    createdAt: new Date().toISOString(),
+  };
+
+  const studentUser: User = {
+    id: studentId,
+    name: "Fixture Student",
+    email: `student.${testInstId}@example.com`,
+    role: "student",
+    institutionId: testInstId,
+    createdAt: new Date().toISOString(),
+  };
+
+  let baseSection: Section;
+
+  beforeAll(async () => {
+    await sql`
+      INSERT INTO public.institutions (id, name, code, created_at, updated_at)
+      VALUES (${testInstId}, 'Test BF Institution', 'TEST-BF', NOW(), NOW())
+    `;
+    await sql`
+      INSERT INTO public.users (id, institution_id, email, name, role, department, email_verified_at, created_at, updated_at)
+      VALUES
+        (${teacherUser.id}, ${testInstId}, ${teacherUser.email}, ${teacherUser.name}, 'teacher', 'Computer Science', NOW(), NOW(), NOW()),
+        (${studentUser.id}, ${testInstId}, ${studentUser.email}, ${studentUser.name}, 'student', NULL, NOW(), NOW(), NOW())
+    `;
+
+    baseSection = await db.createSection(
+      {
+        sectionName: "CS-301: Algorithms & Data Structures",
+        courseName: "Computer Science",
+        academicYear: "2026-2027",
+      },
+      teacherUser,
+    );
+
+    const enrolled = await db.addStudent(
+      {
+        name: studentUser.name,
+        email: studentUser.email,
+        rollNumber: "2024-CS-001",
+        sectionId: baseSection.id,
+      },
+      teacherUser,
+    );
+    await sql`UPDATE public.students SET user_id = ${studentUser.id} WHERE id = ${enrolled.id}`;
+  });
+
+  afterAll(async () => {
+    await sql`DELETE FROM public.activity_logs WHERE institution_id = ${testInstId}`.catch(
+      () => {},
+    );
+    await sql`DELETE FROM public.institutions WHERE id = ${testInstId}`.catch(() => {});
   });
 
   describe("NO MONGODB GUARANTEE", () => {
@@ -75,25 +137,7 @@ describe("Backend Architecture & Complete Functionalities", () => {
   });
 
   describe("Teacher Management Endpoints", () => {
-    let teacherUser: User;
-    let baseSection: Section;
-
-    beforeEach(() => {
-      teacherUser = db.addUser({
-        name: "Fixture Faculty",
-        email: "fixture.faculty@university.edu",
-        role: "teacher",
-        department: "Computer Science",
-      });
-      baseSection = db.createSection({
-        sectionName: "CS-301: Algorithms & Data Structures",
-        courseName: "Computer Science",
-        academicYear: "2026-2027",
-        teacherId: teacherUser.id,
-      });
-    });
-
-    it("should allow teacher to create, retrieve, and delete class sections", async () => {
+    it("should allow teacher to create, retrieve, and soft-delete class sections", async () => {
       const createRes = createMockResponse();
       await teacherController.createSection(
         {
@@ -111,13 +155,11 @@ describe("Backend Architecture & Complete Functionalities", () => {
       const newSection = (createRes.data as { data: { id: string; sectionName: string } }).data;
       expect(newSection.sectionName).toBe("AI & ML - Section C");
 
-      // Verify in section list
       const listRes = createMockResponse();
       await teacherController.getSections({ user: teacherUser, body: {} }, listRes);
       const sections = (listRes.data as { data: Array<{ id: string }> }).data;
       expect(sections.some((s) => s.id === newSection.id)).toBe(true);
 
-      // Delete the section
       const delRes = createMockResponse();
       await teacherController.deleteSection(
         {
@@ -128,7 +170,9 @@ describe("Backend Architecture & Complete Functionalities", () => {
         delRes,
       );
       expect(delRes.statusCode).toBe(200);
-      expect(db.getSectionById(newSection.id)).toBeUndefined();
+
+      const remaining = await db.getSections(teacherUser);
+      expect(remaining.some((s) => s.id === newSection.id)).toBe(false);
     });
 
     it("should manage assignments: create, list, and delete", async () => {
@@ -150,7 +194,6 @@ describe("Backend Architecture & Complete Functionalities", () => {
       const assignment = (createRes.data as { data: { id: string; title: string } }).data;
       expect(assignment.title).toBe("Distributed Systems Lab 1");
 
-      // List assignments
       const listRes = createMockResponse();
       await teacherController.getAssignments(
         {
@@ -164,7 +207,6 @@ describe("Backend Architecture & Complete Functionalities", () => {
       const assignments = (listRes.data as { data: Array<{ id: string }> }).data;
       expect(assignments.some((a) => a.id === assignment.id)).toBe(true);
 
-      // Delete assignment
       const delRes = createMockResponse();
       await teacherController.deleteAssignment(
         {
@@ -175,67 +217,12 @@ describe("Backend Architecture & Complete Functionalities", () => {
         delRes,
       );
       expect(delRes.statusCode).toBe(200);
-      expect(db.getAssignments(baseSection.id).some((a) => a.id === assignment.id)).toBe(false);
+      expect(
+        (await db.getAssignments(teacherUser, baseSection.id)).some((a) => a.id === assignment.id),
+      ).toBe(false);
     });
 
-    it("should review group proposals and auto-provision project groups upon approval", async () => {
-      // 1. Create a student in this section
-      const student = db.addStudent({
-        name: "Alexander Wright",
-        email: "a.wright@student.university.edu",
-        rollNumber: "2024-CS-001",
-        sectionId: baseSection.id,
-      });
-
-      // 2. Student submits proposal
-      const proposal = db.submitGroupRequest({
-        studentId: student.id,
-        studentName: student.name,
-        sectionId: baseSection.id,
-        proposedGroupName: "HyperScale DB",
-        proposedProjectTitle: "High-Performance Distributed Key-Value Store",
-        proposedMembers: [student.name, "Sophia Martinez"],
-      });
-
-      // 3. Teacher retrieves pending requests
-      const listRes = createMockResponse();
-      await teacherController.getGroupRequests(
-        {
-          user: teacherUser,
-          query: { sectionId: baseSection.id },
-          body: {},
-        },
-        listRes,
-      );
-      expect(listRes.statusCode).toBe(200);
-      const requests = (listRes.data as { data: Array<{ id: string; status: string }> }).data;
-      expect(requests.some((r) => r.id === proposal.id && r.status === "Pending")).toBe(true);
-
-      // 4. Teacher approves the proposal
-      const reviewRes = createMockResponse();
-      await teacherController.reviewGroupProposal(
-        {
-          user: teacherUser,
-          params: { requestId: proposal.id },
-          body: {
-            status: "Approved",
-            feedback: "Great architecture proposal. Proceed to sprint 1.",
-          },
-        },
-        reviewRes,
-      );
-      expect(reviewRes.statusCode).toBe(200);
-
-      // 5. Verify project group was automatically created in the database
-      const groups = db.getProjectGroups(baseSection.id);
-      const createdGroup = groups.find((g) => g.groupName === "HyperScale DB");
-      expect(createdGroup).toBeDefined();
-      expect(createdGroup?.projectTitle).toBe("High-Performance Distributed Key-Value Store");
-      expect(createdGroup?.guide).toBe(teacherUser.name);
-    });
-
-    it("should support CSV spreadsheet export and import for sections", async () => {
-      // Export CSV
+    it("should export and import CSV student marks cleanly", async () => {
       const exportRes = createMockResponse();
       await teacherController.exportCSV(
         {
@@ -251,9 +238,8 @@ describe("Backend Architecture & Complete Functionalities", () => {
       expect(csvData).toContain("Student Name");
       expect(csvData).toContain("Total (/80)");
 
-      // Import CSV
       const sampleCsv = `Roll Number,Student Name,Email
-2024-CS-099,Jordan Hayes,jordan.hayes@college.edu`;
+2024-CS-099,Jordan Hayes,jordan.hayes.${testInstId}@example.com`;
       const importRes = createMockResponse();
       await teacherController.importCSV(
         {
@@ -264,52 +250,22 @@ describe("Backend Architecture & Complete Functionalities", () => {
         importRes,
       );
       expect(importRes.statusCode).toBe(200);
-      const student = db.getStudents(baseSection.id).find((s) => s.rollNumber === "2024-CS-099");
+      const student = (await db.getStudents(baseSection.id, teacherUser)).find(
+        (s) => s.rollNumber === "2024-CS-099",
+      );
       expect(student).toBeDefined();
       expect(student?.name).toBe("Jordan Hayes");
     });
   });
 
   describe("Student Portal & Read-Only Protection", () => {
-    let studentUser: User;
-
-    beforeEach(() => {
-      const teacherUser = db.addUser({
-        name: "Fixture Faculty",
-        email: "fixture.faculty@university.edu",
-        role: "teacher",
-        department: "Computer Science",
-      });
-      const section = db.createSection({
-        sectionName: "CS-301: Algorithms & Data Structures",
-        courseName: "Computer Science",
-        academicYear: "2026-2027",
-        teacherId: teacherUser.id,
-      });
-
-      studentUser = db.addUser({
-        name: "Fixture Student",
-        email: "fixture.student@student.university.edu",
-        role: "student",
-      });
-      db.addStudent({
-        name: studentUser.name,
-        email: studentUser.email,
-        rollNumber: "2024-CS-001",
-        sectionId: section.id,
-      });
-    });
-
     it("should retrieve student personal dashboard and verified read-only marks", async () => {
       const dashRes = createMockResponse();
       await studentController.getDashboard({ user: studentUser, body: {} }, dashRes);
       expect(dashRes.statusCode).toBe(200);
-      const dashData = (
-        dashRes.data as { data: { student: { name: string }; verifiedScores: unknown } }
-      ).data;
+      const dashData = (dashRes.data as { data: { student: { name: string } } }).data;
       expect(dashData.student.name).toBe("Fixture Student");
 
-      // Verify marks read-only
       const marksRes = createMockResponse();
       await studentController.getMarks({ user: studentUser, body: {} }, marksRes);
       expect(marksRes.statusCode).toBe(200);

@@ -109,4 +109,23 @@ describe("Permissions Matrix & Authorization Engine", () => {
       });
     }).toThrowError(AuthorizationError);
   });
+
+  it("limits admin access strictly to their own institution", () => {
+    const adminInstA: User = {
+      id: "usr-admin-a",
+      name: "Admin A",
+      email: "admin.a@univ.edu",
+      role: "admin",
+      institutionId: "inst-a",
+      createdAt: "2026-08-01T09:00:00Z",
+    };
+
+    expect(can(adminInstA, "read:section", "section", { institutionId: "inst-a" })).toBe(true);
+    expect(can(adminInstA, "read:section", "section", { institutionId: "inst-b" })).toBe(false);
+    expect(
+      can({ ...adminInstA, institutionId: undefined }, "read:section", "section", {
+        institutionId: "inst-a",
+      }),
+    ).toBe(false);
+  });
 });
