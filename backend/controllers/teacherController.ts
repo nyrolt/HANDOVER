@@ -485,6 +485,18 @@ export class TeacherController {
     }
   }
 
+  async getProjectGroups(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const sectionId = req.query?.["sectionId"] || undefined;
+      const groups = await TeacherController.getProjectGroups(user, sectionId);
+      return res.status(200).json({ success: true, data: groups });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to load project groups");
+    }
+  }
+
   async getGroupRequests(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;

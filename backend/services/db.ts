@@ -555,6 +555,41 @@ class PostgresAcademicStore {
     return rows.map(mapStudent);
   }
 
+  public async getUnassignedSectionClassmates(actor: User): Promise<
+    Array<{
+      id: string;
+      name: string;
+      rollNumber: string;
+      sectionId: string;
+    }>
+  > {
+    const institutionId = requireInstitutionId(actor);
+    const student = await this.getActiveStudentForUser(actor);
+    if (!student) {
+      throw new AuthorizationError("Active student enrollment not found", "FORBIDDEN");
+    }
+
+    const rows = (await sql<
+      Array<{ id: string; name: string; roll_number: string; section_id: string }>
+    >`
+      SELECT id, name, roll_number, section_id
+      FROM public.students
+      WHERE institution_id = ${institutionId}
+        AND section_id = ${student.sectionId}
+        AND deleted_at IS NULL
+        AND project_group_id IS NULL
+        AND id <> ${student.id}
+      ORDER BY roll_number ASC, name ASC
+    `) as Array<{ id: string; name: string; roll_number: string; section_id: string }>;
+
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      rollNumber: row.roll_number,
+      sectionId: row.section_id,
+    }));
+  }
+
   public async getStudentByIdForActor(studentId: string, actor: User): Promise<Student> {
     const institutionId = requireInstitutionId(actor);
     const rows = (await sql<StudentRow[]>`

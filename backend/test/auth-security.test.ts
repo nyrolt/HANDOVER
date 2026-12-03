@@ -224,6 +224,38 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     expect(rows.length).toBe(0);
   });
 
+  it("rejects login portal role mismatch with 403 and no session cookie", async () => {
+    const teacherAsStudent = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+      },
+      body: JSON.stringify({
+        email: seedTeacherEmail,
+        password: seedTeacherPassword,
+        role: "student",
+      }),
+    });
+    expect(teacherAsStudent.status).toBe(403);
+    expect(teacherAsStudent.headers.get("set-cookie")).toBeNull();
+
+    const studentAsTeacher = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: allowedOrigin,
+      },
+      body: JSON.stringify({
+        email: seedStudentEmail,
+        password: seedStudentPassword,
+        role: "teacher",
+      }),
+    });
+    expect(studentAsTeacher.status).toBe(403);
+    expect(studentAsTeacher.headers.get("set-cookie")).toBeNull();
+  });
+
   it("authenticates seeded teacher with hashed DB session, enforces CSRF, rejects expired/revoked sessions", async () => {
     const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",

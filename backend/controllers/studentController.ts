@@ -113,18 +113,26 @@ export class StudentController {
         institutionId: user.institutionId,
         sectionId: student.sectionId,
       });
-      const groups = await db.getProjectGroups(user, student.sectionId);
+      const [groups, requests, availableClassmates] = await Promise.all([
+        db.getProjectGroups(user, student.sectionId),
+        db.getGroupRequests(user, student.sectionId),
+        db.getUnassignedSectionClassmates(user),
+      ]);
       const myGroup =
         groups.find(
           (g) =>
             g.id === student.projectGroupId || g.members.some((m) => m.studentId === student.id),
         ) || null;
+      const pendingRequest =
+        requests.find((r) => r.studentId === student.id && r.status === "Pending") || null;
 
       return res.status(200).json({
         success: true,
         data: {
           myGroup,
           sectionGroups: groups,
+          pendingRequest,
+          availableClassmates,
         },
       });
     } catch (err: unknown) {

@@ -171,6 +171,12 @@ export const apiRoutes: RouteDefinition[] = [
   },
   {
     method: "GET",
+    path: "/api/teacher/projects/groups",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => teacherController.getProjectGroups(req, res),
+  },
+  {
+    method: "GET",
     path: "/api/teacher/projects/requests",
     middlewares: [authenticate, requireRole("teacher")],
     handler: (req, res) => teacherController.getGroupRequests(req, res),

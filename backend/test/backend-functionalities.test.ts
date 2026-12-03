@@ -256,6 +256,83 @@ describe("Backend Architecture & Complete Functionalities", () => {
       expect(student).toBeDefined();
       expect(student?.name).toBe("Jordan Hayes");
     });
+
+    it("should list and review group proposals and auto-provision project groups via HTTP controller", async () => {
+      const proposerEmail = `proposer.${testInstId}@example.com`;
+      const proposerUserId = `usr-prop-${testInstId}`;
+      await sql`
+        INSERT INTO public.users (id, institution_id, email, name, role, email_verified_at, created_at, updated_at)
+        VALUES (${proposerUserId}, ${testInstId}, ${proposerEmail}, 'Proposal Student', 'student', NOW(), NOW(), NOW())
+      `;
+      const proposerStudent = await db.addStudent(
+        {
+          rollNumber: `2026-GP-${testInstId.slice(-6)}`,
+          name: "Proposal Student",
+          email: proposerEmail,
+          sectionId: baseSection.id,
+        },
+        teacherUser,
+      );
+      await sql`UPDATE public.students SET user_id = ${proposerUserId} WHERE id = ${proposerStudent.id}`;
+
+      const proposerSessionUser: User = {
+        id: proposerUserId,
+        name: "Proposal Student",
+        email: proposerEmail,
+        role: "student",
+        institutionId: testInstId,
+        createdAt: new Date().toISOString(),
+      };
+
+      const proposeRes = createMockResponse();
+      await studentController.proposeProjectGroup(
+        {
+          user: proposerSessionUser,
+          body: {
+            proposedGroupName: `Alpha Squad ${testInstId.slice(-4)}`,
+            proposedTitle: "Zero-Copy Ledger Sync",
+          },
+        },
+        proposeRes,
+      );
+      expect(proposeRes.statusCode).toBe(201);
+      const createdRequest = (proposeRes.data as { data: { id: string; status: string } }).data;
+      expect(createdRequest.status).toBe("Pending");
+
+      const listReqRes = createMockResponse();
+      await teacherController.getGroupRequests(
+        {
+          user: teacherUser,
+          query: { sectionId: baseSection.id },
+          body: {},
+        },
+        listReqRes,
+      );
+      expect(listReqRes.statusCode).toBe(200);
+      const listed = (listReqRes.data as { data: Array<{ id: string }> }).data;
+      expect(listed.some((r) => r.id === createdRequest.id)).toBe(true);
+
+      const reviewRes = createMockResponse();
+      await teacherController.reviewGroupProposal(
+        {
+          user: teacherUser,
+          params: { requestId: createdRequest.id },
+          body: { status: "Approved", feedback: "Approved via controller test" },
+        },
+        reviewRes,
+      );
+      expect(reviewRes.statusCode).toBe(200);
+      const reviewed = (reviewRes.data as { data: { status: string } }).data;
+      expect(reviewed.status).toBe("Approved");
+
+      const groups = await db.getProjectGroups(teacherUser, baseSection.id);
+      const provisioned = groups.find((g) => g.groupName === `Alpha Squad ${testInstId.slice(-4)}`);
+      expect(provisioned).toBeDefined();
+      const updatedStudent = (await db.getStudents(baseSection.id, teacherUser)).find(
+        (s) => s.id === proposerStudent.id,
+      );
+      expect(updatedStudent?.projectGroupId).toBe(provisioned?.id);
+    });
   });
 
   describe("Student Portal & Read-Only Protection", () => {
