@@ -1,21 +1,59 @@
-import React, { useState } from "react";
-import { BarChart3, Download, Search, Sparkles, Users } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { BarChart3, Download, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { db } from "@/services/db";
-import { getSectionSpreadsheetRows, exportToCSV } from "@/services/teacher";
+import { academicApi, subscribeData } from "@/services/academicApi";
+import { exportToCSV, type SpreadsheetRow } from "@/services/teacher";
+import type { GroupRequest, ProjectGroup, Section } from "@/types";
 
 export function TeacherReports() {
-  const sections = db.getSections();
-  const [selectedSectionId, setSelectedSectionId] = useState<string>(sections[0]?.id || "");
+  const [sections, setSections] = useState<Section[]>([]);
+  const [selectedSectionId, setSelectedSectionId] = useState<string>("");
+  const [rows, setRows] = useState<SpreadsheetRow[]>([]);
+  const [groups, setGroups] = useState<ProjectGroup[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<GroupRequest[]>([]);
   const [searchRoster, setSearchRoster] = useState("");
 
+  const loadSections = useCallback(async () => {
+    const res = await academicApi.getSections();
+    if (res.success && res.data) {
+      setSections(res.data);
+      setSelectedSectionId((prev) => prev || res.data?.[0]?.id || "");
+    }
+  }, []);
+
+  const loadSectionData = useCallback(async () => {
+    if (!selectedSectionId) {
+      setRows([]);
+      setGroups([]);
+      setPendingRequests([]);
+      return;
+    }
+    const [rowRes, grpRes, reqRes] = await Promise.all([
+      academicApi.getSectionStudents(selectedSectionId),
+      academicApi.getTeacherProjectGroups(selectedSectionId),
+      academicApi.getTeacherGroupRequests(selectedSectionId),
+    ]);
+    if (rowRes.success && rowRes.data) setRows(rowRes.data);
+    if (grpRes.success && grpRes.data) setGroups(grpRes.data);
+    if (reqRes.success && reqRes.data) {
+      setPendingRequests(reqRes.data.filter((r) => r.status === "Pending"));
+    }
+  }, [selectedSectionId]);
+
+  useEffect(() => {
+    void loadSections();
+  }, [loadSections]);
+
+  useEffect(() => {
+    void loadSectionData();
+    return subscribeData(() => {
+      void loadSections();
+      void loadSectionData();
+    });
+  }, [loadSections, loadSectionData]);
+
   const currentSection = sections.find((s) => s.id === selectedSectionId) || sections[0];
-  const rows = selectedSectionId ? getSectionSpreadsheetRows(selectedSectionId) : [];
-  const groups = db.getProjectGroups(selectedSectionId);
-  const pendingRequests = db
-    .getGroupRequests(selectedSectionId)
-    .filter((r) => r.status === "Pending");
 
   // Calculations
   const totalStudents = rows.length;
@@ -185,20 +223,6 @@ export function TeacherReports() {
             Academic tier distributions, mean percentage calculations, and marksheet rosters require
             enrolled students with continuous assessment marks.
           </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-6">
-            <Button
-              size="sm"
-              onClick={() => {
-                if (!selectedSectionId) return;
-                db.populateSampleStudents(selectedSectionId);
-              }}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg h-9 px-4 gap-2 shadow-xs cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-200" />
-              <span>⚡ Populate Sample Class (8 Students)</span>
-            </Button>
-          </div>
         </div>
       ) : (
         <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-xs">

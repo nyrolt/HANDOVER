@@ -1,89 +1,105 @@
-import React, { useState } from "react";
-import {
-  BookOpen,
-  Plus,
-  Calendar,
-  Edit2,
-  Trash2,
-  Sparkles,
-  CheckCircle2,
-  ShieldCheck,
-  Eye,
-} from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { BookOpen, Plus, Calendar, Trash2, ShieldCheck, Eye, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { db } from "@/services/db";
-import { useAuth } from "@/services/auth";
+import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
+import { submissionsApi, type SubmissionDetailsResponse } from "@/services/submissionsApi";
 import { SubmissionsBulkVerificationModal } from "./SubmissionsBulkVerificationModal";
-import type { Assignment, AssignmentSubmission } from "@/types";
+import type { Assignment, Section } from "@/types";
 
 export function AssignmentManager() {
-  const { user } = useAuth();
-  const sections = db.getSections();
+  const [sections, setSections] = useState<Section[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [studentCounts, setStudentCounts] = useState<Record<string, number>>({});
+  const [submissions, setSubmissions] = useState<SubmissionDetailsResponse[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string>("all");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Create Assignment Modal
   const [createOpen, setCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newSubject, setNewSubject] = useState("");
-  const [newSectionId, setNewSectionId] = useState(sections[0]?.id || "");
+  const [newSectionId, setNewSectionId] = useState("");
   const [newDeadline, setNewDeadline] = useState("2026-11-30");
   const [newDescription, setNewDescription] = useState("");
 
-  // Edit Assignment Modal
-  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editSubject, setEditSubject] = useState("");
-  const [editSectionId, setEditSectionId] = useState("");
-  const [editDeadline, setEditDeadline] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editStatus, setEditStatus] = useState<Assignment["status"]>("Active");
   const [selectedSubmissionsAssignment, setSelectedSubmissionsAssignment] =
     useState<Assignment | null>(null);
   const [verificationMode, setVerificationMode] = useState<"view" | "scan">("view");
 
-  const assignments =
-    selectedSectionId === "all" ? db.getAssignments() : db.getAssignments(selectedSectionId);
+  const loadData = useCallback(async () => {
+    const [secRes, asgRes, subRes] = await Promise.all([
+      academicApi.getSections(),
+      academicApi.getTeacherAssignments(selectedSectionId),
+      submissionsApi.getSubmissions(
+        selectedSectionId !== "all" ? { sectionId: selectedSectionId } : undefined,
+      ),
+    ]);
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
+    if (secRes.success && secRes.data) {
+      setSections(secRes.data);
+      setNewSectionId((prev) => prev || secRes.data?.[0]?.id || "");
+      const counts = await Promise.all(
+        secRes.data.map(async (s) => {
+          const r = await academicApi.getSectionStudents(s.id);
+          return [s.id, r.success && r.data ? r.data.length : 0] as const;
+        }),
+      );
+      setStudentCounts(Object.fromEntries(counts));
+    }
+    if (asgRes.success && asgRes.data) {
+      setAssignments(asgRes.data);
+      setErrorMsg(null);
+    } else if (asgRes.error) {
+      setErrorMsg(asgRes.error);
+    }
+    if (subRes.success && subRes.data) {
+      setSubmissions(subRes.data);
+    }
+  }, [selectedSectionId]);
+
+  useEffect(() => {
+    void loadData();
+    return subscribeData(() => {
+      void loadData();
+    });
+  }, [loadData]);
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newSubject.trim() || !newSectionId) return;
 
-    db.createAssignment({
+    const res = await academicApi.createAssignment({
       title: newTitle.trim(),
       subject: newSubject.trim(),
       description: newDescription.trim(),
       sectionId: newSectionId,
       deadline: newDeadline,
-      createdBy: user?.name || "Faculty",
     });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to create assignment.");
+      return;
+    }
 
     setCreateOpen(false);
     setNewTitle("");
     setNewSubject("");
     setNewDescription("");
+    notifyDataChanged();
+    await loadData();
   };
 
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingAssignment) return;
-
-    db.updateAssignment(editingAssignment.id, {
-      title: editTitle.trim(),
-      subject: editSubject.trim(),
-      sectionId: editSectionId,
-      deadline: editDeadline,
-      description: editDescription.trim(),
-      status: editStatus,
-    });
-
-    setEditingAssignment(null);
-  };
-
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm("Are you sure you want to delete this assignment?")) {
-      db.deleteAssignment(id);
+      const res = await academicApi.deleteAssignment(id);
+      if (!res.success) {
+        setErrorMsg(res.error || "Failed to delete assignment.");
+        return;
+      }
+      notifyDataChanged();
+      await loadData();
     }
   };
 
@@ -156,22 +172,13 @@ export function AssignmentManager() {
                 Publish lab exercises, milestones, and project deadlines with strict submission
                 dates for your enrolled sections.
               </p>
+              {errorMsg && (
+                <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2 text-left">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const targetSecId =
-                      selectedSectionId === "all" ? sections[0]?.id : selectedSectionId;
-                    if (targetSecId) {
-                      db.populateSampleAssignments(targetSecId);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Populate 3 Sample Assignments</span>
-                </button>
-
                 <Button
                   size="sm"
                   onClick={() => setCreateOpen(true)}
@@ -186,20 +193,18 @@ export function AssignmentManager() {
         ) : (
           assignments.map((assignment) => {
             const section = sections.find((s) => s.id === assignment.sectionId);
-            const isClosed = assignment.status === "Closed";
-
-            const sectionStudents = assignment.sectionId
-              ? db.getStudents(assignment.sectionId)
-              : db.getStudents();
-            const enrolledCount = sectionStudents.length;
-            const assignmentSubmissions = db.getAssignmentSubmissions(assignment.id);
+            const enrolledCount = assignment.sectionId
+              ? (studentCounts[assignment.sectionId] ?? 0)
+              : Object.values(studentCounts).reduce((a, b) => a + b, 0);
+            const assignmentSubmissions = submissions.filter(
+              (s) => (s.assignment_id || s.assignmentId) === assignment.id,
+            );
             const submittedCount = assignmentSubmissions.length;
             const verifiedCount = assignmentSubmissions.filter(
-              (s: AssignmentSubmission) =>
-                s.verificationStatus === "Verified" || s.status === "Verified",
+              (s) => s.verificationStatus === "Verified" || s.status === "Verified",
             ).length;
             const pendingScanCount = assignmentSubmissions.filter(
-              (s: AssignmentSubmission) =>
+              (s) =>
                 s.verificationStatus === "Pending" ||
                 s.verificationStatus === "Queued" ||
                 s.status === "Submitted",
@@ -305,22 +310,6 @@ export function AssignmentManager() {
                       Created by {assignment.createdBy}
                     </span>
                     <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          setEditingAssignment(assignment);
-                          setEditTitle(assignment.title);
-                          setEditSubject(assignment.subject);
-                          setEditSectionId(assignment.sectionId);
-                          setEditDeadline(assignment.deadline);
-                          setEditDescription(assignment.description);
-                          setEditStatus(assignment.status);
-                        }}
-                        className="p-1 text-slate-500 hover:text-slate-800 rounded flex items-center gap-1 font-medium transition-colors"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        Edit
-                      </button>
-
                       <button
                         onClick={() => handleDelete(assignment.id)}
                         className="p-1 text-slate-500 hover:text-rose-600 rounded flex items-center gap-1 font-medium transition-colors"
@@ -439,110 +428,6 @@ export function AssignmentManager() {
         </div>
       )}
 
-      {/* Edit Assignment Modal */}
-      {editingAssignment && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-xl border border-slate-200 max-w-lg w-full p-6 animate-in fade-in-50 zoom-in-95">
-            <h3 className="text-base font-semibold text-slate-900">Edit Assignment</h3>
-
-            <form onSubmit={handleEditSubmit} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Assignment Title
-                </label>
-                <Input
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  required
-                  className="text-xs h-8 rounded-md"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Subject</label>
-                  <Input
-                    value={editSubject}
-                    onChange={(e) => setEditSubject(e.target.value)}
-                    required
-                    className="text-xs h-8 rounded-md"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Section</label>
-                  <select
-                    value={editSectionId}
-                    onChange={(e) => setEditSectionId(e.target.value)}
-                    className="w-full text-xs h-8 bg-white border border-slate-200 rounded-md px-2"
-                  >
-                    {sections.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.sectionName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as Assignment["status"])}
-                    className="w-full text-xs h-8 bg-white border border-slate-200 rounded-md px-2"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Closed">Closed</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Deadline Date
-                </label>
-                <Input
-                  type="date"
-                  value={editDeadline}
-                  onChange={(e) => setEditDeadline(e.target.value)}
-                  required
-                  className="text-xs h-8 rounded-md font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
-                <Textarea
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="text-xs rounded-md"
-                  rows={4}
-                  required
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditingAssignment(null)}
-                  className="text-xs h-8 rounded-md border-slate-200 text-slate-700"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
-                >
-                  Save Changes
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
       {/* Submissions & Bulk Verification Modal */}
       {selectedSubmissionsAssignment && (
         <SubmissionsBulkVerificationModal

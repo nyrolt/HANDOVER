@@ -1,19 +1,9 @@
-import React, { useState } from "react";
-import {
-  FolderGit2,
-  Plus,
-  Users,
-  Layers,
-  BookOpen,
-  Edit2,
-  Trash2,
-  ArrowRight,
-  School,
-} from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { FolderGit2, Plus, Trash2, ArrowRight, School, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { db } from "@/services/db";
-import type { Section } from "@/types";
+import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
+import type { Assignment, ProjectGroup, Section } from "@/types";
 
 interface SectionManagerProps {
   onOpenSpreadsheetForSection: (sectionId: string) => void;
@@ -24,10 +14,11 @@ export function SectionManager({
   onOpenSpreadsheetForSection,
   onOpenAddStudent,
 }: SectionManagerProps) {
-  const sections = db.getSections();
-  const students = db.getStudents();
-  const groups = db.getProjectGroups();
-  const assignments = db.getAssignments();
+  const [sections, setSections] = useState<Section[]>([]);
+  const [studentCounts, setStudentCounts] = useState<Record<string, number>>({});
+  const [groups, setGroups] = useState<ProjectGroup[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Create section modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -35,47 +26,73 @@ export function SectionManager({
   const [newCourseName, setNewCourseName] = useState("Computer Science & Engineering");
   const [newAcademicYear, setNewAcademicYear] = useState("2026-2027");
 
-  // Edit section modal
-  const [editingSection, setEditingSection] = useState<Section | null>(null);
-  const [editSectionName, setEditSectionName] = useState("");
-  const [editCourseName, setEditCourseName] = useState("");
-  const [editAcademicYear, setEditAcademicYear] = useState("");
-
   // Delete section confirm modal
   const [deletingSectionId, setDeletingSectionId] = useState<string | null>(null);
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
+  const loadData = useCallback(async () => {
+    const [secRes, grpRes, asgRes] = await Promise.all([
+      academicApi.getSections(),
+      academicApi.getTeacherProjectGroups(),
+      academicApi.getTeacherAssignments(),
+    ]);
+
+    if (secRes.success && secRes.data) {
+      setSections(secRes.data);
+      const countsEntries = await Promise.all(
+        secRes.data.map(async (s) => {
+          const r = await academicApi.getSectionStudents(s.id);
+          return [s.id, r.success && r.data ? r.data.length : 0] as const;
+        }),
+      );
+      setStudentCounts(Object.fromEntries(countsEntries));
+      setErrorMsg(null);
+    } else {
+      setErrorMsg(secRes.error || "Failed to load sections.");
+    }
+
+    if (grpRes.success && grpRes.data) setGroups(grpRes.data);
+    if (asgRes.success && asgRes.data) setAssignments(asgRes.data);
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+    return subscribeData(() => {
+      void loadData();
+    });
+  }, [loadData]);
+
+  const totalStudentsCount = Object.values(studentCounts).reduce((a, b) => a + b, 0);
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSectionName.trim()) return;
 
-    db.createSection({
+    const res = await academicApi.createSection({
       sectionName: newSectionName.trim(),
       courseName: newCourseName.trim(),
       academicYear: newAcademicYear.trim(),
-      teacherId: "teacher-1",
     });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to create section.");
+      return;
+    }
 
     setNewSectionName("");
     setCreateOpen(false);
+    notifyDataChanged();
+    await loadData();
   };
 
-  const handleEditSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingSection || !editSectionName.trim()) return;
-
-    db.updateSection(editingSection.id, {
-      sectionName: editSectionName.trim(),
-      courseName: editCourseName.trim(),
-      academicYear: editAcademicYear.trim(),
-    });
-
-    setEditingSection(null);
-  };
-
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
     if (!deletingSectionId) return;
-    db.deleteSection(deletingSectionId);
+    const res = await academicApi.deleteSection(deletingSectionId);
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to delete section.");
+    }
     setDeletingSectionId(null);
+    notifyDataChanged();
+    await loadData();
   };
 
   return (
@@ -128,7 +145,7 @@ export function SectionManager({
             ENROLLED STUDENTS
           </span>
           <div className="text-2xl font-bold text-neutral-900 font-mono mt-0.5">
-            {students.length}
+            {totalStudentsCount}
           </div>
           <div className="text-[11px] text-neutral-500 mt-1">Across all sections</div>
         </div>
@@ -155,9 +172,15 @@ export function SectionManager({
       </div>
 
       {/* Sections Cards Grid */}
+      {errorMsg && (
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {sections.map((section, idx) => {
-          const secStudents = students.filter((s) => s.sectionId === section.id);
+          const secStudentCount = studentCounts[section.id] ?? 0;
           const secGroups = groups.filter((g) => g.sectionId === section.id);
           const secAssignments = assignments.filter((a) => a.sectionId === section.id);
 
@@ -199,7 +222,7 @@ export function SectionManager({
                 <div className="grid grid-cols-3 gap-2 py-3 border-y border-neutral-100 text-center font-mono bg-neutral-50/50 rounded-xl">
                   <div>
                     <div className="text-lg font-bold text-neutral-900 tabular-nums">
-                      {secStudents.length}
+                      {secStudentCount}
                     </div>
                     <div className="text-[10px] text-neutral-500 font-sans font-medium">
                       Students
@@ -239,18 +262,6 @@ export function SectionManager({
                   </button>
 
                   <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => {
-                        setEditingSection(section);
-                        setEditSectionName(section.sectionName);
-                        setEditCourseName(section.courseName);
-                        setEditAcademicYear(section.academicYear);
-                      }}
-                      className="p-1 text-neutral-400 hover:text-neutral-700 rounded transition-colors"
-                      title="Edit section"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
                     {sections.length > 1 && (
                       <button
                         onClick={() => setDeletingSectionId(section.id)}
@@ -280,13 +291,18 @@ export function SectionManager({
               </p>
             </div>
             <button
-              onClick={() => {
-                db.createSection({
+              onClick={async () => {
+                const res = await academicApi.createSection({
                   sectionName: "CS-401: Section B",
                   courseName: "Computer Science & Engineering",
                   academicYear: "2026-2027",
-                  teacherId: "teacher-1",
                 });
+                if (!res.success) {
+                  setErrorMsg(res.error || "Failed to create parallel section.");
+                } else {
+                  notifyDataChanged();
+                  await loadData();
+                }
               }}
               className="w-full bg-white hover:bg-neutral-50 border border-neutral-200 text-neutral-800 text-xs font-semibold h-8.5 rounded-xl flex items-center justify-center gap-1.5 shadow-2xs transition-all"
             >
@@ -362,70 +378,6 @@ export function SectionManager({
                   className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
                 >
                   Create Section
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Section Modal */}
-      {editingSection && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-xl border border-slate-200 max-w-md w-full p-6 animate-in fade-in-50 zoom-in-95">
-            <h3 className="text-base font-semibold text-slate-900">Edit Section Details</h3>
-
-            <form onSubmit={handleEditSubmit} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Section Name
-                </label>
-                <Input
-                  value={editSectionName}
-                  onChange={(e) => setEditSectionName(e.target.value)}
-                  required
-                  className="text-xs h-8 rounded-md"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Course Name</label>
-                <Input
-                  value={editCourseName}
-                  onChange={(e) => setEditCourseName(e.target.value)}
-                  required
-                  className="text-xs h-8 rounded-md"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Academic Year
-                </label>
-                <Input
-                  value={editAcademicYear}
-                  onChange={(e) => setEditAcademicYear(e.target.value)}
-                  required
-                  className="text-xs h-8 rounded-md font-mono"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditingSection(null)}
-                  className="text-xs h-8 rounded-md border-slate-200 text-slate-700"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
-                >
-                  Save Changes
                 </Button>
               </div>
             </form>

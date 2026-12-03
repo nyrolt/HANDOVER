@@ -1,357 +1,314 @@
-import { useState, useEffect } from "react";
-import type { User, UserRole, Student } from "@/types";
-import { db } from "./db";
-
-const SESSION_KEY = "college_mgmt_session_v1";
+import { useState, useEffect, useCallback } from "react";
+import type { User, Student } from "@/types";
+import { api, clearCsrfToken, onUnauthorizedResponse, setCsrfToken } from "./api";
 
 export interface AuthSession {
   user: User;
-  studentProfile?: Student | undefined;
+  studentProfile?: Student | null;
 }
 
-class AuthService {
-  private currentSession: AuthSession | null = null;
-  private listeners: Set<() => void> = new Set();
+export interface AuthResult {
+  success: boolean;
+  user?: User;
+  studentProfile?: Student | null;
+  requiresEmailVerification?: boolean;
+  status?: number;
+  error?: string;
+}
 
-  constructor() {
-    this.currentSession = this.loadSession();
+interface AuthSnapshot {
+  user: User | null;
+  studentProfile: Student | null;
+  isLoading: boolean;
+  initialized: boolean;
+  sessionExpiredMessage: string | null;
+}
+
+const LEGACY_KEYS = [
+  "college_mgmt_session_v1",
+  "college_mgmt_db_v3",
+  "college_mgmt_db_v2",
+  "college_mgmt_db_v1",
+];
+
+function scrubLegacyBrowserStorage(): void {
+  if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+    return;
   }
-
-  private isBrowser(): boolean {
-    return typeof window !== "undefined" && typeof localStorage !== "undefined";
-  }
-
-  private loadSession(): AuthSession | null {
-    if (!this.isBrowser()) {
-      return null;
+  try {
+    for (const key of LEGACY_KEYS) {
+      window.localStorage.removeItem(key);
     }
+  } catch {
+    // Ignore storage access errors in restricted frames
+  }
+}
 
+scrubLegacyBrowserStorage();
+
+let authState: AuthSnapshot = {
+  user: null,
+  studentProfile: null,
+  isLoading: true,
+  initialized: false,
+  sessionExpiredMessage: null,
+};
+
+let bootstrapPromise: Promise<void> | null = null;
+const authListeners = new Set<() => void>();
+const cacheClearers = new Set<() => void>();
+
+function notifyAuthListeners(): void {
+  authListeners.forEach((listener) => listener());
+}
+
+export function registerCacheClearer(clearer: () => void): () => void {
+  cacheClearers.add(clearer);
+  return () => {
+    cacheClearers.delete(clearer);
+  };
+}
+
+function clearAllClientData(): void {
+  clearCsrfToken();
+  authState = {
+    ...authState,
+    user: null,
+    studentProfile: null,
+  };
+  cacheClearers.forEach((fn) => fn());
+}
+
+onUnauthorizedResponse((_status, path) => {
+  if (path === "/api/auth/login" || path === "/api/auth/register") {
+    return;
+  }
+  const hadUser = authState.user !== null;
+  clearAllClientData();
+  authState = {
+    ...authState,
+    isLoading: false,
+    initialized: true,
+    sessionExpiredMessage: hadUser
+      ? "Your session has expired. Please sign in again."
+      : authState.sessionExpiredMessage,
+  };
+  notifyAuthListeners();
+});
+
+export async function bootstrapSession(force = false): Promise<void> {
+  if (authState.initialized && !force) {
+    return;
+  }
+  if (bootstrapPromise && !force) {
+    return bootstrapPromise;
+  }
+
+  authState = {
+    ...authState,
+    isLoading: true,
+  };
+  notifyAuthListeners();
+
+  bootstrapPromise = (async () => {
     try {
-      const stored = localStorage.getItem(SESSION_KEY);
-      if (stored === "logged_out") {
-        return null;
-      }
-      if (stored) {
-        const parsed = JSON.parse(stored) as AuthSession;
-        // Verify user still exists in database
-        const freshUser = db.getUserById(parsed.user.id) || db.getUserByEmail(parsed.user.email);
-        if (freshUser) {
-          let studentProfile: Student | undefined;
-          if (freshUser.role === "student") {
-            studentProfile =
-              db.getStudentByUserId(freshUser.id) ||
-              db.getStudents().find((s) => s.email.toLowerCase() === freshUser.email.toLowerCase());
-          }
-          return { user: freshUser, studentProfile };
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to load session:", e);
-    }
+      const res = await api.get<{ user: User; studentProfile?: Student | null }>("/api/auth/me", {
+        skipAuthExpiryNotify: true,
+      });
 
-    return null;
-  }
-
-  private saveSession(session: AuthSession | null): void {
-    this.currentSession = session;
-    if (this.isBrowser()) {
-      if (session) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      if (res.success && res.data?.user) {
+        await api.get("/api/auth/csrf", { skipAuthExpiryNotify: true }).catch(() => {});
+        authState = {
+          user: res.data.user,
+          studentProfile: res.data.studentProfile ?? null,
+          isLoading: false,
+          initialized: true,
+          sessionExpiredMessage: null,
+        };
       } else {
-        localStorage.setItem(SESSION_KEY, "logged_out");
+        clearAllClientData();
+        authState = {
+          user: null,
+          studentProfile: null,
+          isLoading: false,
+          initialized: true,
+          sessionExpiredMessage: null,
+        };
       }
+    } finally {
+      bootstrapPromise = null;
+      notifyAuthListeners();
     }
-    this.notify();
-  }
+  })();
 
-  public subscribe(listener: () => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
+  return bootstrapPromise;
+}
+
+export function getSession(): AuthSession | null {
+  if (!authState.user) return null;
+  return {
+    user: authState.user,
+    studentProfile: authState.studentProfile,
+  };
+}
+
+export function getCurrentUser(): User | null {
+  return authState.user;
+}
+
+export function getCurrentStudentProfile(): Student | null {
+  return authState.studentProfile;
+}
+
+export function clearSessionExpiredMessage(): void {
+  if (authState.sessionExpiredMessage !== null) {
+    authState = {
+      ...authState,
+      sessionExpiredMessage: null,
+    };
+    notifyAuthListeners();
+  }
+}
+
+export async function login(
+  email: string,
+  password: string,
+  expectedRole?: "teacher" | "student",
+): Promise<AuthResult> {
+  const res = await api.post<{
+    user: User;
+    studentProfile?: Student | null;
+    csrfToken?: string;
+  }>(
+    "/api/auth/login",
+    {
+      email: email.trim().toLowerCase(),
+      password,
+      ...(expectedRole ? { role: expectedRole } : {}),
+    },
+    { skipAuthExpiryNotify: true },
+  );
+
+  if (!res.success || !res.data?.user) {
+    return {
+      success: false,
+      status: res.status,
+      error: res.error || "Invalid email or password.",
     };
   }
 
-  private notify(): void {
-    this.listeners.forEach((l) => l());
+  if (res.data.csrfToken) {
+    setCsrfToken(res.data.csrfToken);
   }
 
-  public getSession(): AuthSession | null {
-    if (!this.currentSession) {
-      this.currentSession = this.loadSession();
-    }
-    return this.currentSession;
+  authState = {
+    user: res.data.user,
+    studentProfile: res.data.studentProfile ?? null,
+    isLoading: false,
+    initialized: true,
+    sessionExpiredMessage: null,
+  };
+  notifyAuthListeners();
+
+  return {
+    success: true,
+    status: res.status ?? 200,
+    user: res.data.user,
+    studentProfile: res.data.studentProfile ?? null,
+  };
+}
+
+export async function registerStudent(data: {
+  name: string;
+  email: string;
+  password: string;
+  rollNumber?: string | undefined;
+  sectionId?: string | undefined;
+}): Promise<AuthResult> {
+  const res = await api.post<{
+    requiresEmailVerification?: boolean;
+    user: User;
+  }>(
+    "/api/auth/register",
+    {
+      name: data.name.trim(),
+      email: data.email.trim().toLowerCase(),
+      password: data.password,
+      ...(data.rollNumber?.trim() ? { rollNumber: data.rollNumber.trim() } : {}),
+      ...(data.sectionId?.trim() ? { sectionId: data.sectionId.trim() } : {}),
+    },
+    { skipAuthExpiryNotify: true },
+  );
+
+  if (!res.success) {
+    return {
+      success: false,
+      status: res.status,
+      error: res.error || "Unable to register account.",
+    };
   }
 
-  public getUser(): User | null {
-    return this.getSession()?.user || null;
-  }
+  return {
+    success: true,
+    status: res.status ?? 201,
+    requiresEmailVerification: res.data?.requiresEmailVerification ?? true,
+    ...(res.data?.user ? { user: res.data.user } : {}),
+  };
+}
 
-  public getStudentProfile(): Student | null {
-    const session = this.getSession();
-    if (!session || session.user.role !== "student") return null;
-    return session.studentProfile || db.getStudentByUserId(session.user.id) || null;
-  }
-
-  public login(
-    email: string,
-    role?: UserRole,
-    password?: string,
-  ): { success: boolean; error?: string; role?: UserRole } {
-    const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail) {
-      return { success: false, error: "Please enter your college email address." };
-    }
-
-    const user = db.getUserByEmail(trimmedEmail);
-    if (!user) {
-      if (role === "student") {
-        return {
-          success: false,
-          error:
-            "No student account found with this email. Please register to create your account.",
-        };
-      }
-      if (role === "teacher") {
-        return {
-          success: false,
-          error:
-            "No faculty account found with this email. Please register as faculty to get started.",
-        };
-      }
-      return {
-        success: false,
-        error: "Account not found with this email address. Please check your spelling or register.",
-      };
-    }
-
-    // Password check if password is provided
-    if (user.password && password && user.password !== password) {
-      return {
-        success: false,
-        error: "Incorrect password. Please check your credentials and try again.",
-      };
-    }
-
-    // Role check if explicitly requested
-    if (role && user.role !== role) {
-      return {
-        success: false,
-        error: `This email is registered as a ${user.role}. Please select the ${
-          user.role === "teacher" ? "Teacher" : "Student"
-        } tab to sign in.`,
-      };
-    }
-
-    let studentProfile: Student | undefined;
-    if (user.role === "student") {
-      studentProfile =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-      if (!studentProfile) {
-        const defaultSec = db.getSections()[0];
-        const sectionId = defaultSec ? defaultSec.id : "sec-cse-a";
-        studentProfile = db.addStudent({
-          name: user.name,
-          email: user.email,
-          rollNumber: "2024-CS-" + String(db.getStudents(sectionId).length + 1).padStart(3, "0"),
-          sectionId,
-        });
-      }
-    }
-
-    this.saveSession({ user, studentProfile });
-    return { success: true, role: user.role };
-  }
-
-  public registerTeacher(data: {
-    name: string;
-    email: string;
-    department: string;
-    initialSectionName?: string | undefined;
-    password?: string | undefined;
-  }): { success: boolean; error?: string; role?: UserRole } {
-    const trimmedEmail = data.email.trim().toLowerCase();
-    const trimmedName = data.name.trim();
-    const trimmedDept = data.department.trim();
-
-    if (!trimmedName) {
-      return { success: false, error: "Please enter your full name." };
-    }
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      return { success: false, error: "Please enter a valid institutional email address." };
-    }
-    if (!trimmedDept) {
-      return { success: false, error: "Please specify your academic department." };
-    }
-
-    const existingUser = db.getUserByEmail(trimmedEmail);
-    if (existingUser) {
-      return {
-        success: false,
-        error: "An account with this email address already exists. Please sign in instead.",
-      };
-    }
-
-    // 1. Create Teacher User
-    const newTeacher = db.addUser({
-      name: trimmedName,
-      email: trimmedEmail,
-      role: "teacher",
-      department: trimmedDept,
-      password: data.password || undefined,
-    });
-
-    // 2. Create their initial Section so they have a workspace ready
-    const sectionTitle = data.initialSectionName?.trim() || `${trimmedDept} - Section A`;
-    db.createSection({
-      sectionName: sectionTitle,
-      courseName: trimmedDept,
-      academicYear: "2026-2027",
-      teacherId: newTeacher.id,
-    });
-
-    // 3. Save session
-    this.saveSession({ user: newTeacher });
-    return { success: true, role: "teacher" };
-  }
-
-  public registerStudent(data: {
-    name: string;
-    email: string;
-    rollNumber: string;
-    sectionId: string;
-    password?: string | undefined;
-  }): { success: boolean; error?: string; role?: UserRole } {
-    const trimmedEmail = data.email.trim().toLowerCase();
-    const trimmedRoll = data.rollNumber.trim();
-    const trimmedName = data.name.trim();
-
-    if (!trimmedName) {
-      return { success: false, error: "Please enter your full name." };
-    }
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      return { success: false, error: "Please enter a valid college email address." };
-    }
-    if (!trimmedRoll) {
-      return { success: false, error: "Please enter your student roll number." };
-    }
-    if (!data.sectionId) {
-      return { success: false, error: "Please select your assigned class / section." };
-    }
-
-    // Check if user already exists
-    const existingUser = db.getUserByEmail(trimmedEmail);
-    if (existingUser) {
-      return {
-        success: false,
-        error: "An account with this email address already exists. Please sign in instead.",
-      };
-    }
-
-    // Check if roll number already taken in this section
-    const existingStudentsInSection = db.getStudents(data.sectionId);
-    if (
-      existingStudentsInSection.some(
-        (s) => s.rollNumber.toLowerCase() === trimmedRoll.toLowerCase(),
-      )
-    ) {
-      return {
-        success: false,
-        error: `Roll Number "${trimmedRoll}" is already registered in this section. If this is an error, contact your faculty.`,
-      };
-    }
-
-    // 1. Create User
-    const newUser = db.addUser({
-      name: trimmedName,
-      email: trimmedEmail,
-      role: "student",
-      password: data.password || undefined,
-    });
-
-    // 2. Create Student Profile
-    const newStudent = db.addStudent({
-      name: trimmedName,
-      email: trimmedEmail,
-      rollNumber: trimmedRoll,
-      sectionId: data.sectionId,
-    });
-
-    // 3. Save session
-    this.saveSession({ user: newUser, studentProfile: newStudent });
-
-    return { success: true, role: "student" };
-  }
-
-  public loginWithEmail(email: string, role?: UserRole): { success: boolean; error?: string } {
-    let user = db.getUserByEmail(email);
-    if (!user) {
-      const usernamePart = email.split("@")[0] ?? "user";
-      const name = usernamePart.replace(".", " ").replace(/^./, (str) => str.toUpperCase());
-      user = db.addUser({
-        name,
-        email: email.trim().toLowerCase(),
-        role: role || "student",
-      });
-    }
-
-    let studentProfile: Student | undefined;
-    if (user.role === "student") {
-      studentProfile =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-      if (!studentProfile) {
-        const defaultSec = db.getSections()[0];
-        const sectionId = defaultSec ? defaultSec.id : "sec-cse-a";
-        studentProfile = db.addStudent({
-          name: user.name,
-          email: user.email,
-          rollNumber: "2024-CS-" + String(db.getStudents(sectionId).length + 1).padStart(3, "0"),
-          sectionId,
-        });
-      }
-    }
-
-    this.saveSession({ user, studentProfile });
-    return { success: true };
-  }
-
-  public logout(): void {
-    this.saveSession(null);
+export async function logout(): Promise<void> {
+  try {
+    await api.post("/api/auth/logout", {}, { skipAuthExpiryNotify: true });
+  } finally {
+    clearAllClientData();
+    authState = {
+      user: null,
+      studentProfile: null,
+      isLoading: false,
+      initialized: true,
+      sessionExpiredMessage: null,
+    };
+    notifyAuthListeners();
   }
 }
 
-export const authService = new AuthService();
-
 export function useAuth() {
-  const [session, setSession] = useState<AuthSession | null>(() => authService.getSession());
+  const [snapshot, setSnapshot] = useState<AuthSnapshot>(authState);
 
   useEffect(() => {
-    const unsubscribeAuth = authService.subscribe(() => {
-      setSession(authService.getSession());
-    });
-    const unsubscribeDb = db.subscribe(() => {
-      // Re-fetch current session to keep profile in sync
-      setSession(authService.getSession());
-    });
+    const sync = () => {
+      setSnapshot({ ...authState });
+    };
+    authListeners.add(sync);
+
+    if (!authState.initialized && !bootstrapPromise) {
+      void bootstrapSession();
+    } else {
+      sync();
+    }
+
     return () => {
-      unsubscribeAuth();
-      unsubscribeDb();
+      authListeners.delete(sync);
     };
   }, []);
 
+  const refreshSession = useCallback(async () => {
+    await bootstrapSession(true);
+  }, []);
+
   return {
-    session,
-    user: session?.user || null,
-    role: session?.user?.role || null,
-    isTeacher: session?.user?.role === "teacher",
-    isStudent: session?.user?.role === "student",
-    studentProfile:
-      session?.studentProfile || (session?.user ? db.getStudentByUserId(session.user.id) : null),
-    login: authService.login.bind(authService),
-    registerTeacher: authService.registerTeacher.bind(authService),
-    registerStudent: authService.registerStudent.bind(authService),
-    loginWithEmail: authService.loginWithEmail.bind(authService),
-    logout: authService.logout.bind(authService),
+    user: snapshot.user,
+    isAuthenticated: snapshot.user !== null,
+    isTeacher: snapshot.user?.role === "teacher" || snapshot.user?.role === "admin",
+    isStudent: snapshot.user?.role === "student",
+    isAdmin: snapshot.user?.role === "admin",
+    studentProfile: snapshot.studentProfile,
+    isLoading: snapshot.isLoading,
+    sessionExpiredMessage: snapshot.sessionExpiredMessage,
+    clearSessionExpiredMessage,
+    login,
+    registerStudent,
+    logout,
+    refreshSession,
   };
 }

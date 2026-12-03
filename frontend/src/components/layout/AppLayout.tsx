@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Sidebar, type TeacherTab, type StudentTab } from "./Sidebar";
 import { Header } from "./Header";
 import { useAuth } from "@/services/auth";
-import { db } from "@/services/db";
+import { academicApi, subscribeData } from "@/services/academicApi";
 import { AddStudentModal } from "@/components/common/AddStudentModal";
 
 // Teacher Views
@@ -43,12 +43,42 @@ export function AppLayout() {
   // Mobile menu drawer state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  if (!user) return null;
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
+  const [activeAssignmentsCount, setActiveAssignmentsCount] = useState(0);
 
-  const pendingApprovalsCount = db.getGroupRequests().filter((r) => r.status === "Pending").length;
-  const activeAssignmentsCount = studentProfile
-    ? db.getAssignments(studentProfile.sectionId).filter((a) => a.status === "Active").length
-    : 0;
+  const refreshSidebarCounts = useCallback(async () => {
+    if (!user) {
+      setPendingApprovalsCount(0);
+      setActiveAssignmentsCount(0);
+      return;
+    }
+
+    if (isTeacher) {
+      const res = await academicApi.getTeacherGroupRequests();
+      if (res.success && res.data) {
+        setPendingApprovalsCount(res.data.filter((r) => r.status === "Pending").length);
+      }
+      setActiveAssignmentsCount(0);
+    } else if (isStudent && studentProfile) {
+      const res = await academicApi.getStudentAssignments();
+      if (res.success && res.data) {
+        setActiveAssignmentsCount(res.data.filter((a) => a.status === "Active").length);
+      }
+      setPendingApprovalsCount(0);
+    } else {
+      setPendingApprovalsCount(0);
+      setActiveAssignmentsCount(0);
+    }
+  }, [user, isTeacher, isStudent, studentProfile]);
+
+  useEffect(() => {
+    void refreshSidebarCounts();
+    return subscribeData(() => {
+      void refreshSidebarCounts();
+    });
+  }, [refreshSidebarCounts]);
+
+  if (!user) return null;
 
   // Title mapping
   const getTeacherTitle = (tab: TeacherTab) => {
@@ -199,8 +229,15 @@ export function AppLayout() {
                   {studentTab === "profile" && <StudentProfile student={studentProfile} />}
                 </>
               ) : (
-                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-500">
-                  <p>Loading student profile...</p>
+                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-600 space-y-2">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Student Roster Link Pending
+                  </p>
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Your account ({user.email}) is verified, but you are not yet linked to an active
+                    class enrollment. Ask your faculty instructor to add your institutional email to
+                    your section, then refresh.
+                  </p>
                 </div>
               )}
             </>

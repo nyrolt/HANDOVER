@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   BookOpen,
   Layers,
@@ -8,9 +8,11 @@ import {
   Clock,
   ArrowRight,
   ShieldCheck,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getStudentDashboardData } from "@/services/student";
+import { academicApi, subscribeData } from "@/services/academicApi";
+import type { StudentDashboardData } from "@/services/student";
 import type { Student } from "@/types";
 import { AsciiGlitchRipple } from "@/components/ui/ascii-glitch-ripple";
 
@@ -20,8 +22,46 @@ interface StudentOverviewProps {
 }
 
 export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
-  const data = getStudentDashboardData(student.id);
-  if (!data) return null;
+  const [data, setData] = useState<StudentDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    const res = await academicApi.getStudentDashboard();
+    if (res.success && res.data) {
+      setData(res.data);
+      setErrorMsg(null);
+    } else {
+      setData(null);
+      setErrorMsg(res.error || "Unable to load student overview.");
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+    return subscribeData(() => {
+      void loadDashboard();
+    });
+  }, [loadDashboard]);
+
+  if (loading && !data) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+        <span>Loading academic overview...</span>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-xs text-rose-700">
+        {errorMsg || "Unable to load student dashboard."}
+      </div>
+    );
+  }
 
   const {
     section,

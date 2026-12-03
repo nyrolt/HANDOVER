@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Search,
   Plus,
@@ -6,28 +6,17 @@ import {
   Upload,
   Trash2,
   Edit2,
-  Check,
-  ChevronDown,
   ArrowUpDown,
-  Filter,
   FileSpreadsheet,
   AlertCircle,
-  HelpCircle,
   CheckCircle2,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { db } from "@/services/db";
-import { useAuth } from "@/services/auth";
+import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
 import { AsciiGlitchRipple } from "@/components/ui/ascii-glitch-ripple";
-import {
-  getSectionSpreadsheetRows,
-  exportToCSV,
-  parseAndImportCSV,
-  type SpreadsheetRow,
-} from "@/services/teacher";
-import type { Section, Student } from "@/types";
+import { exportToCSV, type SpreadsheetRow } from "@/services/teacher";
+import type { Section } from "@/types";
 
 interface StudentSpreadsheetProps {
   initialSectionId?: string | undefined;
@@ -38,11 +27,9 @@ export function StudentSpreadsheet({
   initialSectionId,
   onOpenAddStudent,
 }: StudentSpreadsheetProps) {
-  const { user } = useAuth();
-  const sections = db.getSections();
-  const [selectedSectionId, setSelectedSectionId] = useState<string>(
-    initialSectionId || sections[0]?.id || "",
-  );
+  const [sections, setSections] = useState<Section[]>([]);
+  const [selectedSectionId, setSelectedSectionId] = useState<string>(initialSectionId || "");
+  const [rows, setRows] = useState<SpreadsheetRow[]>([]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [sortField, setSortField] = useState<"rollNumber" | "name" | "total">("rollNumber");
@@ -59,7 +46,12 @@ export function StudentSpreadsheet({
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Edit student modal
-  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [editingStudent, setEditingStudent] = useState<{
+    id: string;
+    name: string;
+    rollNumber: string;
+    email: string;
+  } | null>(null);
   const [editStudentName, setEditStudentName] = useState("");
   const [editStudentRoll, setEditStudentRoll] = useState("");
   const [editStudentEmail, setEditStudentEmail] = useState("");
@@ -74,16 +66,41 @@ export function StudentSpreadsheet({
     null,
   );
 
-  const currentSection = sections.find((s) => s.id === selectedSectionId) || sections[0];
+  const loadSections = useCallback(async () => {
+    const res = await academicApi.getSections();
+    if (res.success && res.data) {
+      setSections(res.data);
+      setSelectedSectionId((prev) => initialSectionId || prev || res.data?.[0]?.id || "");
+    }
+  }, [initialSectionId]);
 
-  // Refresh trigger when db updates
-  const [, setDbTick] = useState(0);
+  const loadRows = useCallback(async () => {
+    if (!selectedSectionId) {
+      setRows([]);
+      return;
+    }
+    const res = await academicApi.getSectionStudents(selectedSectionId);
+    if (res.success && res.data) {
+      setRows(res.data);
+      setValidationError(null);
+    } else if (res.error) {
+      setValidationError(res.error);
+    }
+  }, [selectedSectionId]);
+
   useEffect(() => {
-    const unsub = db.subscribe(() => setDbTick((t) => t + 1));
-    return unsub;
-  }, []);
+    void loadSections();
+  }, [loadSections]);
 
-  const rows = selectedSectionId ? getSectionSpreadsheetRows(selectedSectionId) : [];
+  useEffect(() => {
+    void loadRows();
+    return subscribeData(() => {
+      void loadSections();
+      void loadRows();
+    });
+  }, [loadSections, loadRows]);
+
+  const currentSection = sections.find((s) => s.id === selectedSectionId) || sections[0];
 
   // Filter & Sort
   const filteredRows = rows
@@ -122,26 +139,41 @@ export function StudentSpreadsheet({
   };
 
   // Commit inline edit
-  const commitCellEdit = () => {
+  const commitCellEdit = async () => {
     if (!activeCell) return;
+    const cell = activeCell;
 
-    const parsed = parseInt(editValue.trim(), 10);
-    if (isNaN(parsed) || parsed < 0 || parsed > 20) {
-      setValidationError("Marks must be between 0 and 20.");
+    const raw = editValue.trim();
+    const parsed = Number(raw);
+    if (
+      raw === "" ||
+      Number.isNaN(parsed) ||
+      !Number.isInteger(parsed) ||
+      parsed < 0 ||
+      parsed > 20
+    ) {
+      setValidationError("Marks must be an integer between 0 and 20.");
+      setActiveCell(null);
       return;
     }
 
-    db.updateStudentMarks(
-      activeCell.studentId,
-      {
-        [activeCell.field]: parsed,
-      },
-      user?.name || "Faculty",
-    );
-
     setActiveCell(null);
+    setSaveStatus("Saving...");
+
+    const res = await academicApi.updateStudentMarks(cell.studentId, {
+      [cell.field]: parsed,
+    });
+
+    if (!res.success) {
+      setValidationError(res.error || "Failed to update marks.");
+      setSaveStatus("Save failed");
+      return;
+    }
+
     setValidationError(null);
     setSaveStatus("Saved just now");
+    notifyDataChanged();
+    await loadRows();
     setTimeout(() => setSaveStatus("All changes saved"), 3000);
   };
 
@@ -216,56 +248,64 @@ export function StudentSpreadsheet({
 
   // Open edit student modal
   const handleStartEditStudent = (r: SpreadsheetRow) => {
-    const student = db.getStudentById(r.studentId);
-    if (!student) return;
-    setEditingStudent(student);
-    setEditStudentName(student.name);
-    setEditStudentRoll(student.rollNumber);
-    setEditStudentEmail(student.email);
+    setEditingStudent({
+      id: r.studentId,
+      name: r.name,
+      rollNumber: r.rollNumber,
+      email: r.email,
+    });
+    setEditStudentName(r.name);
+    setEditStudentRoll(r.rollNumber);
+    setEditStudentEmail(r.email);
   };
 
-  const handleSaveStudentDetails = (e: React.FormEvent) => {
+  const handleSaveStudentDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStudent) return;
-    db.updateStudent(editingStudent.id, {
+    const res = await academicApi.updateStudent(editingStudent.id, {
       name: editStudentName.trim(),
       rollNumber: editStudentRoll.trim(),
       email: editStudentEmail.trim(),
     });
+    if (!res.success) {
+      setValidationError(res.error || "Failed to update student.");
+      return;
+    }
     setEditingStudent(null);
     setSaveStatus("Student details updated");
+    notifyDataChanged();
+    await loadRows();
     setTimeout(() => setSaveStatus("All changes saved"), 3000);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deletingStudentId) return;
-    db.deleteStudent(deletingStudentId);
+    const res = await academicApi.deleteStudent(deletingStudentId);
+    if (!res.success) {
+      setValidationError(res.error || "Failed to delete student.");
+    }
     setDeletingStudentId(null);
     setSaveStatus("Student record removed");
+    notifyDataChanged();
+    await loadRows();
     setTimeout(() => setSaveStatus("All changes saved"), 3000);
   };
 
-  const handleImportCSVSubmit = (e: React.FormEvent) => {
+  const handleImportCSVSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!csvFileContent.trim() || !selectedSectionId) return;
-    const res = parseAndImportCSV(csvFileContent, selectedSectionId);
-    setImportSummary({ added: res.addedCount, errors: res.errors });
-    if (res.addedCount > 0) {
-      setSaveStatus(`Imported ${res.addedCount} students`);
-      setTimeout(() => setSaveStatus("All changes saved"), 4000);
+    const res = await academicApi.importStudentsCSV(selectedSectionId, csvFileContent);
+    if (res.success && res.data) {
+      setImportSummary({ added: res.data.addedCount, errors: res.data.errors });
+      if (res.data.addedCount > 0) {
+        setSaveStatus(`Imported ${res.data.addedCount} students`);
+        notifyDataChanged();
+        await loadRows();
+        setTimeout(() => setSaveStatus("All changes saved"), 4000);
+      }
+    } else {
+      setImportSummary({ added: 0, errors: [res.error || "CSV import failed."] });
     }
-  };
-
-  const [seedingSection, setSeedingSection] = useState(false);
-
-  const handlePopulateSection = () => {
-    if (!selectedSectionId) return;
-    setSeedingSection(true);
-    db.populateSampleStudents(selectedSectionId);
-    setTimeout(() => {
-      setSeedingSection(false);
-      setSaveStatus("Populated 8 sample students");
-    }, 200);
   };
 
   const editableFields: Array<
@@ -510,21 +550,10 @@ export function StudentSpreadsheet({
                       <p className="text-xs text-neutral-500 leading-relaxed">
                         {searchQuery
                           ? `No student record matched "${searchQuery}". Clear your search query to view all students.`
-                          : "This class section currently has 0 enrolled students. Add students manually, upload an existing CSV roster, or populate an instant 8-student sample roster with marks."}
+                          : "This class section currently has 0 enrolled students. Add students manually or import a CSV roster."}
                       </p>
                       {!searchQuery && (
                         <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                          <button
-                            type="button"
-                            onClick={handlePopulateSection}
-                            disabled={seedingSection}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>
-                              {seedingSection ? "Populating..." : "Populate 8 Sample Students"}
-                            </span>
-                          </button>
                           <button
                             type="button"
                             onClick={onOpenAddStudent}

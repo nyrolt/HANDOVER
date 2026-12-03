@@ -1,8 +1,9 @@
-import React, { useState } from "react";
-import { UserPlus, Plus } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { AlertCircle, UserPlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { db } from "@/services/db";
+import { academicApi, notifyDataChanged } from "@/services/academicApi";
+import type { Section } from "@/types";
 
 interface AddStudentModalProps {
   open: boolean;
@@ -17,32 +18,58 @@ export function AddStudentModal({
   defaultSectionId,
   onSuccess,
 }: AddStudentModalProps) {
-  const sections = db.getSections();
+  const [sections, setSections] = useState<Section[]>([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [rollNumber, setRollNumber] = useState("");
-  const [sectionId, setSectionId] = useState(defaultSectionId || sections[0]?.id || "");
+  const [sectionId, setSectionId] = useState(defaultSectionId || "");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setErrorMsg(null);
+    void academicApi.getSections().then((res) => {
+      if (res.success && res.data) {
+        setSections(res.data);
+        setSectionId((prev) => defaultSectionId || prev || res.data?.[0]?.id || "");
+      }
+    });
+  }, [open, defaultSectionId]);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !rollNumber.trim() || !sectionId) return;
+    if (!name.trim() || !email.trim() || !rollNumber.trim() || !sectionId) {
+      setErrorMsg("Name, institutional email, roll number, and section are required.");
+      return;
+    }
 
-    const studentEmail = email.trim() || `${name.toLowerCase().replace(/\s+/g, ".")}@college.edu`;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await academicApi.addStudent({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        rollNumber: rollNumber.trim(),
+        sectionId,
+      });
 
-    db.addStudent({
-      name: name.trim(),
-      email: studentEmail,
-      rollNumber: rollNumber.trim(),
-      sectionId,
-    });
+      if (!res.success) {
+        setErrorMsg(res.error || "Failed to enroll student.");
+        return;
+      }
 
-    setName("");
-    setEmail("");
-    setRollNumber("");
-    onClose();
-    if (onSuccess) onSuccess();
+      notifyDataChanged();
+      setName("");
+      setEmail("");
+      setRollNumber("");
+      onClose();
+      if (onSuccess) onSuccess();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -61,13 +88,20 @@ export function AddStudentModal({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+          {errorMsg && (
+            <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-xs text-rose-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Roll Number</label>
               <Input
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
-                placeholder="e.g. 09"
+                placeholder="e.g. 2026-CS-09"
                 required
                 className="text-xs h-9"
               />
@@ -80,6 +114,7 @@ export function AddStudentModal({
               <select
                 value={sectionId}
                 onChange={(e) => setSectionId(e.target.value)}
+                required
                 className="w-full text-xs h-9 bg-white border border-slate-200 rounded-md px-2 font-medium"
               >
                 {sections.map((s) => (
@@ -106,17 +141,18 @@ export function AddStudentModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              College Email Address (Optional)
+              College Email Address
             </label>
             <Input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="vikram@college.edu"
+              placeholder="student@institution.edu"
+              required
               className="text-xs h-9"
             />
             <span className="text-[10px] text-slate-400 mt-0.5 block">
-              Auto-generated if left blank.
+              Used to link the student&apos;s verified portal login to this enrollment.
             </span>
           </div>
 
@@ -127,9 +163,17 @@ export function AddStudentModal({
             <Button
               type="submit"
               size="sm"
+              disabled={submitting || sections.length === 0}
               className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs"
             >
-              Enroll Student
+              {submitting ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                  Enrolling...
+                </>
+              ) : (
+                "Enroll Student"
+              )}
             </Button>
           </div>
         </form>

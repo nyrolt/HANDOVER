@@ -23,8 +23,9 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { db } from "@/services/db";
-import { useAuth } from "@/services/auth";
+import { academicApi, subscribeData } from "@/services/academicApi";
+import type { SpreadsheetRow } from "@/services/teacher";
+import type { Assignment, GroupRequest, ProjectGroup, Section } from "@/types";
 import { AsciiGlitchRipple } from "@/components/ui/ascii-glitch-ripple";
 
 interface TeacherOverviewProps {
@@ -88,16 +89,43 @@ export function TeacherOverview({
   onOpenCreateSection,
   onOpenCreateAssignment,
 }: TeacherOverviewProps) {
-  const { user } = useAuth();
-  const sections = db.getSections();
-  const students = db.getStudents();
-  const assignments = db.getAssignments();
-  const groups = db.getProjectGroups();
-  const pendingRequests = db.getGroupRequests().filter((r) => r.status === "Pending");
-  const activityLogs = db.getState().activityLogs;
-  const marks = db.getState().marks;
+  const [sections, setSections] = useState<Section[]>([]);
+  const [allRows, setAllRows] = useState<SpreadsheetRow[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [groups, setGroups] = useState<ProjectGroup[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<GroupRequest[]>([]);
 
-  const [seeding, setSeeding] = useState(false);
+  const loadOverviewData = React.useCallback(async () => {
+    const [secRes, asgRes, grpRes, reqRes] = await Promise.all([
+      academicApi.getSections(),
+      academicApi.getTeacherAssignments(),
+      academicApi.getTeacherProjectGroups(),
+      academicApi.getTeacherGroupRequests(),
+    ]);
+    if (secRes.success && secRes.data) {
+      setSections(secRes.data);
+      const rowArrays = await Promise.all(
+        secRes.data.map(async (s) => {
+          const r = await academicApi.getSectionStudents(s.id);
+          return r.success && r.data ? r.data : [];
+        }),
+      );
+      setAllRows(rowArrays.flat());
+    }
+    if (asgRes.success && asgRes.data) setAssignments(asgRes.data);
+    if (grpRes.success && grpRes.data) setGroups(grpRes.data);
+    if (reqRes.success && reqRes.data) {
+      setPendingRequests(reqRes.data.filter((r) => r.status === "Pending"));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOverviewData();
+    return subscribeData(() => {
+      void loadOverviewData();
+    });
+  }, [loadOverviewData]);
+
   const [activePipelineStep, setActivePipelineStep] = useState<PipelineStep>("internal");
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
   const [activityFilter, setActivityFilter] = useState<"all" | "student" | "mark" | "section">(
@@ -118,25 +146,11 @@ export function TeacherOverview({
   }, []);
 
   // Performance calculations
-  const totalStudents = students.length;
+  const totalStudents = allRows.length;
   const classAvg =
     totalStudents > 0
-      ? (marks.reduce((acc, m) => acc + (m.total || 0), 0) / totalStudents).toFixed(1)
+      ? (allRows.reduce((acc, r) => acc + (r.total || 0), 0) / totalStudents).toFixed(1)
       : "0";
-
-  const handleQuickSeed = () => {
-    if (sections.length === 0) return;
-    setSeeding(true);
-    const targetSection = sections[0]!;
-    db.populateSampleStudents(targetSection.id);
-    db.populateSampleAssignments(targetSection.id);
-    db.populateSampleGroups(targetSection.id);
-    db.populateSampleAnnouncements(targetSection.id);
-    setTimeout(() => {
-      setSeeding(false);
-      window.location.reload();
-    }, 300);
-  };
 
   // Weekly submission velocity data (Mon - Sun)
   const weeklyVelocity = [
@@ -149,21 +163,18 @@ export function TeacherOverview({
     { day: "SUN", count: 12, pct: 28, label: "Offline Record Sync" },
   ];
 
-  // Filtered activity feed
-  const filteredLogs = activityLogs.filter((log) => {
-    if (activityFilter === "all") return true;
-    if (activityFilter === "student") return log.type === "student";
-    if (activityFilter === "mark")
-      return log.type === "marks" || log.action.toLowerCase().includes("mark");
-    if (activityFilter === "section") return log.type === "section";
-    return true;
-  });
+  const filteredLogs: Array<{
+    id: string;
+    action: string;
+    description: string;
+    timestamp: string;
+  }> = [];
 
   const stats = [
     {
       title: "Total Students",
-      value: students.length,
-      subtitle: `Enrolled across ${sections.length} section${sections.length > 1 ? "s" : ""}`,
+      value: allRows.length,
+      subtitle: `Enrolled across ${sections.length} section${sections.length === 1 ? "" : "s"}`,
       icon: Users,
       actionTab: "students",
       color: "indigo",
@@ -274,18 +285,6 @@ export function TeacherOverview({
 
         {/* Quick Actions Bar */}
         <div className="relative z-10 flex flex-wrap items-center gap-2.5">
-          {students.length === 0 && sections.length > 0 && (
-            <Button
-              size="sm"
-              onClick={handleQuickSeed}
-              disabled={seeding}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2 text-xs h-9 rounded-lg px-4 font-medium shadow-xs cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-200" />
-              <span>{seeding ? "Loading Demo..." : "⚡ Populate Sample Class"}</span>
-            </Button>
-          )}
-
           <Button
             size="sm"
             onClick={onOpenAddStudent}
@@ -493,8 +492,8 @@ export function TeacherOverview({
               <div className="flex justify-between text-[11px] text-slate-500 font-mono">
                 <span>Evaluation Completion</span>
                 <span className="text-emerald-600 font-semibold">
-                  {students.length > 0
-                    ? "98.4% Verified Across Sections"
+                  {allRows.length > 0
+                    ? "Continuous Marks Active Across Sections"
                     : "Awaiting student enrollment"}
                 </span>
               </div>
@@ -601,7 +600,7 @@ export function TeacherOverview({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {sections.map((section) => {
-                const secStudents = students.filter((s) => s.sectionId === section.id);
+                const secStudents = allRows.filter((s) => s.sectionId === section.id);
                 const secGroups = groups.filter((g) => g.sectionId === section.id);
                 const secAssignments = assignments.filter((a) => a.sectionId === section.id);
 

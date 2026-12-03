@@ -48,7 +48,6 @@ export const UpdateStudentMarksSchema = z.object({
     .min(0, "Assignment marks cannot be negative")
     .max(20, "Assignment marks cannot exceed 20")
     .optional(),
-  maxTotal: z.number().int().min(20).max(200).optional(),
 });
 
 export const CreateAssignmentSchema = z.object({

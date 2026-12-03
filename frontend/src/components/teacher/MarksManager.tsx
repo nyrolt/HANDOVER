@@ -1,41 +1,22 @@
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  Award,
-  Download,
-  Settings2,
-  CheckCircle2,
-  Search,
-  ArrowUpDown,
-  Calculator,
-  Sparkles,
-  FileSpreadsheet,
-  AlertTriangle,
-  RefreshCw,
-} from "lucide-react";
+import { Award, Download, Search, ArrowUpDown, AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { db } from "@/services/db";
-import { useAuth } from "@/services/auth";
-import { getSectionSpreadsheetRows, exportToCSV } from "@/services/teacher";
+import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
+import { exportToCSV, type SpreadsheetRow } from "@/services/teacher";
 import { submissionsApi } from "@/services/submissionsApi";
-import type { MarksReconciliationAlert } from "@/types";
+import type { MarksReconciliationAlert, Section } from "@/types";
 import { AsciiGlitchRipple } from "@/components/ui/ascii-glitch-ripple";
 
+const MAX_COMPONENT_MARKS = 20;
+const MAX_TOTAL_MARKS = 80;
+
 export function MarksManager() {
-  const { user } = useAuth();
-  const sections = db.getSections();
-  const [selectedSectionId, setSelectedSectionId] = useState<string>(sections[0]?.id || "");
+  const [sections, setSections] = useState<Section[]>([]);
+  const [selectedSectionId, setSelectedSectionId] = useState<string>("");
+  const [rows, setRows] = useState<SpreadsheetRow[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
-
-  // Configurable Max Marks
-  const [maxMarks, setMaxMarks] = useState({
-    internal: 20,
-    lab: 20,
-    practical: 20,
-    project: 20,
-  });
-  const [configOpen, setConfigOpen] = useState(false);
 
   // Inline editing
   const [editingCell, setEditingCell] = useState<{
@@ -44,12 +25,34 @@ export function MarksManager() {
   } | null>(null);
   const [cellInput, setCellInput] = useState("");
   const [statusMsg, setStatusMsg] = useState("All grades synced");
-  const [seedingMarks, setSeedingMarks] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Automatic Marks Reconciliation State (System F)
   const [reconciliationAlerts, setReconciliationAlerts] = useState<MarksReconciliationAlert[]>([]);
   const [isReconciling, setIsReconciling] = useState(false);
   const [showReconciliationDrawer, setShowReconciliationDrawer] = useState(false);
+
+  const loadSections = useCallback(async () => {
+    const res = await academicApi.getSections();
+    if (res.success && res.data) {
+      setSections(res.data);
+      setSelectedSectionId((prev) => prev || res.data?.[0]?.id || "");
+    }
+  }, []);
+
+  const loadRows = useCallback(async () => {
+    if (!selectedSectionId) {
+      setRows([]);
+      return;
+    }
+    const res = await academicApi.getSectionStudents(selectedSectionId);
+    if (res.success && res.data) {
+      setRows(res.data);
+      setErrorMsg(null);
+    } else if (res.error) {
+      setErrorMsg(res.error);
+    }
+  }, [selectedSectionId]);
 
   const loadReconciliationAlerts = useCallback(async () => {
     if (!selectedSectionId) return;
@@ -59,13 +62,22 @@ export function MarksManager() {
         setReconciliationAlerts(res.data);
       }
     } catch {
-      // Offline fallback
+      // Non-fatal
     }
   }, [selectedSectionId]);
 
   useEffect(() => {
-    loadReconciliationAlerts();
-  }, [loadReconciliationAlerts]);
+    void loadSections();
+  }, [loadSections]);
+
+  useEffect(() => {
+    void loadRows();
+    void loadReconciliationAlerts();
+    return subscribeData(() => {
+      void loadSections();
+      void loadRows();
+    });
+  }, [loadSections, loadRows, loadReconciliationAlerts]);
 
   const handleRunReconciliation = async () => {
     if (!selectedSectionId) return;
@@ -85,20 +97,8 @@ export function MarksManager() {
     }
   };
 
-  const handlePopulateMarks = () => {
-    if (!selectedSectionId) return;
-    setSeedingMarks(true);
-    db.populateSampleStudents(selectedSectionId);
-    setTimeout(() => {
-      setSeedingMarks(false);
-      setStatusMsg("Populated sample continuous marks");
-    }, 200);
-  };
-
   const currentSection = sections.find((s) => s.id === selectedSectionId) || sections[0];
-  const maxTotal = maxMarks.internal + maxMarks.lab + maxMarks.practical + maxMarks.project;
-
-  const rows = selectedSectionId ? getSectionSpreadsheetRows(selectedSectionId) : [];
+  const maxTotal = MAX_TOTAL_MARKS;
 
   const filteredAndSortedRows = rows
     .filter(
@@ -113,29 +113,46 @@ export function MarksManager() {
     field: "internalMarks" | "labRecordMarks" | "practicalMarks" | "projectMarks",
     val: number,
   ) => {
+    setErrorMsg(null);
     setEditingCell({ studentId, field });
     setCellInput(val.toString());
   };
 
-  const handleCommitEdit = () => {
+  const handleCommitEdit = async () => {
     if (!editingCell) return;
-    const parsed = parseInt(cellInput.trim(), 10);
-    const maxVal =
-      maxMarks[editingCell.field.replace("Marks", "").toLowerCase() as keyof typeof maxMarks] || 20;
+    const currentEdit = editingCell;
+    const raw = cellInput.trim();
+    const parsed = Number(raw);
 
-    const sanitized = isNaN(parsed) ? 0 : Math.max(0, Math.min(maxVal, parsed));
-
-    db.updateStudentMarks(
-      editingCell.studentId,
-      {
-        [editingCell.field]: sanitized,
-        maxTotal,
-      },
-      user?.name || "Faculty",
-    );
+    if (
+      raw === "" ||
+      Number.isNaN(parsed) ||
+      !Number.isInteger(parsed) ||
+      parsed < 0 ||
+      parsed > MAX_COMPONENT_MARKS
+    ) {
+      setErrorMsg(`Marks must be an integer between 0 and ${MAX_COMPONENT_MARKS}.`);
+      setEditingCell(null);
+      return;
+    }
 
     setEditingCell(null);
+    setStatusMsg("Saving marks...");
+
+    const res = await academicApi.updateStudentMarks(currentEdit.studentId, {
+      [currentEdit.field]: parsed,
+    });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to save marks.");
+      setStatusMsg("Save failed");
+      return;
+    }
+
+    setErrorMsg(null);
     setStatusMsg("Saved marks successfully");
+    notifyDataChanged();
+    await loadRows();
     setTimeout(() => setStatusMsg("All grades synced"), 2500);
   };
 
@@ -181,17 +198,6 @@ export function MarksManager() {
             ))}
           </select>
 
-          {/* Config Max Marks */}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setConfigOpen(!configOpen)}
-            className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-8 rounded-md gap-1.5 font-medium"
-          >
-            <Settings2 className="w-3.5 h-3.5 text-slate-500" />
-            <span>Scale Bounds</span>
-          </Button>
-
           {/* Export */}
           <Button
             size="sm"
@@ -203,6 +209,13 @@ export function MarksManager() {
           </Button>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-700 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {/* System F: Marks Reconciliation Alert Banner */}
       {reconciliationAlerts.length > 0 && (
@@ -286,43 +299,15 @@ export function MarksManager() {
         </div>
       )}
 
-      {/* Max Marks Configuration Panel */}
-      {configOpen && (
-        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Calculator className="w-4 h-4 text-slate-600" />
-              <h3 className="text-xs font-semibold text-slate-900">
-                Evaluation Component Max Bounds
-              </h3>
-            </div>
-            <span className="text-xs font-mono font-medium text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200">
-              Total Max: {maxTotal}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            {Object.entries(maxMarks).map(([key, val]) => (
-              <div key={key} className="space-y-1">
-                <label className="capitalize font-medium text-slate-600 text-[11px]">
-                  {key} (/20)
-                </label>
-                <Input
-                  type="number"
-                  value={val}
-                  onChange={(e) =>
-                    setMaxMarks({
-                      ...maxMarks,
-                      [key]: Math.max(1, parseInt(e.target.value) || 20),
-                    })
-                  }
-                  className="h-8 text-xs font-mono bg-white rounded-md border-slate-200"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Consolidated Evaluation Bounds Notice (Fixed /20 per component, /80 total) */}
+      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <span>
+          Fixed institutional bounds: each evaluation component is scored out of{" "}
+          <strong className="font-mono text-slate-900">20</strong> (Consolidated Total{" "}
+          <strong className="font-mono text-slate-900">/80</strong> = Internal + Lab + Practical +
+          Project).
+        </span>
+      </div>
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -437,12 +422,12 @@ export function MarksManager() {
               <tr>
                 <th className="py-2.5 px-3 font-mono">Roll No</th>
                 <th className="py-2.5 px-4">Student</th>
-                <th className="py-2.5 px-3 text-right">Internal /{maxMarks.internal}</th>
-                <th className="py-2.5 px-3 text-right">Lab /{maxMarks.lab}</th>
-                <th className="py-2.5 px-3 text-right">Practical /{maxMarks.practical}</th>
-                <th className="py-2.5 px-3 text-right">Project /{maxMarks.project}</th>
+                <th className="py-2.5 px-3 text-right">Internal /20</th>
+                <th className="py-2.5 px-3 text-right">Lab /20</th>
+                <th className="py-2.5 px-3 text-right">Practical /20</th>
+                <th className="py-2.5 px-3 text-right">Project /20</th>
                 <th className="py-2.5 px-3 text-right font-semibold text-slate-900 bg-slate-100/70 border-l border-r border-slate-200">
-                  Total /{maxTotal}
+                  Total /80
                 </th>
                 <th className="py-2.5 px-3 text-right">Percentage</th>
                 <th className="py-2.5 px-4 text-center">Grade</th>
@@ -457,28 +442,13 @@ export function MarksManager() {
                         <Award className="w-6 h-6" />
                       </div>
                       <h4 className="text-base font-bold text-neutral-900">
-                        {searchQuery ? "No matching students found" : "Gradebook Unpopulated"}
+                        {searchQuery ? "No matching students found" : "Gradebook Empty"}
                       </h4>
                       <p className="text-xs text-neutral-500 leading-relaxed">
                         {searchQuery
                           ? `No student matching "${searchQuery}". Clear your search query.`
-                          : "This section currently has no active continuous marks entries. Populate a sample roster to test-drive automated scoring and grade distribution."}
+                          : "No enrolled students found in this section yet. Enroll students from the Students tab to record continuous evaluation marks."}
                       </p>
-                      {!searchQuery && (
-                        <div className="pt-2">
-                          <button
-                            type="button"
-                            onClick={handlePopulateMarks}
-                            disabled={seedingMarks}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>
-                              {seedingMarks ? "Populating..." : "Populate Sample Student Marks"}
-                            </span>
-                          </button>
-                        </div>
-                      )}
                     </div>
                   </td>
                 </tr>

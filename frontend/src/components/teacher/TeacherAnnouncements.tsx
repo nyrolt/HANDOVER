@@ -1,45 +1,79 @@
-import React, { useState } from "react";
-import { Bell, Plus, Trash2, Calendar, Megaphone, Send, Sparkles } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import { Bell, Plus, Trash2, Calendar, Megaphone, Send, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { db } from "@/services/db";
-import { useAuth } from "@/services/auth";
+import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
+import type { Announcement, Section } from "@/types";
 
 export function TeacherAnnouncements() {
-  const { user } = useAuth();
-  const sections = db.getSections();
+  const [sections, setSections] = useState<Section[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [targetSectionId, setTargetSectionId] = useState(sections[0]?.id || "");
+  const [targetSectionId, setTargetSectionId] = useState("");
   const [isImportant, setIsImportant] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const announcements =
-    selectedSectionId === "all" ? db.getAnnouncements() : db.getAnnouncements(selectedSectionId);
+  const loadData = useCallback(async () => {
+    const [secRes, annRes] = await Promise.all([
+      academicApi.getSections(),
+      academicApi.getTeacherAnnouncements(selectedSectionId),
+    ]);
+    if (secRes.success && secRes.data) {
+      setSections(secRes.data);
+      setTargetSectionId((prev) => prev || secRes.data?.[0]?.id || "");
+    }
+    if (annRes.success && annRes.data) {
+      setAnnouncements(annRes.data);
+      setErrorMsg(null);
+    } else if (annRes.error) {
+      setErrorMsg(annRes.error);
+    }
+  }, [selectedSectionId]);
 
-  const handleCreate = (e: React.FormEvent) => {
+  useEffect(() => {
+    void loadData();
+    return subscribeData(() => {
+      void loadData();
+    });
+  }, [loadData]);
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !message.trim() || !targetSectionId) return;
 
-    db.createAnnouncement({
+    const res = await academicApi.createAnnouncement({
       title: title.trim(),
-      message: message.trim(),
+      content: message.trim(),
       sectionId: targetSectionId,
-      teacherName: user?.name || "Faculty",
       priority: isImportant ? "important" : "normal",
     });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to post announcement.");
+      return;
+    }
 
     setCreateOpen(false);
     setTitle("");
     setMessage("");
     setIsImportant(false);
+    notifyDataChanged();
+    await loadData();
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm("Delete this announcement?")) {
-      db.deleteAnnouncement(id);
+      const res = await academicApi.deleteAnnouncement(id);
+      if (!res.success) {
+        setErrorMsg(res.error || "Failed to delete announcement.");
+        return;
+      }
+      notifyDataChanged();
+      await loadData();
     }
   };
 
@@ -96,19 +130,13 @@ export function TeacherAnnouncements() {
               milestones directly to student portals.
             </p>
 
+            {errorMsg && (
+              <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2 text-left mb-3">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-2.5 mt-6">
-              <Button
-                size="sm"
-                onClick={() => {
-                  const targetId =
-                    selectedSectionId === "all" ? sections[0]?.id || "" : selectedSectionId;
-                  if (targetId) db.populateSampleAnnouncements(targetId);
-                }}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg h-9 px-4 gap-2 shadow-xs cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-200" />
-                <span>⚡ Broadcast Exam Schedule Preset</span>
-              </Button>
               <Button
                 size="sm"
                 variant="outline"

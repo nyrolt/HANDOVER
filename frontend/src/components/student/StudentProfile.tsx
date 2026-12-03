@@ -1,19 +1,33 @@
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { UserCheck, ShieldCheck } from "lucide-react";
-import { db } from "@/services/db";
-import type { Student } from "@/types";
+import { academicApi, subscribeData } from "@/services/academicApi";
+import type { ProjectGroup, Section, Student } from "@/types";
 
 interface StudentProfileProps {
   student: Student;
 }
 
 export function StudentProfile({ student }: StudentProfileProps) {
-  const section = db.getSectionById(student.sectionId);
-  const group = db
-    .getProjectGroups(student.sectionId)
-    .find(
-      (g) => g.id === student.projectGroupId || g.members.some((m) => m.studentId === student.id),
-    );
+  const [section, setSection] = useState<Section | null>(null);
+  const [group, setGroup] = useState<ProjectGroup | null>(null);
+
+  const loadProfileData = useCallback(async () => {
+    const res = await academicApi.getStudentDashboard();
+    if (res.success && res.data) {
+      setSection(res.data.section);
+      setGroup(res.data.approvedGroup);
+    } else {
+      setSection(null);
+      setGroup(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProfileData();
+    return subscribeData(() => {
+      void loadProfileData();
+    });
+  }, [loadProfileData]);
 
   return (
     <div className="space-y-6">

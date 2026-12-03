@@ -10,41 +10,57 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { db } from "@/services/db";
+import { academicApi, subscribeData } from "@/services/academicApi";
 import { submissionsApi, SubmissionDetailsResponse } from "@/services/submissionsApi";
 import { StudentSubmissionModal } from "./StudentSubmissionModal";
-import type { Student, Assignment } from "@/types";
+import type { Student, Assignment, Section } from "@/types";
 
 interface StudentAssignmentsProps {
   student: Student;
 }
 
 export function StudentAssignments({ student }: StudentAssignmentsProps) {
-  const section = db.getSectionById(student.sectionId);
-  const assignments = db.getAssignments(student.sectionId);
-
+  const [section, setSection] = useState<Section | null>(null);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<SubmissionDetailsResponse[]>([]);
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const loadSubmissions = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await submissionsApi.getSubmissions({ studentId: student.id });
-      if (res.success && res.data) {
-        setSubmissions(res.data);
-      }
-    } catch {
-      // Offline fallback
-    } finally {
-      setLoading(false);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const [asgRes, dashRes, subRes] = await Promise.all([
+      academicApi.getStudentAssignments(),
+      academicApi.getStudentDashboard(),
+      submissionsApi.getSubmissions({ studentId: student.id }),
+    ]);
+    if (asgRes.success && asgRes.data) {
+      setAssignments(asgRes.data);
+      setErrorMsg(null);
+    } else {
+      setAssignments([]);
+      setErrorMsg(asgRes.error || "Failed to load assignments.");
     }
+    if (dashRes.success && dashRes.data) {
+      setSection(dashRes.data.section);
+    }
+    if (subRes.success && subRes.data) {
+      setSubmissions(subRes.data);
+    } else {
+      setSubmissions([]);
+    }
+    setLoading(false);
   }, [student.id]);
 
+  const loadSubmissions = loadData;
+
   useEffect(() => {
-    loadSubmissions();
-  }, [loadSubmissions]);
+    void loadData();
+    return subscribeData(() => {
+      void loadData();
+    });
+  }, [loadData]);
 
   const getSubmissionForAssignment = (assignmentId: string) => {
     return submissions.find((s) => (s.assignment_id || s.assignmentId) === assignmentId);

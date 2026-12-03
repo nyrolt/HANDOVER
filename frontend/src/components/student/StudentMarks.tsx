@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Award,
   ShieldCheck,
@@ -8,8 +8,10 @@ import {
   Binary,
   Layers,
   Printer,
+  Loader2,
 } from "lucide-react";
-import { db } from "@/services/db";
+import { academicApi, subscribeData } from "@/services/academicApi";
+import type { StudentDashboardData } from "@/services/student";
 import { computeGrade } from "@/services/teacher";
 import type { Student } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -19,16 +21,56 @@ interface StudentMarksProps {
 }
 
 export function StudentMarks({ student }: StudentMarksProps) {
-  const section = db.getSectionById(student.sectionId);
-  const teacher = section ? db.getUserById(section.teacherId) : null;
-  const marks = db.getStudentMarks(student.id);
+  const [dashboard, setDashboard] = useState<StudentDashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadMarksData = useCallback(async () => {
+    setLoading(true);
+    const res = await academicApi.getStudentDashboard();
+    if (res.success && res.data) {
+      setDashboard(res.data);
+      setErrorMsg(null);
+    } else {
+      setDashboard(null);
+      setErrorMsg(res.error || "Unable to load verified marks.");
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadMarksData();
+    return subscribeData(() => {
+      void loadMarksData();
+    });
+  }, [loadMarksData]);
+
+  const section = dashboard?.section ?? null;
+  const marks = dashboard?.marks ?? null;
+
+  if (loading && !dashboard) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+        <span>Loading verified academic marksheet...</span>
+      </div>
+    );
+  }
+
+  if (errorMsg && !dashboard) {
+    return (
+      <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-xs text-rose-700">
+        {errorMsg}
+      </div>
+    );
+  }
 
   const internal = marks?.internalMarks ?? 0;
   const lab = marks?.labRecordMarks ?? 0;
   const practical = marks?.practicalMarks ?? 0;
   const project = marks?.projectMarks ?? 0;
   const total = internal + lab + practical + project;
-  const maxTotal = marks?.maxTotal ?? 80;
+  const maxTotal = 80;
   const percentage = Math.round((total / maxTotal) * 100);
   const grade = computeGrade(total, maxTotal);
 
@@ -238,8 +280,8 @@ export function StudentMarks({ student }: StudentMarksProps) {
         <div className="flex items-center gap-2">
           <FileCheck2 className="w-4 h-4 text-slate-600 shrink-0" />
           <span>
-            Authorized by <strong>{teacher?.name || "Dr. Eleanor Vance, Ph.D."}</strong>
-            {teacher?.department && ` • ${teacher.department}`}
+            Verified by <strong>{marks?.updatedBy || "Course Faculty"}</strong>
+            {section?.courseName ? ` • ${section.courseName}` : ""}
           </span>
         </div>
         <div className="text-[11px] font-mono text-slate-400">

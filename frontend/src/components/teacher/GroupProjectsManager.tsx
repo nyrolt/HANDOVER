@@ -1,155 +1,142 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Layers,
   Plus,
-  Users,
-  Edit2,
-  Trash2,
-  UserPlus,
   Clock,
   Search,
   Check,
-  X,
-  Sparkles,
-  Award,
   Crown,
   Eye,
   ShieldCheck,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { db } from "@/services/db";
+import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
 import { useAuth } from "@/services/auth";
+import type { SpreadsheetRow } from "@/services/teacher";
 import { SubmissionsBulkVerificationModal } from "./SubmissionsBulkVerificationModal";
-import type { ProjectGroup } from "@/types";
+import type { GroupRequest, ProjectGroup, Section } from "@/types";
 
 export function GroupProjectsManager() {
   const { user } = useAuth();
-  const sections = db.getSections();
-  const [selectedSectionId, setSelectedSectionId] = useState<string>(sections[0]?.id || "");
+  const [sections, setSections] = useState<Section[]>([]);
+  const [selectedSectionId, setSelectedSectionId] = useState<string>("");
+  const [groups, setGroups] = useState<ProjectGroup[]>([]);
+  const [requests, setRequests] = useState<GroupRequest[]>([]);
+  const [sectionStudents, setSectionStudents] = useState<SpreadsheetRow[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Modals
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
-  const [newGuide, setNewGuide] = useState(user?.name || "Dr. Eleanor Vance, Ph.D.");
+  const [newGuide, setNewGuide] = useState(user?.name || "Faculty Advisor");
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
-
-  // Edit group modal
-  const [editingGroup, setEditingGroup] = useState<ProjectGroup | null>(null);
-  const [editGroupName, setEditGroupName] = useState("");
-  const [editProjectTitle, setEditProjectTitle] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editGuide, setEditGuide] = useState("");
-  const [editMarks, setEditMarks] = useState<number>(0);
-  const [editStatus, setEditStatus] = useState<ProjectGroup["status"]>("In Progress");
-
-  // Add member modal
-  const [addMemberGroupId, setAddMemberGroupId] = useState<string | null>(null);
-  const [studentToAddId, setStudentToAddId] = useState<string>("");
 
   // Verification & Deliverables Forensics Modal
   const [selectedProjectForVerification, setSelectedProjectForVerification] =
     useState<ProjectGroup | null>(null);
   const [verificationMode, setVerificationMode] = useState<"view" | "scan">("view");
 
-  const groups = db.getProjectGroups(selectedSectionId);
-  const requests = db.getGroupRequests(selectedSectionId);
-  const sectionStudents = db.getStudents(selectedSectionId);
-  const unassignedStudents = sectionStudents.filter((s) => !s.projectGroupId);
+  const loadSections = useCallback(async () => {
+    const res = await academicApi.getSections();
+    if (res.success && res.data) {
+      setSections(res.data);
+      setSelectedSectionId((prev) => prev || res.data?.[0]?.id || "");
+    }
+  }, []);
+
+  const loadSectionGroups = useCallback(async () => {
+    if (!selectedSectionId) {
+      setGroups([]);
+      setRequests([]);
+      setSectionStudents([]);
+      return;
+    }
+    const [grpRes, reqRes, studRes] = await Promise.all([
+      academicApi.getTeacherProjectGroups(selectedSectionId),
+      academicApi.getTeacherGroupRequests(selectedSectionId),
+      academicApi.getSectionStudents(selectedSectionId),
+    ]);
+    if (grpRes.success && grpRes.data) setGroups(grpRes.data);
+    if (reqRes.success && reqRes.data) setRequests(reqRes.data);
+    if (studRes.success && studRes.data) setSectionStudents(studRes.data);
+  }, [selectedSectionId]);
+
+  useEffect(() => {
+    void loadSections();
+  }, [loadSections]);
+
+  useEffect(() => {
+    void loadSectionGroups();
+    return subscribeData(() => {
+      void loadSections();
+      void loadSectionGroups();
+    });
+  }, [loadSections, loadSectionGroups]);
+
+  const unassignedStudents = sectionStudents.filter((s) => s.projectGroupName === "Unassigned");
   const pendingRequests = requests.filter((r) => r.status === "Pending");
 
   // Handle create new group
-  const handleCreateGroup = (e: React.FormEvent) => {
+  const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGroupName.trim() || !newProjectTitle.trim() || !selectedSectionId) return;
+    setErrorMsg(null);
 
-    db.createProjectGroup({
+    const res = await academicApi.createProjectGroup({
       groupName: newGroupName.trim(),
       projectTitle: newProjectTitle.trim(),
       sectionId: selectedSectionId,
-      projectDescription: newDescription.trim(),
-      guide: newGuide.trim(),
-      projectMarks: 0,
-      approvedBy: user?.name || "Faculty",
-      memberStudentIds: selectedStudentIds,
+      ...(newDescription.trim() ? { projectDescription: newDescription.trim() } : {}),
+      ...(newGuide.trim() ? { guideName: newGuide.trim() } : {}),
+      ...(selectedStudentIds.length > 0 ? { memberStudentIds: selectedStudentIds } : {}),
     });
+
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to create project group.");
+      return;
+    }
 
     setCreateModalOpen(false);
     setNewGroupName("");
     setNewProjectTitle("");
     setNewDescription("");
     setSelectedStudentIds([]);
+    notifyDataChanged();
+    await loadSectionGroups();
   };
 
-  // Handle edit group save
-  const handleSaveEditGroup = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingGroup) return;
-
-    db.updateProjectGroup(editingGroup.id, {
-      groupName: editGroupName.trim(),
-      projectTitle: editProjectTitle.trim(),
-      projectDescription: editDescription.trim(),
-      guide: editGuide.trim(),
-      projectMarks: editMarks,
-      status: editStatus,
-    });
-
-    setEditingGroup(null);
-  };
-
-  // Handle delete group
-  const handleDeleteGroup = (groupId: string) => {
-    if (confirm("Are you sure you want to delete this project group?")) {
-      db.deleteProjectGroup(groupId);
+  // Handle update status
+  const handleStatusChange = async (groupId: string, status: ProjectGroup["status"]) => {
+    setErrorMsg(null);
+    const res = await academicApi.updateProjectGroupStatus(groupId, status);
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to update group status.");
+      return;
     }
-  };
-
-  // Handle remove member from group
-  const handleRemoveMember = (groupId: string, studentId: string) => {
-    const group = db.getProjectGroupById(groupId);
-    if (!group) return;
-
-    const newMembers = group.members.filter((m) => m.studentId !== studentId);
-    db.updateProjectGroup(groupId, { members: newMembers });
-    db.updateStudent(studentId, { projectGroupId: undefined });
-  };
-
-  // Handle add member to group
-  const handleAddMemberToGroup = () => {
-    if (!addMemberGroupId || !studentToAddId) return;
-    const group = db.getProjectGroupById(addMemberGroupId);
-    const student = db.getStudentById(studentToAddId);
-    if (!group || !student) return;
-
-    const newMember: {
-      studentId: string;
-      studentName: string;
-      rollNumber: string;
-      role: "Leader" | "Member";
-    } = {
-      studentId: student.id,
-      studentName: student.name,
-      rollNumber: student.rollNumber,
-      role: "Member",
-    };
-
-    db.updateProjectGroup(addMemberGroupId, {
-      members: [...group.members, newMember],
-    });
-
-    db.updateStudent(studentToAddId, { projectGroupId: addMemberGroupId });
-    setAddMemberGroupId(null);
-    setStudentToAddId("");
+    notifyDataChanged();
+    await loadSectionGroups();
   };
 
   // Handle review proposal
-  const handleReviewProposal = (requestId: string, status: "Approved" | "Rejected") => {
-    db.reviewGroupRequest(requestId, status, user?.name || "Faculty Advisor");
+  const handleReviewProposal = async (requestId: string, status: "Approved" | "Rejected") => {
+    setErrorMsg(null);
+    const res = await academicApi.reviewGroupProposal(
+      requestId,
+      status,
+      `Reviewed by ${user?.name || "Faculty Advisor"}`,
+    );
+    if (!res.success) {
+      setErrorMsg(res.error || "Failed to review group proposal.");
+      return;
+    }
+    notifyDataChanged();
+    await loadSectionGroups();
   };
 
   const filteredGroups = groups.filter((g) => {
@@ -201,6 +188,13 @@ export function GroupProjectsManager() {
           </Button>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {/* Pending Student Proposals Banner / Queue */}
       {pendingRequests.length > 0 && (
@@ -305,17 +299,6 @@ export function GroupProjectsManager() {
           <div className="flex flex-wrap items-center justify-center gap-2.5 mt-6">
             <Button
               size="sm"
-              onClick={() => {
-                if (!selectedSectionId) return;
-                db.populateSampleGroups(selectedSectionId);
-              }}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg h-9 px-4 gap-2 shadow-xs cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-200" />
-              <span>⚡ Populate Sample Team (Team RaftCore)</span>
-            </Button>
-            <Button
-              size="sm"
               variant="outline"
               onClick={() => setCreateModalOpen(true)}
               className="text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg h-9 px-4 gap-2 cursor-pointer"
@@ -386,17 +369,6 @@ export function GroupProjectsManager() {
                   <span className="font-medium text-slate-500 font-mono">
                     Members ({group.members.length})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAddMemberGroupId(group.id);
-                      setStudentToAddId("");
-                    }}
-                    className="text-slate-700 hover:text-slate-900 font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                  >
-                    <UserPlus className="w-3 h-3" />
-                    <span>Add Member</span>
-                  </button>
                 </div>
 
                 <div className="space-y-1.5">
@@ -420,13 +392,6 @@ export function GroupProjectsManager() {
                             Lead
                           </span>
                         ) : null}
-                        <button
-                          onClick={() => handleRemoveMember(group.id, m.studentId)}
-                          className="text-slate-400 hover:text-rose-600 p-0.5 rounded transition-colors cursor-pointer"
-                          title="Remove member"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
                       </div>
                     </div>
                   ))}
@@ -516,33 +481,18 @@ export function GroupProjectsManager() {
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-auto">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleDeleteGroup(group.id)}
-                    className="h-8 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
+                  <select
+                    value={group.status}
+                    onChange={(e) =>
+                      void handleStatusChange(group.id, e.target.value as ProjectGroup["status"])
+                    }
+                    className="h-8 px-2.5 text-xs font-medium bg-white border border-slate-200 rounded-md text-slate-800"
+                    aria-label="Project milestone status"
                   >
-                    <Trash2 className="w-3.5 h-3.5 mr-1" />
-                    <span>Delete</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setEditingGroup(group);
-                      setEditGroupName(group.groupName);
-                      setEditProjectTitle(group.projectTitle);
-                      setEditDescription(group.projectDescription || "");
-                      setEditGuide(group.guide);
-                      setEditMarks(group.projectMarks);
-                      setEditStatus(group.status);
-                    }}
-                    className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-md cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5 mr-1.5 text-slate-500" />
-                    <span>Edit Details & Score</span>
-                  </Button>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Pending Review">Pending Review</option>
+                    <option value="Completed">Completed</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -619,16 +569,18 @@ export function GroupProjectsManager() {
                     </div>
                   ) : (
                     unassignedStudents.map((s) => {
-                      const isSelected = selectedStudentIds.includes(s.id);
+                      const isSelected = selectedStudentIds.includes(s.studentId);
                       return (
                         <button
                           type="button"
-                          key={s.id}
+                          key={s.studentId}
                           onClick={() => {
                             if (isSelected) {
-                              setSelectedStudentIds(selectedStudentIds.filter((id) => id !== s.id));
+                              setSelectedStudentIds(
+                                selectedStudentIds.filter((id) => id !== s.studentId),
+                              );
                             } else {
-                              setSelectedStudentIds([...selectedStudentIds, s.id]);
+                              setSelectedStudentIds([...selectedStudentIds, s.studentId]);
                             }
                           }}
                           className={`w-full flex items-center justify-between p-1.5 rounded text-xs ${
@@ -665,154 +617,6 @@ export function GroupProjectsManager() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Edit Group */}
-      {editingGroup && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-lg p-6 max-w-lg w-full shadow-xl space-y-4 animate-in fade-in">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900">
-                Edit Project: {editingGroup.groupName}
-              </h3>
-              <button
-                onClick={() => setEditingGroup(null)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEditGroup} className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700">Group Name</label>
-                <Input
-                  value={editGroupName}
-                  onChange={(e) => setEditGroupName(e.target.value)}
-                  className="h-8 text-xs border-slate-200 rounded-md"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700">Project Title</label>
-                <Input
-                  value={editProjectTitle}
-                  onChange={(e) => setEditProjectTitle(e.target.value)}
-                  className="h-8 text-xs border-slate-200 rounded-md"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-700">Project Description</label>
-                <Textarea
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="text-xs border-slate-200 rounded-md resize-none h-20"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700">Project Score (/20)</label>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={20}
-                    value={editMarks}
-                    onChange={(e) => setEditMarks(parseInt(e.target.value) || 0)}
-                    className="h-8 text-xs border-slate-200 rounded-md font-mono"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700">Milestone Status</label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as ProjectGroup["status"])}
-                    className="w-full h-8 px-2.5 text-xs font-medium bg-white border border-slate-200 rounded-md text-slate-800"
-                  >
-                    <option value="In Progress">In Progress</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Pending Review">Pending Review</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditingGroup(null)}
-                  className="h-8 text-xs rounded-md border-slate-200 text-slate-700"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium px-4"
-                >
-                  Update Group
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Add Member */}
-      {addMemberGroupId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-lg p-5 max-w-sm w-full shadow-xl space-y-4 animate-in fade-in">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">Add Student to Group</h3>
-              <button
-                onClick={() => setAddMemberGroupId(null)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-slate-600">
-                Select Unassigned Student
-              </label>
-              <select
-                value={studentToAddId}
-                onChange={(e) => setStudentToAddId(e.target.value)}
-                className="w-full h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-md text-slate-800"
-              >
-                <option value="">-- Choose student --</option>
-                {unassignedStudents.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.rollNumber} - {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setAddMemberGroupId(null)}
-                className="h-8 text-xs rounded-md border-slate-200 text-slate-700"
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleAddMemberToGroup}
-                disabled={!studentToAddId}
-                className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium px-3"
-              >
-                Add Member
-              </Button>
-            </div>
           </div>
         </div>
       )}

@@ -1,129 +1,246 @@
-/**
- * Handover Centralized Frontend HTTP API Client
- * Connects frontend to the Express backend server on http://localhost:5000
- */
-
 const API_BASE_URL =
-  (typeof import.meta !== "undefined" &&
-    (import.meta.env?.["VITE_API_URL"] || import.meta.env?.["VITE_API_BASE_URL"])) ||
-  "http://localhost:5000";
+  import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== "undefined" ? "http://localhost:5000" : "http://localhost:5000");
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
+  message?: string;
+  code?: string;
+  status?: number;
 }
 
-export interface ApiRequestOptions extends RequestInit {
-  params?: Record<string, string | number | boolean | undefined>;
+export interface ApiRequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  headers?: Record<string, string>;
+  params?: Record<string, string | undefined>;
+  skipAuthExpiryNotify?: boolean;
+}
+
+type UnauthorizedListener = (status: number, path: string, error?: string) => void;
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+// Held strictly in process memory — never persisted to localStorage or sessionStorage
+let inMemoryCsrfToken: string | null = null;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+function readCsrfCookie(): string | null {
+  if (typeof document === "undefined" || !document.cookie) {
+    return null;
+  }
+  const cookies = document.cookie.split(";");
+  for (const part of cookies) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith("handover_csrf=")) {
+      const val = trimmed.slice("handover_csrf=".length);
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return val;
+      }
+    }
+  }
+  return null;
+}
+
+export function setCsrfToken(token: string | null): void {
+  inMemoryCsrfToken = token && token.length > 0 ? token : null;
+}
+
+export function clearCsrfToken(): void {
+  inMemoryCsrfToken = null;
+}
+
+export function getCsrfToken(): string | null {
+  return inMemoryCsrfToken || readCsrfCookie();
+}
+
+export function onUnauthorizedResponse(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+export function formatHttpErrorMessage(
+  status: number | undefined,
+  serverMessage: string | undefined,
+  fallback: string,
+): string {
+  const detail = (serverMessage || "").trim();
+  if (status === 401) {
+    return detail || "Your session has expired or is invalid. Please sign in again.";
+  }
+  if (status === 403) {
+    return detail || "You do not have permission to perform this action.";
+  }
+  if (status === 409) {
+    return detail || "This record conflicts with existing data. Please review and try again.";
+  }
+  if (status === 429) {
+    return detail || "Too many requests right now. Please wait a moment and try again.";
+  }
+  return detail || fallback;
+}
+
+async function ensureCsrfToken(): Promise<string | null> {
+  const existing = getCsrfToken();
+  if (existing) {
+    return existing;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      return readCsrfCookie();
+    }
+    const payload = (await res.json()) as {
+      success?: boolean;
+      data?: { csrfToken?: string };
+    };
+    const token = payload?.data?.csrfToken || readCsrfCookie() || null;
+    if (token) {
+      inMemoryCsrfToken = token;
+    }
+    return token;
+  } catch {
+    return readCsrfCookie();
+  }
 }
 
 export async function apiRequest<T = unknown>(
   endpoint: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiResponse<T>> {
+  const method = options.method || "GET";
   let url = `${API_BASE_URL}${endpoint}`;
 
   if (options.params) {
     const searchParams = new URLSearchParams();
-    Object.entries(options.params).forEach(([key, value]) => {
-      if (value !== undefined) {
-        searchParams.append(key, String(value));
+    Object.entries(options.params).forEach(([key, val]) => {
+      if (val !== undefined && val !== "") {
+        searchParams.append(key, val);
       }
     });
-    const queryString = searchParams.toString();
-    if (queryString) {
-      url += (url.includes("?") ? "&" : "?") + queryString;
+    const qs = searchParams.toString();
+    if (qs) {
+      url += (url.includes("?") ? "&" : "?") + qs;
     }
   }
 
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "X-Requested-With": "XMLHttpRequest",
-    ...((options.headers as Record<string, string>) || {}),
+    ...(options.headers || {}),
   };
 
-  // Automatically attach session headers from local browser storage
-  if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
-    try {
-      const sessionStr = localStorage.getItem("college_mgmt_session_v1");
-      if (sessionStr && sessionStr !== "logged_out") {
-        const session = JSON.parse(sessionStr) as {
-          user?: { id?: string; email?: string; role?: string; name?: string };
-          studentProfile?: { id?: string; sectionId?: string };
-        };
-        if (session && session.user && session.user.id) {
-          if (!headers["Authorization"]) {
-            headers["Authorization"] = `Bearer ${session.user.id}`;
-          }
-          headers["X-User-Id"] = session.user.id;
-          headers["X-User-Email"] = session.user.email || "";
-          headers["X-User-Role"] = session.user.role || "student";
-          headers["X-User-Name"] = encodeURIComponent(session.user.name || "");
-          if (session.studentProfile) {
-            headers["X-Student-Id"] = session.studentProfile.id || "";
-            headers["X-Section-Id"] = session.studentProfile.sectionId || "";
-          }
-        }
-      }
-    } catch {
-      // Ignore parse failure
+  if (options.body !== undefined && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (MUTATING_METHODS.has(method)) {
+    const csrfToken = await ensureCsrfToken();
+    if (csrfToken) {
+      headers["X-CSRF-Token"] = csrfToken;
     }
   }
 
   try {
-    const response = await fetch(url, {
-      ...options,
+    const res = await fetch(url, {
+      method,
       headers,
+      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
       credentials: "include",
     });
 
-    const json = (await response.json().catch(() => ({}))) as ApiResponse<T>;
+    const contentType = res.headers.get("content-type") || "";
+    const isJson = contentType.includes("application/json");
+    const data = (isJson ? await res.json() : await res.text()) as Record<string, unknown>;
 
-    if (!response.ok) {
+    if (!res.ok) {
+      const errorMsg =
+        typeof data === "object" && data !== null && typeof data["error"] === "string"
+          ? data["error"]
+          : typeof data === "object" && data !== null && typeof data["message"] === "string"
+            ? data["message"]
+            : `HTTP Error ${res.status}`;
+
+      if (res.status === 401 && !options.skipAuthExpiryNotify) {
+        unauthorizedListeners.forEach((listener) => listener(401, endpoint, errorMsg));
+      }
+
       return {
         success: false,
-        error: json.error || `HTTP ${response.status}: ${response.statusText}`,
+        status: res.status,
+        error: formatHttpErrorMessage(res.status, errorMsg, `HTTP Error ${res.status}`),
+        code:
+          typeof data === "object" && data !== null && typeof data["code"] === "string"
+            ? data["code"]
+            : undefined,
       };
     }
 
-    return json;
+    if (typeof data === "object" && data !== null && "success" in data) {
+      const responseObj = data as unknown as ApiResponse<T>;
+      const maybeData = responseObj.data as { csrfToken?: string } | undefined;
+      if (maybeData && typeof maybeData === "object" && typeof maybeData.csrfToken === "string") {
+        setCsrfToken(maybeData.csrfToken);
+      }
+      return {
+        ...responseObj,
+        status: res.status,
+      };
+    }
+
+    return {
+      success: true,
+      status: res.status,
+      data: data as unknown as T,
+    };
   } catch (err: unknown) {
-    const message =
+    const msg =
       err instanceof Error
         ? err.message
-        : "Failed to connect to backend server. Make sure the server is running on port 5000.";
+        : "Cannot reach Handover backend server. Check that it is running.";
     return {
       success: false,
-      error: message,
+      status: 0,
+      error: msg,
     };
   }
 }
 
 export const api = {
-  get: <T = unknown>(endpoint: string, options?: ApiRequestOptions) =>
-    apiRequest<T>(endpoint, { ...options, method: "GET" }),
-  post: <T = unknown>(endpoint: string, body?: unknown, options?: ApiRequestOptions) => {
-    const opts: ApiRequestOptions = { ...options, method: "POST" };
-    if (body !== undefined) {
-      opts.body = JSON.stringify(body);
-    }
-    return apiRequest<T>(endpoint, opts);
+  get<T = unknown>(endpoint: string, options: Omit<ApiRequestOptions, "method" | "body"> = {}) {
+    return apiRequest<T>(endpoint, { ...options, method: "GET" });
   },
-  put: <T = unknown>(endpoint: string, body?: unknown, options?: ApiRequestOptions) => {
-    const opts: ApiRequestOptions = { ...options, method: "PUT" };
-    if (body !== undefined) {
-      opts.body = JSON.stringify(body);
-    }
-    return apiRequest<T>(endpoint, opts);
+  post<T = unknown>(
+    endpoint: string,
+    body?: unknown,
+    options: Omit<ApiRequestOptions, "method" | "body"> = {},
+  ) {
+    return apiRequest<T>(endpoint, { ...options, method: "POST", body });
   },
-  patch: <T = unknown>(endpoint: string, body?: unknown, options?: ApiRequestOptions) => {
-    const opts: ApiRequestOptions = { ...options, method: "PATCH" };
-    if (body !== undefined) {
-      opts.body = JSON.stringify(body);
-    }
-    return apiRequest<T>(endpoint, opts);
+  put<T = unknown>(
+    endpoint: string,
+    body?: unknown,
+    options: Omit<ApiRequestOptions, "method" | "body"> = {},
+  ) {
+    return apiRequest<T>(endpoint, { ...options, method: "PUT", body });
   },
-  delete: <T = unknown>(endpoint: string, options?: ApiRequestOptions) =>
-    apiRequest<T>(endpoint, { ...options, method: "DELETE" }),
+  patch<T = unknown>(
+    endpoint: string,
+    body?: unknown,
+    options: Omit<ApiRequestOptions, "method" | "body"> = {},
+  ) {
+    return apiRequest<T>(endpoint, { ...options, method: "PATCH", body });
+  },
+  delete<T = unknown>(endpoint: string, options: Omit<ApiRequestOptions, "method" | "body"> = {}) {
+    return apiRequest<T>(endpoint, { ...options, method: "DELETE" });
+  },
 };

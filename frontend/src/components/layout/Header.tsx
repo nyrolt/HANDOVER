@@ -44,10 +44,15 @@ export function Header({
   }, [user]);
 
   useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setShowNotifications(false);
+      return;
+    }
     loadNotifications();
     const interval = setInterval(loadNotifications, 15000);
     return () => clearInterval(interval);
-  }, [loadNotifications]);
+  }, [user, loadNotifications]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -56,8 +61,10 @@ export function Header({
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
 
-  const handleSignOut = () => {
-    logout();
+  const handleSignOut = async () => {
+    setNotifications([]);
+    setShowNotifications(false);
+    await logout();
     navigate({ to: "/" });
   };
 

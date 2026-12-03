@@ -1,15 +1,51 @@
-import React from "react";
-import { Bell, Calendar, Megaphone } from "lucide-react";
-import { db } from "@/services/db";
-import type { Student } from "@/types";
+import React, { useState, useEffect, useCallback } from "react";
+import { Bell, Calendar, Megaphone, Loader2 } from "lucide-react";
+import { academicApi, subscribeData } from "@/services/academicApi";
+import type { Announcement, Section, Student } from "@/types";
 
 interface StudentAnnouncementsProps {
   student: Student;
 }
 
 export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
-  const section = db.getSectionById(student.sectionId);
-  const announcements = db.getAnnouncements(student.sectionId);
+  const [section, setSection] = useState<Section | null>(null);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadAnnouncements = useCallback(async () => {
+    setLoading(true);
+    const [annRes, dashRes] = await Promise.all([
+      academicApi.getStudentAnnouncements(),
+      academicApi.getStudentDashboard(),
+    ]);
+    if (annRes.success && annRes.data) {
+      setAnnouncements(annRes.data);
+    } else {
+      setAnnouncements([]);
+    }
+    if (dashRes.success && dashRes.data) {
+      setSection(dashRes.data.section);
+    } else {
+      setSection(null);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadAnnouncements();
+    return subscribeData(() => {
+      void loadAnnouncements();
+    });
+  }, [loadAnnouncements]);
+
+  if (loading && announcements.length === 0) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+        <span>Loading announcements for {student.rollNumber}...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
