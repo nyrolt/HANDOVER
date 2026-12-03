@@ -1,26 +1,56 @@
-import crypto from "crypto";
+import crypto from "node:crypto";
 import { sql } from "../db/supabase";
+
+export type NotificationDbType =
+  | "submission_received"
+  | "verification_completed"
+  | "needs_review"
+  | "invalid_file"
+  | "resubmission_required"
+  | "processing_failed"
+  | "marks_pending"
+  | "marks_reconciliation"
+  | "general";
 
 export interface NotificationRecord {
   id: string;
   institution_id: string;
-  user_id: string;
-  role: "teacher" | "student" | "admin" | "all";
+  recipient_user_id: string;
+  recipient_role: "teacher" | "student" | "admin";
   title: string;
   message: string;
-  type: "info" | "warning" | "success" | "error" | "reconciliation";
+  type: NotificationDbType;
+  related_assignment_id: string | null;
+  related_submission_id: string | null;
   is_read: boolean;
-  link?: string;
-  metadata?: Record<string, unknown>;
-  created_at: string;
+  read_at: string | Date | null;
+  created_at: string | Date;
 }
 
-// In-memory fallback if database connection has temporary latency
-const memoryNotifications: NotificationRecord[] = [];
+const VALID_TYPES = new Set<NotificationDbType>([
+  "submission_received",
+  "verification_completed",
+  "needs_review",
+  "invalid_file",
+  "resubmission_required",
+  "processing_failed",
+  "marks_pending",
+  "marks_reconciliation",
+  "general",
+]);
+
+function mapNotificationType(raw?: string): NotificationDbType {
+  if (raw && VALID_TYPES.has(raw as NotificationDbType)) {
+    return raw as NotificationDbType;
+  }
+  if (raw === "reconciliation") return "marks_reconciliation";
+  if (raw === "warning" || raw === "error") return "needs_review";
+  return "general";
+}
 
 export class NotificationService {
   /**
-   * Dispatches a persistent notification to a user or role.
+   * Dispatches a persistent notification strictly inside Postgres.
    */
   public static async createNotification(params: {
     institutionId: string;
@@ -28,110 +58,115 @@ export class NotificationService {
     role: "teacher" | "student" | "admin" | "all";
     title: string;
     message: string;
-    type?: "info" | "warning" | "success" | "error" | "reconciliation";
+    type?: string;
+    relatedAssignmentId?: string | null;
+    relatedSubmissionId?: string | null;
     link?: string;
     metadata?: Record<string, unknown>;
   }): Promise<NotificationRecord> {
-    const id = `notif_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-    const newRecord: NotificationRecord = {
-      id,
-      institution_id: params.institutionId,
-      user_id: params.userId,
-      role: params.role,
-      title: params.title,
-      message: params.message,
-      type: params.type || "info",
-      is_read: false,
-      link: params.link,
-      metadata: params.metadata || {},
-      created_at: new Date().toISOString(),
-    };
+    const id = `notif_${crypto.randomUUID()}`;
+    const dbRole: "teacher" | "student" | "admin" = params.role === "all" ? "student" : params.role;
+    const dbType = mapNotificationType(params.type);
+    const relatedAssignmentId =
+      params.relatedAssignmentId ??
+      (typeof params.metadata?.["assignmentId"] === "string"
+        ? params.metadata["assignmentId"]
+        : null);
+    const relatedSubmissionId =
+      params.relatedSubmissionId ??
+      (typeof params.metadata?.["submissionId"] === "string"
+        ? params.metadata["submissionId"]
+        : null);
 
-    memoryNotifications.unshift(newRecord);
+    const rows = (await sql<NotificationRecord[]>`
+      INSERT INTO public.notifications (
+        id,
+        institution_id,
+        recipient_user_id,
+        recipient_role,
+        title,
+        message,
+        type,
+        related_assignment_id,
+        related_submission_id,
+        is_read,
+        created_at
+      )
+      VALUES (
+        ${id},
+        ${params.institutionId},
+        ${params.userId},
+        ${dbRole},
+        ${params.title},
+        ${params.message},
+        ${dbType},
+        ${relatedAssignmentId},
+        ${relatedSubmissionId},
+        false,
+        NOW()
+      )
+      RETURNING *
+    `) as NotificationRecord[];
 
-    try {
-      await sql`
-        INSERT INTO notifications (
-          id, institution_id, user_id, role, title, message, type, is_read, link, metadata, created_at
-        ) VALUES (
-          ${newRecord.id}, ${newRecord.institution_id}, ${newRecord.user_id}, ${newRecord.role},
-          ${newRecord.title}, ${newRecord.message}, ${newRecord.type}, ${newRecord.is_read},
-          ${newRecord.link || null}, ${JSON.stringify(newRecord.metadata)}, ${newRecord.created_at}
-        )
-      `;
-    } catch {
-      // Fallback to in-memory silently
+    const created = rows[0];
+    if (!created) {
+      throw new Error("Failed to persist notification");
     }
-
-    return newRecord;
+    return created;
   }
 
   /**
-   * Retrieves notifications for a given user and role.
+   * Retrieves notifications scoped to the recipient user within their institution.
    */
   public static async getNotificationsForUser(
     userId: string,
-    role?: string,
+    institutionId: string,
   ): Promise<NotificationRecord[]> {
-    try {
-      const rows = await sql<NotificationRecord[]>`
-        SELECT * FROM notifications 
-        WHERE user_id = ${userId} OR role = ${role || ""} OR role = 'all'
-        ORDER BY created_at DESC 
-        LIMIT 50
-      `;
-      if (rows && rows.length > 0) {
-        return rows.map((r) => ({
-          ...r,
-          is_read: Boolean(r.is_read),
-          metadata: typeof r.metadata === "string" ? JSON.parse(r.metadata) : r.metadata,
-        }));
-      }
-    } catch {
-      // Fallback
-    }
+    const rows = (await sql<NotificationRecord[]>`
+      SELECT *
+      FROM public.notifications
+      WHERE institution_id = ${institutionId}
+        AND recipient_user_id = ${userId}
+      ORDER BY created_at DESC
+      LIMIT 50
+    `) as NotificationRecord[];
 
-    return memoryNotifications.filter(
-      (n) => n.user_id === userId || n.role === role || n.role === "all",
-    );
+    return rows.map((r) => ({
+      ...r,
+      is_read: Boolean(r.is_read),
+    }));
   }
 
   /**
-   * Marks a notification as read.
+   * Marks a notification as read only if owned by the requesting user & institution.
    */
-  public static async markAsRead(notificationId: string): Promise<boolean> {
-    const mem = memoryNotifications.find((n) => n.id === notificationId);
-    if (mem) mem.is_read = true;
-
-    try {
-      await sql`
-        UPDATE notifications 
-        SET is_read = true 
-        WHERE id = ${notificationId}
-      `;
-      return true;
-    } catch {
-      return Boolean(mem);
-    }
+  public static async markAsRead(
+    notificationId: string,
+    userId: string,
+    institutionId: string,
+  ): Promise<boolean> {
+    const updated = await sql`
+      UPDATE public.notifications
+      SET is_read = true, read_at = NOW()
+      WHERE id = ${notificationId}
+        AND recipient_user_id = ${userId}
+        AND institution_id = ${institutionId}
+      RETURNING id
+    `;
+    return updated.length > 0;
   }
 
   /**
-   * Marks all notifications as read for a user.
+   * Marks all notifications as read for a user inside their institution.
    */
-  public static async markAllAsRead(userId: string): Promise<boolean> {
-    memoryNotifications.forEach((n) => {
-      if (n.user_id === userId) n.is_read = true;
-    });
-
-    try {
-      await sql`
-        UPDATE notifications 
-        SET is_read = true 
-        WHERE user_id = ${userId}
-      `;
-      return true;
-    } catch {
-      return true;
-    }
+  public static async markAllAsRead(userId: string, institutionId: string): Promise<boolean> {
+    await sql`
+      UPDATE public.notifications
+      SET is_read = true, read_at = NOW()
+      WHERE recipient_user_id = ${userId}
+        AND institution_id = ${institutionId}
+        AND is_read = false
+    `;
+    return true;
   }
 }

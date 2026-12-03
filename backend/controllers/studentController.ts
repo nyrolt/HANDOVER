@@ -1,8 +1,20 @@
-import { db } from "../db/database";
+import { db, DomainError } from "../db/database";
 import { getStudentDashboardData } from "../services/student";
-import { assertCan } from "../services/permissions";
+import { AuthorizationError, assertCan } from "../services/permissions";
+import { SubmitGroupProposalSchema } from "../services/validators";
 import { User } from "../models/types";
 import { ControllerRequest, ControllerResponse } from "./authController";
+
+function sendStudentError(res: ControllerResponse, err: unknown, fallbackMessage: string) {
+  if (err instanceof AuthorizationError) {
+    return res.status(err.status).json({ success: false, error: err.message });
+  }
+  if (err instanceof DomainError) {
+    return res.status(err.status).json({ success: false, error: err.message });
+  }
+  const msg = err instanceof Error ? err.message : fallbackMessage;
+  return res.status(500).json({ success: false, error: msg });
+}
 
 export class StudentController {
   /**
@@ -14,19 +26,18 @@ export class StudentController {
       if (!user) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
-
-      const student =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-      if (!student) {
-        return res.status(404).json({ success: false, error: "Student profile not found" });
+      if (user.role !== "student") {
+        return res.status(403).json({ success: false, error: "Forbidden: Requires student role" });
       }
 
-      const summary = getStudentDashboardData(student.id);
+      const summary = await getStudentDashboardData(user);
+      if (!summary) {
+        return res.status(404).json({ success: false, error: "Active student profile not found" });
+      }
+
       return res.status(200).json({ success: true, data: summary });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load student dashboard";
-      return res.status(500).json({ success: false, error: msg });
+      return sendStudentError(res, err, "Failed to load student dashboard");
     }
   }
 
@@ -40,22 +51,19 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+      const student = await db.getActiveStudentForUser(user);
       if (!student) {
-        return res.status(404).json({ success: false, error: "Student profile not found" });
+        return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
 
       assertCan(user, "read:assignment", "assignment", {
         institutionId: user.institutionId,
         sectionId: student.sectionId,
       });
-      const assignments = db.getAssignments(student.sectionId);
+      const assignments = await db.getAssignments(user, student.sectionId);
       return res.status(200).json({ success: true, data: assignments });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load assignments";
-      return res.status(500).json({ success: false, error: msg });
+      return sendStudentError(res, err, "Failed to load assignments");
     }
   }
 
@@ -69,11 +77,9 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+      const student = await db.getActiveStudentForUser(user);
       if (!student) {
-        return res.status(404).json({ success: false, error: "Student profile not found" });
+        return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
 
       assertCan(user, "read:marks", "marks", {
@@ -81,11 +87,10 @@ export class StudentController {
         studentId: student.id,
         targetStudentId: student.id,
       });
-      const marks = db.getStudentMarks(student.id);
+      const marks = await db.getStudentMarks(student.id, user);
       return res.status(200).json({ success: true, data: marks });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load marks";
-      return res.status(500).json({ success: false, error: msg });
+      return sendStudentError(res, err, "Failed to load marks");
     }
   }
 
@@ -99,14 +104,16 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+      const student = await db.getActiveStudentForUser(user);
       if (!student) {
-        return res.status(404).json({ success: false, error: "Student profile not found" });
+        return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
 
-      const groups = db.getProjectGroups(student.sectionId);
+      assertCan(user, "read:group", "projectGroup", {
+        institutionId: user.institutionId,
+        sectionId: student.sectionId,
+      });
+      const groups = await db.getProjectGroups(user, student.sectionId);
       const myGroup =
         groups.find(
           (g) =>
@@ -121,13 +128,12 @@ export class StudentController {
         },
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load project group";
-      return res.status(500).json({ success: false, error: msg });
+      return sendStudentError(res, err, "Failed to load project group");
     }
   }
 
   /**
-   * Propose a new collaborative project group
+   * Propose a new collaborative project group (members must belong to same section)
    */
   async proposeProjectGroup(
     req: ControllerRequest<{
@@ -143,11 +149,9 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+      const student = await db.getActiveStudentForUser(user);
       if (!student) {
-        return res.status(404).json({ success: false, error: "Student profile not found" });
+        return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
 
       assertCan(user, "propose:group", "groupRequest", {
@@ -155,20 +159,26 @@ export class StudentController {
         sectionId: student.sectionId,
       });
 
-      const { proposedGroupName, proposedTitle, partnerStudentIds } = req.body;
-      const request = db.submitGroupRequest({
-        studentId: student.id,
-        studentName: student.name,
-        sectionId: student.sectionId,
-        proposedGroupName,
-        proposedProjectTitle: proposedTitle,
-        proposedMembers: [student.name, ...(partnerStudentIds || [])],
-      });
+      const parsed = SubmitGroupProposalSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid group proposal payload",
+        });
+      }
+
+      const request = await db.submitGroupRequest(
+        {
+          proposedGroupName: parsed.data.proposedGroupName,
+          proposedProjectTitle: parsed.data.proposedTitle,
+          partnerStudentIds: parsed.data.partnerStudentIds,
+        },
+        user,
+      );
 
       return res.status(201).json({ success: true, data: request });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to propose group";
-      return res.status(400).json({ success: false, error: msg });
+      return sendStudentError(res, err, "Failed to propose group");
     }
   }
 
@@ -182,22 +192,19 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student =
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+      const student = await db.getActiveStudentForUser(user);
       if (!student) {
-        return res.status(404).json({ success: false, error: "Student profile not found" });
+        return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
 
       assertCan(user, "read:announcement", "announcement", {
         institutionId: user.institutionId,
         sectionId: student.sectionId,
       });
-      const announcements = db.getAnnouncements(student.sectionId);
+      const announcements = await db.getAnnouncements(user, student.sectionId);
       return res.status(200).json({ success: true, data: announcements });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load announcements";
-      return res.status(500).json({ success: false, error: msg });
+      return sendStudentError(res, err, "Failed to load announcements");
     }
   }
 }

@@ -60,6 +60,7 @@ export function getSupabaseAdmin(): SupabaseClient {
 export const sql = DATABASE_URL
   ? postgres(DATABASE_URL, {
       ssl: "require",
+      prepare: false,
       max: 10,
       idle_timeout: 20,
       connect_timeout: 10,

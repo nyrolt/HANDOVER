@@ -29,9 +29,10 @@ frontend/.vercel/
 .wrangler/
 .dev.vars
 
-# Uploads & Archives
+# Uploads & Archives & Retired JSON Store
 uploads/
 **/uploads/
+backend/data/handover-store.json
 *.zip
 *.tar.gz
 *.rar

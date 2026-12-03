@@ -117,22 +117,24 @@ class AuthService {
   ): Promise<Student | undefined> {
     const rows = (await sql<DbStudentRow[]>`
       SELECT
-        id,
-        user_id,
-        name,
-        email,
-        roll_number,
-        section_id,
-        institution_id,
-        project_group_id,
-        created_at,
-        updated_at,
-        deleted_at
-      FROM public.students
-      WHERE user_id = ${userId}
-        AND institution_id = ${institutionId}
-        AND deleted_at IS NULL
-      ORDER BY created_at ASC
+        st.id,
+        st.user_id,
+        st.name,
+        st.email,
+        st.roll_number,
+        st.section_id,
+        st.institution_id,
+        st.project_group_id,
+        st.created_at,
+        st.updated_at,
+        st.deleted_at
+      FROM public.students st
+      JOIN public.sections sec ON sec.id = st.section_id
+      WHERE st.user_id = ${userId}
+        AND st.institution_id = ${institutionId}
+        AND st.deleted_at IS NULL
+        AND sec.deleted_at IS NULL
+      ORDER BY st.created_at ASC
       LIMIT 1
     `) as DbStudentRow[];
 
@@ -473,22 +475,23 @@ class AuthService {
 
     const verifiedUser = mapUserRow(updatedUsers[0] || dbUser);
 
-    // Link pre-provisioned student enrollment records ONLY after email verification
+    // Link pre-provisioned active student enrollment records ONLY after email verification
     let studentProfile: Student | undefined;
     if (verifiedUser.role === "student") {
+      const targetInst = verifiedUser.institutionId ?? serverConfig.institutionId;
       await sql`
-        UPDATE public.students
+        UPDATE public.students st
         SET user_id = ${verifiedUser.id}, updated_at = NOW()
-        WHERE LOWER(email) = LOWER(${verifiedUser.email})
-          AND institution_id = ${verifiedUser.institutionId ?? serverConfig.institutionId}
-          AND user_id IS NULL
-          AND deleted_at IS NULL
+        FROM public.sections sec
+        WHERE st.section_id = sec.id
+          AND LOWER(st.email) = LOWER(${verifiedUser.email})
+          AND st.institution_id = ${targetInst}
+          AND st.user_id IS NULL
+          AND st.deleted_at IS NULL
+          AND sec.deleted_at IS NULL
       `;
 
-      studentProfile = await this.findStudentProfile(
-        verifiedUser.id,
-        verifiedUser.institutionId ?? serverConfig.institutionId,
-      );
+      studentProfile = await this.findStudentProfile(verifiedUser.id, targetInst);
     }
 
     const sessionToken = generateSessionToken();

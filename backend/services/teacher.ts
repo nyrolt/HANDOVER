@@ -1,5 +1,5 @@
 import { db } from "./db";
-import type { Student, StudentMarks, Section } from "../models/types";
+import type { Section, User } from "../models/types";
 
 export interface SpreadsheetRow {
   studentId: string;
@@ -30,11 +30,16 @@ export function computeGrade(total: number, maxTotal = 80): string {
   return "F (Fail)";
 }
 
-export function getSectionSpreadsheetRows(sectionId: string): SpreadsheetRow[] {
-  const section = db.getSectionById(sectionId);
-  const students = db.getStudents(sectionId);
-  const marksList = db.getMarks(sectionId);
-  const groups = db.getProjectGroups(sectionId);
+export async function getSectionSpreadsheetRows(
+  sectionId: string,
+  actor: User,
+): Promise<SpreadsheetRow[]> {
+  const section = await db.assertSectionAccess(sectionId, actor);
+  const [students, marksList, groups] = await Promise.all([
+    db.getStudents(sectionId, actor),
+    db.getMarks(sectionId, actor),
+    db.getProjectGroups(actor, sectionId),
+  ]);
 
   return students.map((student) => {
     const mark = marksList.find((m) => m.studentId === student.id);
@@ -56,7 +61,7 @@ export function getSectionSpreadsheetRows(sectionId: string): SpreadsheetRow[] {
       name: student.name,
       email: student.email,
       sectionId: student.sectionId,
-      sectionName: section?.sectionName || "General",
+      sectionName: section.sectionName || "General",
       projectGroupName: group?.groupName || "Unassigned",
       internalMarks: internal,
       labRecordMarks: lab,
@@ -70,9 +75,8 @@ export function getSectionSpreadsheetRows(sectionId: string): SpreadsheetRow[] {
   });
 }
 
-export function generateSectionMarksCSV(sectionId: string): string {
-  const section = db.getSectionById(sectionId);
-  const rows = getSectionSpreadsheetRows(sectionId);
+export async function generateSectionMarksCSV(sectionId: string, actor: User): Promise<string> {
+  const rows = await getSectionSpreadsheetRows(sectionId, actor);
   const headers = [
     "Roll No",
     "Student Name",
@@ -90,7 +94,7 @@ export function generateSectionMarksCSV(sectionId: string): string {
   const csvRows = [headers.join(",")];
   rows.forEach((r) => {
     const line = [
-      `"${r.rollNumber}"`,
+      `"${r.rollNumber.replace(/"/g, '""')}"`,
       `"${r.name.replace(/"/g, '""')}"`,
       `"${r.email.replace(/"/g, '""')}"`,
       `"${r.sectionName.replace(/"/g, '""')}"`,
@@ -119,27 +123,6 @@ interface BrowserDocument {
   };
 }
 
-export function exportSectionMarksToCSV(sectionId: string): void {
-  const section = db.getSectionById(sectionId);
-  const csvContent = generateSectionMarksCSV(sectionId);
-  const globalObj = globalThis as unknown as { document?: BrowserDocument };
-  if (typeof globalObj.document !== "undefined") {
-    const doc = globalObj.document;
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = doc.createElement("a");
-    link.setAttribute("href", url);
-    const filename = section?.sectionName
-      ? `${section.sectionName.replace(/\s+/g, "_")}_Marksheet.csv`
-      : "Section_Marksheet.csv";
-    link.setAttribute("download", filename);
-    doc.body.appendChild(link);
-    link.click();
-    doc.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }
-}
-
 export function exportToCSV(section: Section | undefined, rows: SpreadsheetRow[]): void {
   const headers = [
     "Roll No",
@@ -159,7 +142,7 @@ export function exportToCSV(section: Section | undefined, rows: SpreadsheetRow[]
 
   rows.forEach((r) => {
     const line = [
-      `"${r.rollNumber}"`,
+      `"${r.rollNumber.replace(/"/g, '""')}"`,
       `"${r.name.replace(/"/g, '""')}"`,
       `"${r.email.replace(/"/g, '""')}"`,
       `"${r.sectionName.replace(/"/g, '""')}"`,
@@ -192,53 +175,66 @@ export function exportToCSV(section: Section | undefined, rows: SpreadsheetRow[]
   }
 }
 
-export function parseAndImportCSV(
+export async function parseAndImportCSV(
   csvText: string,
   sectionId: string,
-): { addedCount: number; errors: string[] } {
+  actor: User,
+): Promise<{ addedCount: number; errors: string[] }> {
+  await db.assertSectionAccess(sectionId, actor);
+
   const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length <= 1 || !lines[0]) {
     return { addedCount: 0, errors: ["CSV file is empty or missing data rows."] };
   }
 
+  const existingStudents = await db.getStudents(sectionId, actor);
+  const existingRolls = new Set(existingStudents.map((s) => s.rollNumber.toLowerCase()));
+  const existingEmails = new Set(existingStudents.map((s) => s.email.toLowerCase()));
+
   const dataLines = lines.slice(1);
   let addedCount = 0;
   const errors: string[] = [];
 
-  dataLines.forEach((line, idx) => {
-    // Simple comma split handling quotes
+  for (let idx = 0; idx < dataLines.length; idx++) {
+    const line = dataLines[idx]!;
     const parts = line.split(",").map((p) => p.trim().replace(/^"|"$/g, ""));
-    if (parts.length < 2) return;
+    if (parts.length < 2) continue;
 
-    // Expected format: RollNo, Name, Email (optional rest)
     const rollNo = parts[0];
     const name = parts[1];
     if (!rollNo || !name) {
       errors.push(`Row ${idx + 2}: Missing roll number or name.`);
-      return;
+      continue;
     }
 
-    const email = parts[2] || `${name.toLowerCase().replace(/\s+/g, ".")}@college.edu`;
+    const email = (parts[2] || "").trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      errors.push(`Row ${idx + 2}: Valid student email is required.`);
+      continue;
+    }
+
+    if (existingRolls.has(rollNo.toLowerCase()) || existingEmails.has(email)) {
+      continue;
+    }
 
     try {
-      // Check if student already exists
-      const existing = db
-        .getStudents(sectionId)
-        .find((s) => s.rollNumber === rollNo || s.email === email);
-      if (!existing) {
-        db.addStudent({
+      await db.addStudent(
+        {
           rollNumber: rollNo,
           name,
           email,
           sectionId,
-        });
-        addedCount++;
-      }
+        },
+        actor,
+      );
+      existingRolls.add(rollNo.toLowerCase());
+      existingEmails.add(email);
+      addedCount++;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Import error";
       errors.push(`Row ${idx + 2}: ${msg}`);
     }
-  });
+  }
 
   return { addedCount, errors };
 }

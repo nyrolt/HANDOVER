@@ -1,12 +1,13 @@
 import { db } from "./db";
 import type {
+  Announcement,
+  Assignment,
+  GroupRequest,
+  ProjectGroup,
+  Section,
   Student,
   StudentMarks,
-  Section,
-  ProjectGroup,
-  GroupRequest,
-  Assignment,
-  Announcement,
+  User,
 } from "../models/types";
 import { computeGrade } from "./teacher";
 
@@ -22,33 +23,31 @@ export interface StudentDashboardData {
   announcements: Announcement[];
 }
 
-export function getStudentDashboardData(studentId: string): StudentDashboardData | null {
-  const student = db.getStudentById(studentId);
+export async function getStudentDashboardData(actor: User): Promise<StudentDashboardData | null> {
+  const student = await db.getActiveStudentForUser(actor);
   if (!student) return null;
 
-  const section = db.getSectionById(student.sectionId) || null;
-  const marks = db.getStudentMarks(student.id) || null;
+  const [section, marks, groups, requests, assignments, announcements] = await Promise.all([
+    db.getSectionById(student.sectionId, actor),
+    db.getStudentMarks(student.id, actor),
+    db.getProjectGroups(actor, student.sectionId),
+    db.getGroupRequests(actor, student.sectionId),
+    db.getAssignments(actor, student.sectionId),
+    db.getAnnouncements(actor, student.sectionId),
+  ]);
 
   const total = marks?.total ?? 0;
   const maxTotal = marks?.maxTotal ?? 80;
   const percentage = Math.round((total / maxTotal) * 100);
   const grade = computeGrade(total, maxTotal);
 
-  // Group status
   const approvedGroup =
-    db
-      .getProjectGroups(student.sectionId)
-      .find(
-        (g) => g.id === student.projectGroupId || g.members.some((m) => m.studentId === student.id),
-      ) || null;
+    groups.find(
+      (g) => g.id === student.projectGroupId || g.members.some((m) => m.studentId === student.id),
+    ) || null;
 
   const pendingRequest =
-    db
-      .getGroupRequests(student.sectionId)
-      .find((r) => r.studentId === student.id && r.status === "Pending") || null;
-
-  const assignments = db.getAssignments(student.sectionId);
-  const announcements = db.getAnnouncements(student.sectionId);
+    requests.find((r) => r.studentId === student.id && r.status === "Pending") || null;
 
   return {
     student,

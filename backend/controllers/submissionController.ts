@@ -1,65 +1,68 @@
-import { assertCan } from "../services/permissions";
-import {
-  User,
-  SubmissionStatus,
-  VerificationStatus,
-  TeacherReviewStatus,
-  AssignmentSubmission,
-  SubmissionFile,
-} from "../models/types";
-import { ControllerRequest, ControllerResponse } from "./authController";
-import { sql } from "../../server/db/supabase";
-import { FileStorageService } from "../../server/services/fileStorageService";
-import { FileConverterService } from "../../server/services/fileConverterService";
-import { VerificationQueueService } from "../../server/services/verificationQueueService";
-import { NotificationService } from "../../server/services/notificationService";
-import { DocumentVerificationService } from "../../server/services/documentVerificationService";
-import {
-  PythonForensicsService,
-  PythonForensicsResult,
-} from "../../server/services/pythonForensicsService";
+import crypto from "node:crypto";
+import fs from "node:fs";
 import { db } from "../db/database";
-import crypto from "crypto";
-import fs from "fs";
+import type { User } from "../models/types";
+import { AuthorizationError, assertCan } from "../services/permissions";
+import { sql } from "../../server/db/supabase";
+import { DocumentVerificationService } from "../../server/services/documentVerificationService";
+import { FileConverterService } from "../../server/services/fileConverterService";
+import { FileStorageService } from "../../server/services/fileStorageService";
+import { NotificationService } from "../../server/services/notificationService";
+import {
+  PythonForensicsResult,
+  PythonForensicsService,
+} from "../../server/services/pythonForensicsService";
+import { VerificationQueueService } from "../../server/services/verificationQueueService";
+import { ControllerRequest, ControllerResponse } from "./authController";
 
-type SubmissionRecord = Partial<AssignmentSubmission> & {
-  storage_path?: string;
-  original_filename?: string;
-  institution_id?: string;
-  student_id?: string;
-  [key: string]: unknown;
-};
+interface SubmissionRow {
+  id: string;
+  institution_id: string;
+  section_id: string;
+  assignment_id: string;
+  student_id: string;
+  student_name: string;
+  roll_number: string;
+  status: string;
+  verification_status: string;
+  teacher_review_status: string;
+  teacher_review_notes: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | Date | null;
+  submission_version: number;
+  is_latest: boolean;
+  converted_from_format: string | null;
+  original_filename: string;
+  stored_filename: string;
+  storage_path: string;
+  file_mime_type: string;
+  file_size: number;
+  checksum_sha256: string;
+  created_at: string | Date;
+  updated_at: string | Date;
+  deleted_at: string | Date | null;
+  section_teacher_id?: string;
+}
 
 export class SubmissionController {
   /**
-   * Submit an assignment (with file upload or base64 payload)
+   * Submit an assignment (active student in matching assignment section & institution only)
    */
   async submitAssignment(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-
-      const body = req.body as {
-        assignmentId: string;
-        assignmentTitle?: string;
-        assignmentDeadline?: string;
-        sectionId?: string;
-        studentId?: string;
-        studentName?: string;
-        studentEmail?: string;
-        studentRollNumber?: string;
-        userId?: string;
-        filename: string;
-        fileBase64: string; // Base64 encoded file payload
-        fileMimeType?: string;
-        autoConvertDocx?: boolean;
-      };
-
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
-      assertCan(user, "submit:assignment", "submission");
-      const actingStudentUser = user;
+      assertCan(user, "submit:assignment", "submission", { institutionId: user.institutionId });
+
+      const body = (req.body || {}) as {
+        assignmentId?: string;
+        filename?: string;
+        fileBase64?: string;
+        autoConvertDocx?: boolean;
+      };
 
       if (!body.assignmentId || !body.filename || !body.fileBase64) {
         return res.status(400).json({
@@ -69,63 +72,29 @@ export class SubmissionController {
         });
       }
 
-      let student =
-        (body.studentId ? db.getStudents().find((s) => s.id === body.studentId) : null) ||
-        db.getStudentByUserId(actingStudentUser.id) ||
-        db
-          .getStudents()
-          .find((s) => s.email.toLowerCase() === actingStudentUser.email.toLowerCase());
-
+      const student = await db.getActiveStudentForUser(user);
       if (!student) {
-        const defaultSec = db.getSections()[0];
-        const targetSectionId = body.sectionId || (defaultSec ? defaultSec.id : "sec_demo");
-        student = db.addStudent({
-          name: body.studentName || actingStudentUser.name,
-          email: body.studentEmail || actingStudentUser.email,
-          rollNumber:
-            body.studentRollNumber ||
-            "2024-CS-" + String(db.getStudents(targetSectionId).length + 1).padStart(3, "0"),
-          sectionId: targetSectionId,
+        return res.status(403).json({
+          success: false,
+          error: "Only actively enrolled students can submit coursework",
         });
       }
 
-      if (!student) {
-        return res
-          .status(403)
-          .json({ success: false, error: "Only enrolled students can submit assignments" });
+      const assignment = await db.getAssignmentById(body.assignmentId, user.institutionId);
+      if (!assignment) {
+        return res.status(404).json({ success: false, error: "Assignment not found" });
       }
 
-      let assignment = db.getAssignments().find((a) => a.id === body.assignmentId);
-      if (!assignment) {
-        assignment = {
-          id: body.assignmentId,
-          title: body.assignmentTitle || "Coursework Assignment",
-          subject: "Computer Science",
-          description: "Coursework Assignment Submission",
-          sectionId: body.sectionId || student.sectionId,
-          institutionId: user.institutionId || "inst_demo",
-          deadline: body.assignmentDeadline || new Date(Date.now() + 7 * 86400000).toISOString(),
-          status: "Active",
-          createdBy: "Faculty",
-          createdAt: new Date().toISOString(),
-        };
-        db.addAssignment(assignment);
-      } else if (
-        assignment.sectionId &&
-        assignment.sectionId !== student.sectionId &&
-        body.sectionId === assignment.sectionId
-      ) {
-        student.sectionId = assignment.sectionId;
-      } else if (assignment.sectionId && assignment.sectionId !== student.sectionId) {
+      if (assignment.sectionId !== student.sectionId) {
         return res.status(403).json({
           success: false,
           error: "Forbidden: You are not enrolled in the section for this coursework assignment.",
         });
       }
-      const sectionId = student.sectionId;
-      const institutionId = user.institutionId || "inst_demo";
 
-      // 1. Decode buffer
+      const institutionId = user.institutionId;
+      const sectionId = student.sectionId;
+
       const base64Data = body.fileBase64.replace(/^data:.*?;base64,/, "");
       const buffer = Buffer.from(base64Data, "base64");
 
@@ -133,122 +102,15 @@ export class SubmissionController {
         return res.status(400).json({ success: false, error: "File buffer is empty or corrupt." });
       }
 
-      // Max file size check: default 25 MB
       const maxLimit = 25 * 1024 * 1024;
       if (buffer.length > maxLimit) {
         return res.status(400).json({ success: false, error: "File exceeds 25 MB size limit." });
       }
 
-      // 2. Save original file
       const originalSaved = await FileStorageService.saveBuffer(buffer, body.filename, "originals");
+      const submissionId = `sub_${crypto.randomUUID()}`;
+      const originalFileId = `file_${crypto.randomUUID()}`;
 
-      // 3. Check existing submissions for version incrementing
-      let version = 1;
-      try {
-        const prevSubs = await sql`
-          SELECT submission_version FROM assignment_submissions
-          WHERE assignment_id = ${body.assignmentId} AND student_id = ${student.id}
-          ORDER BY submission_version DESC LIMIT 1
-        `;
-        if (prevSubs && prevSubs.length > 0 && prevSubs[0]) {
-          version = Number(prevSubs[0].submission_version) + 1;
-          // Mark previous submissions as is_latest = false
-          await sql`
-            UPDATE assignment_submissions
-            SET is_latest = false
-            WHERE assignment_id = ${body.assignmentId} AND student_id = ${student.id}
-          `;
-        }
-      } catch {
-        // Fallback to version 1 if query fails
-      }
-
-      // 4. Create new submission record
-      const submissionId = `sub_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-      const originalFileId = `file_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-
-      const newSubmission = {
-        id: submissionId,
-        institution_id: institutionId,
-        section_id: sectionId,
-        assignment_id: body.assignmentId,
-        student_id: student.id,
-        student_name: student.name,
-        roll_number: student.rollNumber,
-        status: "Submitted",
-        verification_status: "Pending",
-        teacher_review_status: "Pending",
-        submission_version: version,
-        is_latest: true,
-        original_filename: originalSaved.originalFilename,
-        stored_filename: originalSaved.storedFilename,
-        storage_path: originalSaved.storagePath,
-        file_mime_type: originalSaved.fileMimeType,
-        file_size: originalSaved.fileSize,
-        checksum_sha256: originalSaved.checksumSha256,
-        created_at: new Date().toISOString(),
-      };
-
-      try {
-        await sql`
-          INSERT INTO assignment_submissions (
-            id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
-            status, verification_status, teacher_review_status, submission_version, is_latest,
-            original_filename, stored_filename, storage_path, file_mime_type, file_size, checksum_sha256, created_at
-          ) VALUES (
-            ${newSubmission.id}, ${newSubmission.institution_id}, ${newSubmission.section_id},
-            ${newSubmission.assignment_id}, ${newSubmission.student_id}, ${newSubmission.student_name},
-            ${newSubmission.roll_number}, ${newSubmission.status}, ${newSubmission.verification_status},
-            ${newSubmission.teacher_review_status}, ${newSubmission.submission_version}, ${newSubmission.is_latest},
-            ${newSubmission.original_filename}, ${newSubmission.stored_filename}, ${newSubmission.storage_path},
-            ${newSubmission.file_mime_type}, ${newSubmission.file_size}, ${newSubmission.checksum_sha256},
-            ${newSubmission.created_at}
-          )
-        `;
-
-        // Insert into submission_files
-        await sql`
-          INSERT INTO submission_files (
-            id, submission_id, file_role, original_filename, stored_filename, storage_path, file_mime_type, file_size, checksum_sha256
-          ) VALUES (
-            ${originalFileId}, ${newSubmission.id}, 'original', ${originalSaved.originalFilename},
-            ${originalSaved.storedFilename}, ${originalSaved.storagePath}, ${originalSaved.fileMimeType},
-            ${originalSaved.fileSize}, ${originalSaved.checksumSha256}
-          )
-        `;
-      } catch (dbErr) {
-        console.error("Database insert error:", dbErr);
-      }
-
-      // Record in memory database store for immediate reactivity
-      try {
-        db.recordAssignmentSubmission({
-          id: newSubmission.id,
-          institutionId: newSubmission.institution_id,
-          sectionId: newSubmission.section_id,
-          assignmentId: newSubmission.assignment_id,
-          studentId: newSubmission.student_id,
-          studentName: newSubmission.student_name,
-          rollNumber: newSubmission.roll_number,
-          status: newSubmission.status as SubmissionStatus,
-          verificationStatus: newSubmission.verification_status as VerificationStatus,
-          teacherReviewStatus: newSubmission.teacher_review_status as TeacherReviewStatus,
-          submissionVersion: newSubmission.submission_version,
-          isLatest: newSubmission.is_latest,
-          originalFilename: newSubmission.original_filename,
-          storedFilename: newSubmission.stored_filename,
-          storagePath: newSubmission.storage_path,
-          fileMimeType: newSubmission.file_mime_type,
-          fileSize: newSubmission.file_size,
-          checksumSha256: newSubmission.checksum_sha256,
-          createdAt: newSubmission.created_at,
-          updatedAt: newSubmission.created_at,
-        });
-      } catch {
-        // Non-blocking
-      }
-
-      // 5. Automatic DOCX/Image conversion if requested or appropriate
       let convertedInfo = null;
       const ext = originalSaved.originalFilename.split(".").pop()?.toLowerCase();
       if (body.autoConvertDocx && (ext === "docx" || ext === "doc" || ext === "txt")) {
@@ -259,79 +121,141 @@ export class SubmissionController {
         );
         if (conv.success && conv.convertedInfo) {
           convertedInfo = conv.convertedInfo;
-          const convFileId = `file_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-          try {
-            await sql`
-              INSERT INTO submission_files (
-                id, submission_id, file_role, original_filename, stored_filename, storage_path, file_mime_type, file_size, checksum_sha256
-              ) VALUES (
-                ${convFileId}, ${newSubmission.id}, 'converted', ${conv.convertedInfo.originalFilename},
-                ${conv.convertedInfo.storedFilename}, ${conv.convertedInfo.storagePath}, ${conv.convertedInfo.fileMimeType},
-                ${conv.convertedInfo.fileSize}, ${conv.convertedInfo.checksumSha256}
-              )
-            `;
-            await sql`
-              UPDATE assignment_submissions
-              SET converted_from_format = ${ext}
-              WHERE id = ${newSubmission.id}
-            `;
-          } catch {
-            // Conversion record failure fallback
-          }
         }
       }
 
-      // 6. Automatically trigger background verification queue
+      const insertedSubmission = await sql.begin(async (tx) => {
+        const q = tx as unknown as typeof sql;
+
+        const prevSubs = (await q<Array<{ submission_version: number }>>`
+          SELECT submission_version
+          FROM public.assignment_submissions
+          WHERE assignment_id = ${assignment.id}
+            AND student_id = ${student.id}
+            AND deleted_at IS NULL
+          ORDER BY submission_version DESC
+          LIMIT 1
+        `) as Array<{ submission_version: number }>;
+
+        let version = 1;
+        if (prevSubs[0]) {
+          version = Number(prevSubs[0].submission_version) + 1;
+          await q`
+            UPDATE public.assignment_submissions
+            SET is_latest = false, updated_at = NOW()
+            WHERE assignment_id = ${assignment.id}
+              AND student_id = ${student.id}
+              AND is_latest = true
+          `;
+        }
+
+        const subRows = (await q<SubmissionRow[]>`
+          INSERT INTO public.assignment_submissions (
+            id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
+            status, verification_status, teacher_review_status, submission_version, is_latest,
+            converted_from_format, original_filename, stored_filename, storage_path,
+            file_mime_type, file_size, checksum_sha256, created_at, updated_at
+          )
+          VALUES (
+            ${submissionId}, ${institutionId}, ${sectionId}, ${assignment.id}, ${student.id},
+            ${student.name}, ${student.rollNumber}, 'Submitted', 'Pending', 'Pending',
+            ${version}, true, ${convertedInfo ? (ext ?? null) : null},
+            ${originalSaved.originalFilename}, ${originalSaved.storedFilename},
+            ${originalSaved.storagePath}, ${originalSaved.fileMimeType},
+            ${originalSaved.fileSize}, ${originalSaved.checksumSha256}, NOW(), NOW()
+          )
+          RETURNING *
+        `) as SubmissionRow[];
+
+        await q`
+          INSERT INTO public.submission_files (
+            id, submission_id, file_role, original_filename, stored_filename,
+            storage_path, file_mime_type, file_size, checksum_sha256, created_at
+          )
+          VALUES (
+            ${originalFileId}, ${submissionId}, 'original', ${originalSaved.originalFilename},
+            ${originalSaved.storedFilename}, ${originalSaved.storagePath},
+            ${originalSaved.fileMimeType}, ${originalSaved.fileSize},
+            ${originalSaved.checksumSha256}, NOW()
+          )
+        `;
+
+        if (convertedInfo) {
+          const convFileId = `file_${crypto.randomUUID()}`;
+          await q`
+            INSERT INTO public.submission_files (
+              id, submission_id, file_role, original_filename, stored_filename,
+              storage_path, file_mime_type, file_size, checksum_sha256, created_at
+            )
+            VALUES (
+              ${convFileId}, ${submissionId}, 'converted', ${convertedInfo.originalFilename},
+              ${convertedInfo.storedFilename}, ${convertedInfo.storagePath},
+              ${convertedInfo.fileMimeType}, ${convertedInfo.fileSize},
+              ${convertedInfo.checksumSha256}, NOW()
+            )
+          `;
+        }
+
+        return subRows[0]!;
+      });
+
       await VerificationQueueService.enqueueBatch([
         {
-          id: newSubmission.id,
+          id: insertedSubmission.id,
           institutionId,
           sectionId,
-          assignmentId: body.assignmentId,
+          assignmentId: assignment.id,
           studentId: student.id,
           studentName: student.name,
         },
       ]);
 
-      // 7. Dispatch Notification to Teacher
-      await NotificationService.createNotification({
-        institutionId,
-        userId: "teacher",
-        role: "teacher",
-        title: "New Assignment Submitted",
-        message: `${student.name} (${student.rollNumber}) submitted assignment: "${assignment?.title || body.assignmentId}"`,
-        type: "info",
-        link: `/teacher/assignments`,
-        metadata: { submissionId, studentId: student.id, assignmentId: body.assignmentId },
-      });
+      const secRow = await sql<Array<{ teacher_id: string }>>`
+        SELECT teacher_id FROM public.sections WHERE id = ${sectionId} LIMIT 1
+      `;
+      if (secRow[0]?.teacher_id) {
+        await NotificationService.createNotification({
+          institutionId,
+          userId: secRow[0].teacher_id,
+          role: "teacher",
+          title: "New Assignment Submitted",
+          message: `${student.name} (${student.rollNumber}) submitted assignment: "${assignment.title}"`,
+          type: "submission_received",
+          relatedAssignmentId: assignment.id,
+          relatedSubmissionId: submissionId,
+        }).catch(() => {});
+      }
 
       return res.status(201).json({
         success: true,
         data: {
           message: "Assignment submitted successfully and queued for verification.",
-          submission: newSubmission,
+          submission: insertedSubmission,
           convertedFile: convertedInfo,
         },
       });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Submission failed";
       return res.status(500).json({ success: false, error: msg });
     }
   }
 
   /**
-   * List submissions with section, assignment, and role-based filtering
+   * List submissions strictly scoped by institution & ownership (no JSON fallback)
    */
   async getSubmissions(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      assertCan(user, "read:submission", "submission");
+      assertCan(user, "read:submission", "submission", { institutionId: user.institutionId });
 
-      const query = req.query as {
+      const query = (req.query || {}) as {
         assignmentId?: string;
         sectionId?: string;
         studentId?: string;
@@ -340,57 +264,87 @@ export class SubmissionController {
 
       let studentIdFilter = query.studentId;
       if (user.role === "student") {
-        const student =
-          db.getStudentByUserId(user.id) ||
-          db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-        studentIdFilter = student?.id;
-      }
-
-      const userInstId = user.institutionId || "inst_demo";
-
-      try {
-        const rows = await sql`
-          SELECT s.*, 
-            r.status as verified_status, r.score as verification_score, r.checks as verification_checks,
-            r.similarity_metrics, r.summary as verification_summary
-          FROM assignment_submissions s
-          LEFT JOIN verification_results r ON r.submission_id = s.id
-          WHERE (s.institution_id = ${userInstId} OR ${user.role} = 'admin')
-            AND (${query.assignmentId || null}::text IS NULL OR s.assignment_id = ${query.assignmentId || null})
-            AND (${query.sectionId || null}::text IS NULL OR s.section_id = ${query.sectionId || null})
-            AND (${studentIdFilter || null}::text IS NULL OR s.student_id = ${studentIdFilter || null})
-            AND (${query.status || null}::text IS NULL OR s.status = ${query.status || null})
-          ORDER BY s.created_at DESC
-        `;
-
-        if (rows && rows.length > 0) {
-          return res.status(200).json({ success: true, data: rows });
+        const student = await db.getActiveStudentForUser(user);
+        if (!student) {
+          return res.status(403).json({ success: false, error: "Active student profile required" });
         }
-      } catch {
-        // Fallback to memory store
+        studentIdFilter = student.id;
+      } else if (query.sectionId) {
+        await db.assertSectionAccess(query.sectionId, user);
       }
 
-      // Fallback to memory database store
-      const memSubs = db.getAssignmentSubmissions(query.assignmentId);
-      const mapped = memSubs.map((s) => ({
-        id: s.id,
-        assignment_id: s.assignmentId,
-        student_id: s.studentId,
-        student_name: s.studentName,
-        roll_number: s.rollNumber,
-        status: s.status,
-        verification_status: s.verificationStatus,
-        submission_version: s.submissionVersion,
-        original_filename: s.originalFilename,
-        file_size: s.fileSize,
-        storage_path: s.storagePath,
-        created_at: s.createdAt,
-      }));
-      return res.status(200).json({ success: true, data: mapped });
+      const teacherFilter = user.role === "teacher" ? sql`AND sec.teacher_id = ${user.id}` : sql``;
+
+      const rows = await sql`
+        SELECT s.*,
+          r.overall_status AS verified_status,
+          r.confidence_score AS verification_score,
+          r.metadata_findings,
+          r.warnings
+        FROM public.assignment_submissions s
+        JOIN public.sections sec ON sec.id = s.section_id
+        LEFT JOIN public.verification_results r ON r.submission_id = s.id
+        WHERE s.institution_id = ${user.institutionId}
+          AND s.deleted_at IS NULL
+          AND sec.deleted_at IS NULL
+          ${teacherFilter}
+          AND (${query.assignmentId || null}::text IS NULL OR s.assignment_id = ${query.assignmentId || null})
+          AND (${query.sectionId || null}::text IS NULL OR s.section_id = ${query.sectionId || null})
+          AND (${studentIdFilter || null}::text IS NULL OR s.student_id = ${studentIdFilter || null})
+          AND (${query.status || null}::text IS NULL OR s.status = ${query.status || null})
+        ORDER BY s.created_at DESC
+      `;
+
+      return res.status(200).json({ success: true, data: rows });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Failed to load submissions";
       return res.status(500).json({ success: false, error: msg });
     }
+  }
+
+  private async loadAuthorizedSubmission(submissionId: string, user: User): Promise<SubmissionRow> {
+    if (!user.institutionId) {
+      throw new AuthorizationError("Institution scope missing", "FORBIDDEN");
+    }
+
+    const rows = (await sql<SubmissionRow[]>`
+      SELECT
+        s.*,
+        sec.teacher_id AS section_teacher_id
+      FROM public.assignment_submissions s
+      JOIN public.sections sec ON sec.id = s.section_id
+      WHERE s.id = ${submissionId}
+        AND s.deleted_at IS NULL
+        AND sec.deleted_at IS NULL
+      LIMIT 1
+    `) as SubmissionRow[];
+
+    const submission = rows[0];
+    if (!submission) {
+      throw new AuthorizationError("Submission not found", "NOT_FOUND");
+    }
+
+    if (submission.institution_id !== user.institutionId) {
+      throw new AuthorizationError("Access denied across institutions", "FORBIDDEN");
+    }
+
+    if (user.role === "student") {
+      const student = await db.getActiveStudentForUser(user);
+      if (!student || student.id !== submission.student_id) {
+        throw new AuthorizationError("Access denied", "FORBIDDEN");
+      }
+    } else if (user.role === "teacher") {
+      if (submission.section_teacher_id !== user.id) {
+        throw new AuthorizationError("Access denied: you do not own this section", "FORBIDDEN");
+      }
+    } else if (user.role !== "admin") {
+      throw new AuthorizationError("Forbidden", "FORBIDDEN");
+    }
+
+    return submission;
   }
 
   /**
@@ -408,87 +362,21 @@ export class SubmissionController {
         return res.status(400).json({ success: false, error: "Submission ID required" });
       }
 
-      let submission: Record<string, unknown> | null = null;
-      try {
-        const rows = await sql`
-          SELECT s.*,
-            r.id as result_id, r.status as result_status, r.score as verification_score,
-            r.checks as verification_checks, r.similarity_metrics, r.summary as verification_summary,
-            r.notes as verification_notes
-          FROM assignment_submissions s
-          LEFT JOIN verification_results r ON r.submission_id = s.id
-          WHERE s.id = ${id}
-        `;
-        if (rows && rows.length > 0 && rows[0]) {
-          submission = rows[0];
-        }
-      } catch {
-        // Fallback to memory
-      }
+      const submission = await this.loadAuthorizedSubmission(id, user);
 
-      if (!submission) {
-        const memSub = db.getAssignmentSubmissions().find((s) => s.id === id);
-        if (memSub) {
-          submission = {
-            id: memSub.id,
-            assignment_id: memSub.assignmentId,
-            student_id: memSub.studentId,
-            student_name: memSub.studentName,
-            roll_number: memSub.rollNumber,
-            status: memSub.status,
-            verification_status: memSub.verificationStatus,
-            submission_version: memSub.submissionVersion,
-            original_filename: memSub.originalFilename,
-            file_size: memSub.fileSize,
-            storage_path: memSub.storagePath,
-            created_at: memSub.createdAt,
-            institution_id: memSub.institutionId || "inst_demo",
-          };
-        }
-      }
+      const files = await sql`
+        SELECT * FROM public.submission_files
+        WHERE submission_id = ${id}
+        ORDER BY created_at ASC
+      `;
 
-      if (!submission) {
-        return res.status(404).json({ success: false, error: "Submission not found" });
-      }
-
-      // Multi-tenancy check
-      if (
-        user.institutionId &&
-        submission.institution_id !== user.institutionId &&
-        user.role !== "admin"
-      ) {
-        return res.status(403).json({ success: false, error: "Access denied across institutions" });
-      }
-
-      // IDOR protection: student can only read their own
-      if (user.role === "student") {
-        const student =
-          db.getStudentByUserId(user.id) ||
-          db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
-        if (student?.id !== submission.student_id) {
-          return res.status(403).json({ success: false, error: "Access denied" });
-        }
-      }
-
-      // Fetch attached files
-      let files: Record<string, unknown>[] = [];
-      try {
-        files = (await sql`
-          SELECT * FROM submission_files WHERE submission_id = ${id} ORDER BY created_at ASC
-        `) as unknown as Record<string, unknown>[];
-      } catch {
-        files = [];
-      }
-
-      // Deep Python Forensics & Edit Prediction Scan
       let forensicData = null;
-      const targetFilePath = String(submission.storage_path || submission.storagePath || "");
-      const targetFilename = String(
-        submission.original_filename || submission.originalFilename || "document.docx",
-      );
-      if (targetFilePath && fs.existsSync(targetFilePath)) {
+      if (submission.storage_path && fs.existsSync(submission.storage_path)) {
         try {
-          forensicData = await PythonForensicsService.scanFile(targetFilePath, targetFilename);
+          forensicData = await PythonForensicsService.scanFile(
+            submission.storage_path,
+            submission.original_filename,
+          );
         } catch (fErr) {
           console.warn("Python forensics scan warning:", fErr);
         }
@@ -498,45 +386,60 @@ export class SubmissionController {
         success: true,
         data: {
           ...submission,
-          files: files || [],
+          files,
           edit_prediction: forensicData?.editPrediction,
           forensic_analysis: forensicData,
         },
       });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Failed to load submission";
       return res.status(500).json({ success: false, error: msg });
     }
   }
 
   /**
-   * Download a submitted file safely with strict IDOR verification
+   * Download a submitted file safely with strict IDOR, ownership & institution verification
    */
   async downloadFile(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
       const { id } = req.params as { id: string };
       const rows = await sql`
-        SELECT f.*, s.institution_id, s.section_id, s.student_id
-        FROM submission_files f
-        JOIN assignment_submissions s ON s.id = f.submission_id
+        SELECT
+          f.*,
+          s.institution_id,
+          s.section_id,
+          s.student_id,
+          sec.teacher_id AS section_teacher_id
+        FROM public.submission_files f
+        JOIN public.assignment_submissions s ON s.id = f.submission_id
+        JOIN public.sections sec ON sec.id = s.section_id
         WHERE f.id = ${id}
+          AND s.deleted_at IS NULL
+          AND sec.deleted_at IS NULL
+        LIMIT 1
       `;
-      if (!rows || rows.length === 0 || !rows[0]) {
+      const fileRecord = rows[0];
+      if (!fileRecord) {
         return res.status(404).json({ success: false, error: "File not found" });
       }
 
-      const fileRecord = rows[0];
+      if (fileRecord.institution_id !== user.institutionId) {
+        return res.status(403).json({
+          success: false,
+          error: "Access denied: submission belongs to another institution",
+        });
+      }
 
-      // IDOR verification
       if (user.role === "student") {
-        const student =
-          db.getStudentByUserId(user.id) ||
-          db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+        const student = await db.getActiveStudentForUser(user);
         if (!student || student.id !== fileRecord.student_id) {
           return res.status(403).json({
             success: false,
@@ -544,10 +447,10 @@ export class SubmissionController {
           });
         }
       } else if (user.role === "teacher") {
-        if (user.institutionId && fileRecord.institution_id !== user.institutionId) {
+        if (fileRecord.section_teacher_id !== user.id) {
           return res.status(403).json({
             success: false,
-            error: "Access denied: submission belongs to another institution",
+            error: "Access denied: you do not own this section",
           });
         }
       } else if (user.role !== "admin") {
@@ -585,9 +488,9 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const { filename, fileBase64, targetFormat } = req.body as {
-        filename: string;
-        fileBase64: string;
+      const { filename, fileBase64, targetFormat } = (req.body || {}) as {
+        filename?: string;
+        fileBase64?: string;
         targetFormat?: "pdf" | "png" | "jpg";
       };
 
@@ -612,7 +515,6 @@ export class SubmissionController {
         return res.status(400).json({ success: false, error: result.error || "Conversion failed" });
       }
 
-      // Read converted buffer to return base64 for direct browser download / preview
       const convertedBuffer = await fs.promises.readFile(result.convertedInfo.storagePath);
       const convertedBase64 = `data:${result.convertedInfo.fileMimeType};base64,${convertedBuffer.toString("base64")}`;
 
@@ -634,33 +536,35 @@ export class SubmissionController {
   }
 
   /**
-   * Teacher manual review of submission (Approve, Reject, Request Resubmission)
+   * Teacher manual review of submission (ownership & institution enforced)
    */
   async reviewSubmission(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      assertCan(user, "review:submission", "submission");
+      assertCan(user, "review:submission", "submission", { institutionId: user.institutionId });
 
       const { id } = req.params as { id: string };
-      const { status, reviewNotes } = req.body as {
-        status: "Approved" | "Rejected" | "Resubmission Requested";
+      const { status, reviewNotes } = (req.body || {}) as {
+        status?: "Approved" | "Rejected" | "Resubmission Requested";
         reviewNotes?: string;
       };
 
-      if (!["Approved", "Rejected", "Resubmission Requested"].includes(status)) {
+      if (!status || !["Approved", "Rejected", "Resubmission Requested"].includes(status)) {
         return res.status(400).json({ success: false, error: "Invalid review status" });
       }
 
+      const existing = await this.loadAuthorizedSubmission(id, user);
+
       const rows = await sql`
-        UPDATE assignment_submissions
-        SET 
+        UPDATE public.assignment_submissions
+        SET
           teacher_review_status = ${status},
           teacher_review_notes = ${reviewNotes || null},
-          reviewed_by = ${user.name || user.id},
+          reviewed_by = ${user.id},
           reviewed_at = NOW(),
           status = ${
             status === "Approved"
@@ -670,77 +574,66 @@ export class SubmissionController {
                 : "Resubmission Required"
           },
           updated_at = NOW()
-        WHERE id = ${id}
+        WHERE id = ${existing.id}
+          AND institution_id = ${user.institutionId}
         RETURNING *
       `;
 
-      if (!rows || rows.length === 0 || !rows[0]) {
+      const updated = rows[0];
+      if (!updated) {
         return res.status(404).json({ success: false, error: "Submission not found" });
       }
 
-      const updated = rows[0];
-
-      // Notify Student
-      await NotificationService.createNotification({
-        institutionId: updated.institution_id,
-        userId: updated.student_id,
-        role: "student",
-        title: `Submission Review: ${status}`,
-        message: reviewNotes
-          ? `Teacher review feedback: "${reviewNotes}"`
-          : `Your submission has been reviewed by your faculty and marked as ${status}.`,
-        type: status === "Approved" ? "success" : "warning",
-      });
+      const studentRows = await sql<Array<{ user_id: string | null }>>`
+        SELECT user_id FROM public.students WHERE id = ${existing.student_id} LIMIT 1
+      `;
+      if (studentRows[0]?.user_id) {
+        await NotificationService.createNotification({
+          institutionId: existing.institution_id,
+          userId: studentRows[0].user_id,
+          role: "student",
+          title: `Submission Review: ${status}`,
+          message: reviewNotes
+            ? `Teacher review feedback: "${reviewNotes}"`
+            : `Your submission has been reviewed by your faculty and marked as ${status}.`,
+          type: status === "Approved" ? "verification_completed" : "resubmission_required",
+          relatedAssignmentId: existing.assignment_id,
+          relatedSubmissionId: existing.id,
+        }).catch(() => {});
+      }
 
       return res.status(200).json({ success: true, data: updated });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Review submission failed";
       return res.status(500).json({ success: false, error: msg });
     }
   }
 
   /**
-   * Preflight scan: Validates file integrity, format, readability, and guidelines
-   * before submission. Does NOT create official submission records, does NOT trigger
-   * official teacher verification queues, and cleans up all temporary buffers in-memory.
+   * Preflight scan without auto-creating students or assignments
    */
   async preflightScan(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-
-      const body = req.body as {
-        filename: string;
-        fileBase64: string;
-        assignmentId?: string;
-        assignmentTitle?: string;
-        assignmentDeadline?: string;
-        projectId?: string;
-        sectionId?: string;
-        studentId?: string;
-        studentName?: string;
-        studentEmail?: string;
-        userId?: string;
-      };
-
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
-      // Check student authorization for preflight scan
-      let student =
-        (body.studentId ? db.getStudents().find((s) => s.id === body.studentId) : null) ||
-        db.getStudentByUserId(user.id) ||
-        db.getStudents().find((s) => s.email.toLowerCase() === user.email.toLowerCase());
+      const body = (req.body || {}) as {
+        filename?: string;
+        fileBase64?: string;
+        assignmentId?: string;
+        projectId?: string;
+      };
 
-      if (!student) {
-        const defaultSec = db.getSections()[0];
-        const targetSectionId = body.sectionId || (defaultSec ? defaultSec.id : "sec_demo");
-        student = db.addStudent({
-          name: body.studentName || user.name || "Test Student",
-          email: body.studentEmail || user.email || "student@handover.edu",
-          rollNumber:
-            "2024-CS-" + String(db.getStudents(targetSectionId).length + 1).padStart(3, "0"),
-          sectionId: targetSectionId,
+      const student = user.role === "student" ? await db.getActiveStudentForUser(user) : null;
+      if (user.role === "student" && !student) {
+        return res.status(403).json({
+          success: false,
+          error: "Active student enrollment required to run preflight scan.",
         });
       }
 
@@ -751,90 +644,55 @@ export class SubmissionController {
         });
       }
 
-      // Safe base64 decoding
-      const cleanBase64 = body.fileBase64.replace(/^data:[^;]+;base64,/, "");
+      const cleanBase64 = body.fileBase64.replace(/^data:.*?;base64,/, "");
       const buffer = Buffer.from(cleanBase64, "base64");
-
-      // 1. Check size limit (25MB safety boundary)
       const maxAllowedSize = 25 * 1024 * 1024;
       const fileSize = buffer.length;
-
-      // Calculate SHA-256 fingerprint for association with exact file
       const fileFingerprint = crypto.createHash("sha256").update(buffer).digest("hex");
-
-      // Extract extension
       const ext = body.filename.split(".").pop()?.toLowerCase() || "";
 
-      // 2. Validate magic bytes and MIME
       const magic = FileStorageService.validateMagicBytes(buffer);
       const detectedMime = magic.detectedMime;
-
-      // 3. Assignment or Project context check
       const allowedFormats = ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"];
       let assignmentTitle = "Academic Document";
       let contextType: "assignment" | "project" | "general" = "general";
 
       if (body.assignmentId) {
-        let assignment = db.getAssignments().find((a) => a.id === body.assignmentId);
+        const assignment = await db.getAssignmentById(body.assignmentId, user.institutionId);
         if (!assignment) {
-          assignment = {
-            id: body.assignmentId,
-            title: body.assignmentTitle || "Coursework Assignment",
-            subject: "Computer Science",
-            description: "Coursework Assignment Submission",
-            sectionId: body.sectionId || (student ? student.sectionId : "sec_demo"),
-            institutionId: user.institutionId || "inst_demo",
-            deadline: body.assignmentDeadline || new Date(Date.now() + 7 * 86400000).toISOString(),
-            status: "Active",
-            createdBy: "Faculty",
-            createdAt: new Date().toISOString(),
-          };
-          db.addAssignment(assignment);
+          return res.status(404).json({ success: false, error: "Assignment not found" });
         }
         contextType = "assignment";
         assignmentTitle = assignment.title;
-        if (
-          student &&
-          assignment.sectionId &&
-          assignment.sectionId !== student.sectionId &&
-          body.sectionId === assignment.sectionId
-        ) {
-          student.sectionId = assignment.sectionId;
-        } else if (student && assignment.sectionId && assignment.sectionId !== student.sectionId) {
+        if (student && assignment.sectionId !== student.sectionId) {
           return res.status(403).json({
             success: false,
             error: "Forbidden: You are not enrolled in the section for this coursework assignment.",
           });
         }
       } else if (body.projectId) {
-        const project = db.getProjectGroups().find((p) => p.id === body.projectId);
-        if (project) {
-          contextType = "project";
-          assignmentTitle = project.projectTitle;
-          if (student) {
-            const isMember = project.members.some(
-              (m) => m.studentId === student.id || m.rollNumber === student.rollNumber,
-            );
-            if (!isMember && user.role !== "admin") {
-              return res.status(403).json({
-                success: false,
-                error: "Forbidden: You are not an authorized member of this project group.",
-              });
-            }
+        const groups = await db.getProjectGroups(user, student?.sectionId);
+        const project = groups.find((g) => g.id === body.projectId);
+        if (!project) {
+          return res.status(404).json({ success: false, error: "Project group not found" });
+        }
+        contextType = "project";
+        assignmentTitle = project.projectTitle;
+        if (student) {
+          const isMember = project.members.some((m) => m.studentId === student.id);
+          if (!isMember) {
+            return res.status(403).json({
+              success: false,
+              error: "Forbidden: You are not an authorized member of this project group.",
+            });
           }
         }
       }
 
-      // Check format allowed
       const isFormatSupported = allowedFormats.includes(ext);
-
-      // 4. File integrity check (magic bytes + non-empty)
       const isIntegrityPassed = magic.valid && fileSize > 50;
-
-      // 5. File size check
       const isSizePassed = fileSize > 0 && fileSize <= maxAllowedSize;
 
-      // 6. Document readability inspection
       const inspection = await DocumentVerificationService.inspectDocumentBuffer(
         buffer,
         body.filename,
@@ -842,11 +700,8 @@ export class SubmissionController {
       const isReadable = inspection.isReadable;
       const extractedWordCount = inspection.extractedWordCount;
       const parsingError = inspection.parsingError;
-
-      // 7. Requirements check
       const isRequirementsPassed = isFormatSupported && isSizePassed;
 
-      // 8. Teacher Scan Engine: Python Deep Forensics & Edit Prediction Scan
       let forensicsResult: PythonForensicsResult | null = null;
       try {
         forensicsResult = await PythonForensicsService.scanBuffer(buffer, body.filename);
@@ -854,7 +709,6 @@ export class SubmissionController {
         console.warn("Preflight forensics notice:", fErr);
       }
 
-      // Overall status determination
       let status:
         "Scan Passed" | "Issues Found" | "Unsupported Format" | "Corrupted File" | "Scan Failed" =
         "Scan Passed";
@@ -876,8 +730,6 @@ export class SubmissionController {
         recommendations.push(
           `File size (${(fileSize / (1024 * 1024)).toFixed(1)} MB) exceeds the maximum limit of 25 MB.`,
         );
-      } else {
-        status = "Scan Passed";
       }
 
       const readyToSubmit = status === "Scan Passed";
@@ -960,6 +812,9 @@ export class SubmissionController {
         },
       });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const errMsg = err instanceof Error ? err.message : String(err);
       return res.status(500).json({
         success: false,
@@ -969,7 +824,7 @@ export class SubmissionController {
   }
 
   /**
-   * Deep Python Forensics Scan on a specific submission for Teacher / Faculty
+   * Deep Python Forensics Scan on an owned submission for Teacher / Faculty
    */
   async inspectForensics(req: ControllerRequest, res: ControllerResponse) {
     try {
@@ -983,58 +838,28 @@ export class SubmissionController {
         return res.status(400).json({ success: false, error: "Submission ID required" });
       }
 
-      let submission: Record<string, unknown> | null = null;
-      try {
-        const rows = await sql`SELECT * FROM assignment_submissions WHERE id = ${id}`;
-        if (rows && rows.length > 0 && rows[0]) submission = rows[0] as Record<string, unknown>;
-      } catch {
-        // Fallback to memory
-      }
+      const submission = await this.loadAuthorizedSubmission(id, user);
 
-      if (!submission) {
-        const memSub = db.getAssignmentSubmissions().find((s) => s.id === id);
-        if (memSub) {
-          submission = {
-            id: memSub.id,
-            assignmentId: memSub.assignmentId,
-            studentId: memSub.studentId,
-            studentName: memSub.studentName,
-            rollNumber: memSub.rollNumber,
-            status: memSub.status,
-            verificationStatus: memSub.verificationStatus,
-            submissionVersion: memSub.submissionVersion,
-            originalFilename: memSub.originalFilename,
-            fileSize: memSub.fileSize,
-            storagePath: memSub.storagePath,
-            createdAt: memSub.createdAt,
-            institutionId: memSub.institutionId || "inst_demo",
-          };
-        }
-      }
-
-      if (!submission) {
-        return res.status(404).json({ success: false, error: "Submission not found" });
-      }
-
-      const filePath = String(submission["storage_path"] || submission["storagePath"] || "");
-      const originalFilename = String(
-        submission["original_filename"] || submission["originalFilename"] || "document.docx",
-      );
-
-      if (!filePath || !fs.existsSync(filePath)) {
+      if (!submission.storage_path || !fs.existsSync(submission.storage_path)) {
         return res.status(404).json({
           success: false,
           error: "Submission storage file not found on disk.",
         });
       }
 
-      const forensics = await PythonForensicsService.scanFile(filePath, originalFilename);
+      const forensics = await PythonForensicsService.scanFile(
+        submission.storage_path,
+        submission.original_filename,
+      );
 
       return res.status(200).json({
         success: true,
         data: forensics,
       });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Forensics scan failed";
       return res.status(500).json({ success: false, error: msg });
     }

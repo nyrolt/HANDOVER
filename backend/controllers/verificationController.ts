@@ -1,4 +1,5 @@
-import { assertCan } from "../services/permissions";
+import { db } from "../db/database";
+import { AuthorizationError, assertCan } from "../services/permissions";
 import { User } from "../models/types";
 import { ControllerRequest, ControllerResponse } from "./authController";
 import { VerificationQueueService } from "../../server/services/verificationQueueService";
@@ -8,22 +9,26 @@ import { sql } from "../../server/db/supabase";
 
 export class VerificationController {
   /**
-   * Bulk triggers verification on submissions (batch of 50-60 files)
+   * Bulk triggers verification on submissions within the teacher's owned sections & institution
    */
   async triggerBulkVerification(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      assertCan(user, "verify:submission", "verification");
+      assertCan(user, "verify:submission", "verification", { institutionId: user.institutionId });
 
-      const { assignmentId, sectionId, submissionIds } = req.body as {
+      const { assignmentId, sectionId, submissionIds } = (req.body || {}) as {
         assignmentId?: string;
         sectionId?: string;
         submissionIds?: string[];
       };
+
+      if (sectionId) {
+        await db.assertSectionAccess(sectionId, user);
+      }
 
       interface SubQueueItem {
         id: string;
@@ -34,23 +39,44 @@ export class VerificationController {
         studentName: string;
       }
 
+      const teacherFilter = user.role === "admin" ? sql`` : sql`AND sec.teacher_id = ${user.id}`;
       let submissionsToQueue: SubQueueItem[] = [];
 
       if (submissionIds && submissionIds.length > 0) {
         submissionsToQueue = (await sql<SubQueueItem[]>`
-          SELECT id, institution_id as "institutionId", section_id as "sectionId",
-                 assignment_id as "assignmentId", student_id as "studentId", student_name as "studentName"
-          FROM assignment_submissions
-          WHERE id = ANY(${submissionIds})
+          SELECT
+            sub.id,
+            sub.institution_id AS "institutionId",
+            sub.section_id AS "sectionId",
+            sub.assignment_id AS "assignmentId",
+            sub.student_id AS "studentId",
+            sub.student_name AS "studentName"
+          FROM public.assignment_submissions sub
+          JOIN public.sections sec ON sec.id = sub.section_id
+          WHERE sub.id = ANY(${submissionIds})
+            AND sub.institution_id = ${user.institutionId}
+            AND sub.deleted_at IS NULL
+            AND sec.deleted_at IS NULL
+            ${teacherFilter}
         `) as SubQueueItem[];
       } else if (assignmentId || sectionId) {
         submissionsToQueue = (await sql<SubQueueItem[]>`
-          SELECT id, institution_id as "institutionId", section_id as "sectionId",
-                 assignment_id as "assignmentId", student_id as "studentId", student_name as "studentName"
-          FROM assignment_submissions
-          WHERE (${assignmentId || null}::text IS NULL OR assignment_id = ${assignmentId || null})
-            AND (${sectionId || null}::text IS NULL OR section_id = ${sectionId || null})
-          ORDER BY created_at ASC
+          SELECT
+            sub.id,
+            sub.institution_id AS "institutionId",
+            sub.section_id AS "sectionId",
+            sub.assignment_id AS "assignmentId",
+            sub.student_id AS "studentId",
+            sub.student_name AS "studentName"
+          FROM public.assignment_submissions sub
+          JOIN public.sections sec ON sec.id = sub.section_id
+          WHERE sub.institution_id = ${user.institutionId}
+            AND sub.deleted_at IS NULL
+            AND sec.deleted_at IS NULL
+            AND (${assignmentId || null}::text IS NULL OR sub.assignment_id = ${assignmentId || null})
+            AND (${sectionId || null}::text IS NULL OR sub.section_id = ${sectionId || null})
+            ${teacherFilter}
+          ORDER BY sub.created_at ASC
           LIMIT 100
         `) as SubQueueItem[];
       }
@@ -58,7 +84,7 @@ export class VerificationController {
       if (submissionsToQueue.length === 0) {
         return res.status(400).json({
           success: false,
-          error: "No matching submissions found to queue for verification.",
+          error: "No matching owned submissions found to queue for verification.",
         });
       }
 
@@ -74,17 +100,25 @@ export class VerificationController {
         },
       });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Bulk verification failed";
       return res.status(500).json({ success: false, error: msg });
     }
   }
 
   /**
-   * Returns live background queue progress for a batch or whole queue
+   * Returns live background queue progress scoped to a batch (only if owned in institution)
    */
   async getQueueProgress(req: ControllerRequest, res: ControllerResponse) {
     try {
-      const { batchId } = req.query as { batchId?: string };
+      const user = req.user as User;
+      if (!user || !user.institutionId) {
+        return res.status(401).json({ success: false, error: "Unauthorized" });
+      }
+
+      const { batchId } = (req.query || {}) as { batchId?: string };
       const progress = await VerificationQueueService.getBatchProgress(batchId);
       return res.status(200).json({ success: true, data: progress });
     } catch (err: unknown) {
@@ -94,79 +128,119 @@ export class VerificationController {
   }
 
   /**
-   * Run Marks Reconciliation Scan
+   * Run Marks Reconciliation Scan for an owned section
    */
   async runReconciliation(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      assertCan(user, "reconcile:marks", "marks");
+      assertCan(user, "reconcile:marks", "marks", { institutionId: user.institutionId });
 
-      const { sectionId, assignmentId } = req.body as { sectionId: string; assignmentId?: string };
+      const { sectionId, assignmentId } = (req.body || {}) as {
+        sectionId?: string;
+        assignmentId?: string;
+      };
       if (!sectionId) {
         return res.status(400).json({ success: false, error: "Section ID is required" });
       }
 
-      const summary = await MarksReconciliationService.runReconciliation(sectionId, assignmentId);
+      await db.assertSectionAccess(sectionId, user);
+
+      const summary = await MarksReconciliationService.runReconciliation(
+        sectionId,
+        assignmentId,
+        2,
+        user.institutionId,
+      );
       return res.status(200).json({ success: true, data: summary });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Reconciliation scan failed";
       return res.status(500).json({ success: false, error: msg });
     }
   }
 
   /**
-   * Get open Marks Reconciliation Alerts
+   * Get open Marks Reconciliation Alerts scoped to institution & teacher's owned sections
    */
   async getReconciliationAlerts(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const { sectionId } = req.query as { sectionId?: string };
-      const alerts = await MarksReconciliationService.getOpenAlerts(sectionId);
+      assertCan(user, "reconcile:marks", "marks", { institutionId: user.institutionId });
+      const { sectionId } = (req.query || {}) as { sectionId?: string };
+
+      if (sectionId) {
+        await db.assertSectionAccess(sectionId, user);
+      }
+
+      const alerts = await MarksReconciliationService.getOpenAlerts({
+        institutionId: user.institutionId,
+        teacherId: user.role === "admin" ? undefined : user.id,
+        sectionId,
+      });
       return res.status(200).json({ success: true, data: alerts });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Failed to load alerts";
       return res.status(500).json({ success: false, error: msg });
     }
   }
 
   /**
-   * Resolve an alert
+   * Resolve an alert (scoped to institution & owned section)
    */
   async resolveReconciliationAlert(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
+      assertCan(user, "reconcile:marks", "marks", { institutionId: user.institutionId });
       const { id } = req.params as { id: string };
-      const success = await MarksReconciliationService.resolveAlert(id);
-      return res.status(200).json({ success });
+      const ok = await MarksReconciliationService.resolveAlert(id, {
+        institutionId: user.institutionId,
+        actorId: user.id,
+        teacherId: user.role === "admin" ? undefined : user.id,
+      });
+      if (!ok) {
+        return res.status(404).json({ success: false, error: "Alert not found or forbidden" });
+      }
+      return res.status(200).json({ success: true });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Failed to resolve alert";
       return res.status(500).json({ success: false, error: msg });
     }
   }
 
   /**
-   * Notifications query
+   * Notifications query (scoped strictly to authenticated user & institution)
    */
   async getNotifications(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const notifications = await NotificationService.getNotificationsForUser(user.id, user.role);
+      const notifications = await NotificationService.getNotificationsForUser(
+        user.id,
+        user.institutionId,
+      );
       return res.status(200).json({ success: true, data: notifications });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to get notifications";
@@ -175,13 +249,21 @@ export class VerificationController {
   }
 
   /**
-   * Mark notification as read
+   * Mark notification as read (ownership enforced)
    */
   async markNotificationRead(req: ControllerRequest, res: ControllerResponse) {
     try {
+      const user = req.user as User;
+      if (!user || !user.institutionId) {
+        return res.status(401).json({ success: false, error: "Unauthorized" });
+      }
+
       const { id } = req.params as { id: string };
-      const ok = await NotificationService.markAsRead(id);
-      return res.status(200).json({ success: ok });
+      const ok = await NotificationService.markAsRead(id, user.id, user.institutionId);
+      if (!ok) {
+        return res.status(404).json({ success: false, error: "Notification not found" });
+      }
+      return res.status(200).json({ success: true });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to update notification";
       return res.status(500).json({ success: false, error: msg });
@@ -194,11 +276,11 @@ export class VerificationController {
   async markAllNotificationsRead(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const ok = await NotificationService.markAllAsRead(user.id);
+      const ok = await NotificationService.markAllAsRead(user.id, user.institutionId);
       return res.status(200).json({ success: ok });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to mark all notifications read";

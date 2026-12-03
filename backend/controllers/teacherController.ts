@@ -1,21 +1,41 @@
-import { db } from "../db/database";
+import { db, DomainError } from "../db/database";
 import {
+  generateSectionMarksCSV,
   getSectionSpreadsheetRows,
   parseAndImportCSV,
-  exportToCSV,
-  generateSectionMarksCSV,
 } from "../services/teacher";
-import { assertCan } from "../services/permissions";
-import type { User, Student } from "../models/types";
+import { AuthorizationError, assertCan } from "../services/permissions";
+import {
+  CreateAnnouncementSchema,
+  CreateAssignmentSchema,
+  CreateProjectGroupSchema,
+  CreateSectionSchema,
+  CreateStudentSchema,
+  ReviewGroupProposalSchema,
+  UpdateProjectGroupStatusSchema,
+  UpdateStudentSchema,
+} from "../services/validators";
+import type { User } from "../models/types";
 import { ControllerRequest, ControllerResponse } from "./authController";
 
+function sendControllerError(res: ControllerResponse, err: unknown, fallbackMessage: string) {
+  if (err instanceof AuthorizationError) {
+    return res.status(err.status).json({ success: false, error: err.message });
+  }
+  if (err instanceof DomainError) {
+    return res.status(err.status).json({ success: false, error: err.message });
+  }
+  const msg = err instanceof Error ? err.message : fallbackMessage;
+  return res.status(400).json({ success: false, error: msg });
+}
+
 export class TeacherController {
-  public static getSections(user: User) {
+  public static async getSections(user: User) {
     assertCan(user, "read:section", "section", { institutionId: user.institutionId });
-    return db.getSections();
+    return db.getSections(user);
   }
 
-  public static createSection(
+  public static async createSection(
     user: User,
     data: {
       sectionName: string;
@@ -24,38 +44,35 @@ export class TeacherController {
     },
   ) {
     assertCan(user, "create:section", "section", { institutionId: user.institutionId });
-    return db.createSection({
-      ...data,
-      teacherId: user.id,
-    });
+    const parsed = CreateSectionSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new DomainError(parsed.error.issues[0]?.message || "Invalid section input", 400);
+    }
+    return db.createSection(
+      parsed.data as { sectionName: string; courseName: string; academicYear: string },
+      user,
+    );
   }
 
-  public static getSpreadsheet(user: User, sectionId: string) {
+  public static async getSpreadsheet(user: User, sectionId: string) {
     assertCan(user, "read:student", "student", { institutionId: user.institutionId, sectionId });
-    return getSectionSpreadsheetRows(sectionId);
+    return getSectionSpreadsheetRows(sectionId, user);
   }
 
-  public static importStudentsCSV(user: User, sectionId: string, csvContent: string) {
+  public static async importStudentsCSV(user: User, sectionId: string, csvContent: string) {
     assertCan(user, "create:student", "student", { institutionId: user.institutionId, sectionId });
-    return parseAndImportCSV(csvContent, sectionId);
+    return parseAndImportCSV(csvContent, sectionId, user);
   }
 
-  public static exportStudentsCSV(user: User, sectionId: string) {
-    const section = db.getSectionById(sectionId);
-    assertCan(user, "read:student", "student", { institutionId: user.institutionId, sectionId });
-    const rows = getSectionSpreadsheetRows(sectionId);
-    return exportToCSV(section, rows);
-  }
-
-  public static getAssignments(user: User, sectionId?: string) {
+  public static async getAssignments(user: User, sectionId?: string) {
     assertCan(user, "read:assignment", "assignment", {
       institutionId: user.institutionId,
       sectionId,
     });
-    return db.getAssignments(sectionId);
+    return db.getAssignments(user, sectionId);
   }
 
-  public static createAssignment(
+  public static async createAssignment(
     user: User,
     data: {
       title: string;
@@ -65,29 +82,37 @@ export class TeacherController {
       deadline: string;
     },
   ) {
+    const parsed = CreateAssignmentSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new DomainError(parsed.error.issues[0]?.message || "Invalid assignment input", 400);
+    }
+    const validated = parsed.data as {
+      title: string;
+      subject: string;
+      description: string;
+      sectionId: string;
+      deadline: string;
+    };
     assertCan(user, "create:assignment", "assignment", {
       institutionId: user.institutionId,
-      sectionId: data.sectionId,
+      sectionId: validated.sectionId,
     });
-    return db.createAssignment({
-      ...data,
-      createdBy: user.name,
-    });
+    return db.createAssignment(validated, user);
   }
 
-  public static getProjectGroups(user: User, sectionId?: string) {
+  public static async getProjectGroups(user: User, sectionId?: string) {
     assertCan(user, "read:group", "projectGroup", { institutionId: user.institutionId, sectionId });
-    return db.getProjectGroups(sectionId);
+    return db.getProjectGroups(user, sectionId);
   }
 
-  public static reviewGroupProposal(
+  public static async reviewGroupProposal(
     user: User,
     requestId: string,
     status: "Approved" | "Rejected",
     feedback?: string,
   ) {
     assertCan(user, "review:proposal", "groupRequest", { institutionId: user.institutionId });
-    return db.reviewGroupRequest(requestId, status, user.name, feedback);
+    return db.reviewGroupRequest(requestId, status, feedback, user);
   }
 
   // API HTTP Handlers
@@ -95,24 +120,11 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sections = db.getSections();
-      const students = db.getStudents();
-      const assignments = db.getAssignments();
-      const groups = db.getProjectGroups();
-      const pendingRequests = db.getGroupRequests().filter((r) => r.status === "Pending");
-      return res.status(200).json({
-        success: true,
-        data: {
-          totalSections: sections.length,
-          totalStudents: students.length,
-          activeAssignments: assignments.length,
-          projectGroups: groups.length,
-          pendingApprovals: pendingRequests.length,
-        },
-      });
+      assertCan(user, "read:section", "section", { institutionId: user.institutionId });
+      const stats = await db.getTeacherDashboardStats(user);
+      return res.status(200).json({ success: true, data: stats });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load dashboard";
-      return res.status(500).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to load dashboard");
     }
   }
 
@@ -120,11 +132,10 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sections = TeacherController.getSections(user);
+      const sections = await TeacherController.getSections(user);
       return res.status(200).json({ success: true, data: sections });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load sections";
-      return res.status(500).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to load sections");
     }
   }
 
@@ -135,11 +146,10 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const section = TeacherController.createSection(user, req.body);
+      const section = await TeacherController.createSection(user, req.body);
       return res.status(201).json({ success: true, data: section });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to create section";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to create section");
     }
   }
 
@@ -148,11 +158,13 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const sectionId = req.params?.["sectionId"] || "";
-      const rows = TeacherController.getSpreadsheet(user, sectionId);
+      if (!sectionId) {
+        return res.status(400).json({ success: false, error: "Section ID is required" });
+      }
+      const rows = await TeacherController.getSpreadsheet(user, sectionId);
       return res.status(200).json({ success: true, data: rows });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load students";
-      return res.status(500).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to load students");
     }
   }
 
@@ -162,22 +174,35 @@ export class TeacherController {
       email: string;
       rollNumber: string;
       sectionId: string;
-      phone?: string;
+      projectGroupId?: string;
     }>,
     res: ControllerResponse,
   ) {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const parsed = CreateStudentSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid student data",
+        });
+      }
+      const validated = parsed.data as {
+        name: string;
+        email: string;
+        rollNumber: string;
+        sectionId: string;
+        projectGroupId?: string;
+      };
       assertCan(user, "create:student", "student", {
         institutionId: user.institutionId,
-        sectionId: req.body.sectionId,
+        sectionId: validated.sectionId,
       });
-      const student = db.addStudent(req.body);
+      const student = await db.addStudent(validated, user);
       return res.status(201).json({ success: true, data: student });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to add student";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to add student");
     }
   }
 
@@ -193,18 +218,22 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const studentId = req.params?.["studentId"] || "";
+      if (!studentId) {
+        return res.status(400).json({ success: false, error: "Student ID is required" });
+      }
       assertCan(user, "update:student", "student", { institutionId: user.institutionId });
-      const { name, email, rollNumber } = req.body;
-      const payload: Partial<Student> = {};
-      if (name !== undefined) payload.name = name;
-      if (email !== undefined) payload.email = email;
-      if (rollNumber !== undefined) payload.rollNumber = rollNumber;
+      const parsed = UpdateStudentSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid update payload",
+        });
+      }
 
-      const updated = db.updateStudent(studentId, payload);
+      const updated = await db.updateStudent(studentId, parsed.data, user);
       return res.status(200).json({ success: true, data: updated });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to update student";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to update student");
     }
   }
 
@@ -213,12 +242,14 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const studentId = req.params?.["studentId"] || "";
+      if (!studentId) {
+        return res.status(400).json({ success: false, error: "Student ID is required" });
+      }
       assertCan(user, "delete:student", "student", { institutionId: user.institutionId });
-      db.deleteStudent(studentId);
+      await db.deleteStudent(studentId, user);
       return res.status(200).json({ success: true });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to delete student";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to delete student");
     }
   }
 
@@ -235,11 +266,10 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const assignment = TeacherController.createAssignment(user, req.body);
+      const assignment = await TeacherController.createAssignment(user, req.body);
       return res.status(201).json({ success: true, data: assignment });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to create assignment";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to create assignment");
     }
   }
 
@@ -248,30 +278,60 @@ export class TeacherController {
       groupName: string;
       projectTitle: string;
       sectionId: string;
+      projectDescription?: string;
       guideName?: string;
-      members?: Array<{ studentId: string; studentName: string; rollNumber: string; role: string }>;
+      memberStudentIds?: string[];
+      members?: Array<{ studentId: string }>;
     }>,
     res: ControllerResponse,
   ) {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+
+      const bodyObj = (req.body || {}) as Record<string, unknown>;
+      const derivedMemberIds = Array.isArray(bodyObj["memberStudentIds"])
+        ? (bodyObj["memberStudentIds"] as string[])
+        : Array.isArray(bodyObj["members"])
+          ? (bodyObj["members"] as Array<{ studentId?: string }>)
+              .map((m) => m.studentId)
+              .filter((id): id is string => typeof id === "string" && id.length > 0)
+          : undefined;
+
+      const parsed = CreateProjectGroupSchema.safeParse({
+        groupName: bodyObj["groupName"],
+        projectTitle: bodyObj["projectTitle"],
+        sectionId: bodyObj["sectionId"],
+        projectDescription: bodyObj["projectDescription"],
+        guideName: bodyObj["guideName"],
+        memberStudentIds: derivedMemberIds,
+      });
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid group input",
+        });
+      }
+
       assertCan(user, "create:group", "projectGroup", {
         institutionId: user.institutionId,
-        sectionId: req.body.sectionId,
+        sectionId: parsed.data.sectionId,
       });
-      const group = db.createProjectGroup({
-        groupName: req.body.groupName,
-        projectTitle: req.body.projectTitle,
-        sectionId: req.body.sectionId,
-        guide: req.body.guideName || user.name,
-        approvedBy: user.name,
-        memberStudentIds: req.body.members?.map((m) => m.studentId) || [],
-      });
+
+      const group = await db.createProjectGroup(
+        {
+          groupName: parsed.data.groupName,
+          projectTitle: parsed.data.projectTitle,
+          sectionId: parsed.data.sectionId,
+          projectDescription: parsed.data.projectDescription,
+          guide: parsed.data.guideName,
+          memberStudentIds: parsed.data.memberStudentIds,
+        },
+        user,
+      );
       return res.status(201).json({ success: true, data: group });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to create group";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to create group");
     }
   }
 
@@ -284,12 +344,20 @@ export class TeacherController {
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
       const groupId = req.params?.["groupId"] || "";
-      const { status } = req.body;
-      const updated = db.updateProjectGroup(groupId, { status });
+      if (!groupId) {
+        return res.status(400).json({ success: false, error: "Group ID is required" });
+      }
+      const parsed = UpdateProjectGroupStatusSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid project group status",
+        });
+      }
+      const updated = await db.updateProjectGroupStatus(groupId, parsed.data.status, user);
       return res.status(200).json({ success: true, data: updated });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to update project status";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to update project status");
     }
   }
 
@@ -298,28 +366,39 @@ export class TeacherController {
       title: string;
       content: string;
       sectionId: string;
-      priority?: "low" | "normal" | "high";
+      priority?: "low" | "normal" | "high" | "important";
     }>,
     res: ControllerResponse,
   ) {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const parsed = CreateAnnouncementSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid announcement input",
+        });
+      }
       assertCan(user, "create:announcement", "announcement", {
         institutionId: user.institutionId,
-        sectionId: req.body.sectionId,
+        sectionId: parsed.data.sectionId,
       });
-      const announcement = db.createAnnouncement({
-        title: req.body.title,
-        message: req.body.content,
-        sectionId: req.body.sectionId,
-        teacherName: user.name,
-        priority: req.body.priority === "high" ? "important" : "normal",
-      });
+      const announcement = await db.createAnnouncement(
+        {
+          title: parsed.data.title,
+          message: parsed.data.content,
+          sectionId: parsed.data.sectionId,
+          priority:
+            parsed.data.priority === "high" || parsed.data.priority === "important"
+              ? "important"
+              : "normal",
+        },
+        user,
+      );
       return res.status(201).json({ success: true, data: announcement });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to create announcement";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to create announcement");
     }
   }
 
@@ -328,15 +407,17 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const sectionId = req.params?.["sectionId"] || "";
+      if (!sectionId) {
+        return res.status(400).json({ success: false, error: "Section ID is required" });
+      }
       assertCan(user, "delete:section", "section", {
         institutionId: user.institutionId,
         sectionId,
       });
-      db.deleteSection(sectionId);
+      await db.deleteSection(sectionId, user);
       return res.status(200).json({ success: true });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to delete section";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to delete section");
     }
   }
 
@@ -349,11 +430,10 @@ export class TeacherController {
         institutionId: user.institutionId,
         sectionId,
       });
-      const assignments = db.getAssignments(sectionId);
+      const assignments = await db.getAssignments(user, sectionId);
       return res.status(200).json({ success: true, data: assignments });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load assignments";
-      return res.status(500).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to load assignments");
     }
   }
 
@@ -362,12 +442,14 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const assignmentId = req.params?.["assignmentId"] || "";
+      if (!assignmentId) {
+        return res.status(400).json({ success: false, error: "Assignment ID is required" });
+      }
       assertCan(user, "delete:assignment", "assignment", { institutionId: user.institutionId });
-      db.deleteAssignment(assignmentId);
+      await db.deleteAssignment(assignmentId, user);
       return res.status(200).json({ success: true });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to delete assignment";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to delete assignment");
     }
   }
 
@@ -380,11 +462,10 @@ export class TeacherController {
         institutionId: user.institutionId,
         sectionId,
       });
-      const announcements = db.getAnnouncements(sectionId);
+      const announcements = await db.getAnnouncements(user, sectionId);
       return res.status(200).json({ success: true, data: announcements });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load announcements";
-      return res.status(500).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to load announcements");
     }
   }
 
@@ -393,12 +474,14 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const announcementId = req.params?.["announcementId"] || "";
+      if (!announcementId) {
+        return res.status(400).json({ success: false, error: "Announcement ID is required" });
+      }
       assertCan(user, "delete:announcement", "announcement", { institutionId: user.institutionId });
-      db.deleteAnnouncement(announcementId);
+      await db.deleteAnnouncement(announcementId, user);
       return res.status(200).json({ success: true });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to delete announcement";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to delete announcement");
     }
   }
 
@@ -411,11 +494,10 @@ export class TeacherController {
         institutionId: user.institutionId,
         sectionId,
       });
-      const requests = db.getGroupRequests(sectionId);
+      const requests = await db.getGroupRequests(user, sectionId);
       return res.status(200).json({ success: true, data: requests });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to load group requests";
-      return res.status(500).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to load group requests");
     }
   }
 
@@ -427,19 +509,26 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const requestId = req.params?.["requestId"] || "";
-      const { status, feedback } = req.body;
-      assertCan(user, "review:proposal", "groupRequest", { institutionId: user.institutionId });
-
-      const success = db.reviewGroupRequest(requestId, status, user.name, feedback);
-      if (!success) {
-        return res.status(404).json({ success: false, error: "Proposal request not found" });
+      if (!requestId) {
+        return res.status(400).json({ success: false, error: "Request ID is required" });
       }
-
-      const updated = db.getGroupRequests().find((r) => r.id === requestId);
+      const parsed = ReviewGroupProposalSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid review payload",
+        });
+      }
+      assertCan(user, "review:proposal", "groupRequest", { institutionId: user.institutionId });
+      const updated = await db.reviewGroupRequest(
+        requestId,
+        parsed.data.status,
+        parsed.data.feedback,
+        user,
+      );
       return res.status(200).json({ success: true, data: updated });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to review group proposal";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to review group proposal");
     }
   }
 
@@ -448,12 +537,14 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const sectionId = req.params?.["sectionId"] || "";
+      if (!sectionId) {
+        return res.status(400).json({ success: false, error: "Section ID is required" });
+      }
       assertCan(user, "read:marks", "marks", { institutionId: user.institutionId, sectionId });
-      const csv = generateSectionMarksCSV(sectionId);
+      const csv = await generateSectionMarksCSV(sectionId, user);
       return res.status(200).json({ success: true, data: csv });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to export CSV";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to export CSV");
     }
   }
 
@@ -463,18 +554,19 @@ export class TeacherController {
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const sectionId = req.params?.["sectionId"] || "";
       const { csvContent } = req.body;
-      if (!csvContent) {
-        return res.status(400).json({ success: false, error: "CSV content is required" });
+      if (!sectionId || !csvContent) {
+        return res
+          .status(400)
+          .json({ success: false, error: "Section ID and CSV content are required" });
       }
       assertCan(user, "create:student", "student", {
         institutionId: user.institutionId,
         sectionId,
       });
-      const result = parseAndImportCSV(csvContent, sectionId);
+      const result = await parseAndImportCSV(csvContent, sectionId, user);
       return res.status(200).json({ success: true, data: result });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to import CSV";
-      return res.status(400).json({ success: false, error: msg });
+      return sendControllerError(res, err, "Failed to import CSV");
     }
   }
 }

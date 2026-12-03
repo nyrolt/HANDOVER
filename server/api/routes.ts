@@ -82,10 +82,29 @@ export const apiRoutes: RouteDefinition[] = [
       ),
   },
   {
+    method: "DELETE",
+    path: "/api/teacher/sections/:sectionId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) => teacherController.deleteSection(req, res),
+  },
+  {
     method: "GET",
     path: "/api/teacher/sections/:sectionId/students",
     middlewares: [authenticate, requireRole("teacher")],
     handler: (req, res) => teacherController.getSectionStudents(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/teacher/students/import/:sectionId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) =>
+      teacherController.importCSV(req as ControllerRequest<{ csvContent: string }>, res),
+  },
+  {
+    method: "GET",
+    path: "/api/teacher/marks/export/:sectionId",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => teacherController.exportCSV(req, res),
   },
   {
     method: "POST",
@@ -123,6 +142,12 @@ export const apiRoutes: RouteDefinition[] = [
     handler: (req, res) => teacherController.removeStudent(req, res),
   },
   {
+    method: "GET",
+    path: "/api/teacher/assignments",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => teacherController.getAssignments(req, res),
+  },
+  {
     method: "POST",
     path: "/api/teacher/assignments",
     middlewares: [authenticate, requireRole("teacher"), csrfProtection],
@@ -135,6 +160,28 @@ export const apiRoutes: RouteDefinition[] = [
           sectionId: string;
           deadline: string;
         }>,
+        res,
+      ),
+  },
+  {
+    method: "DELETE",
+    path: "/api/teacher/assignments/:assignmentId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) => teacherController.deleteAssignment(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/teacher/projects/requests",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => teacherController.getGroupRequests(req, res),
+  },
+  {
+    method: "PATCH",
+    path: "/api/teacher/projects/requests/:requestId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) =>
+      teacherController.reviewGroupProposal(
+        req as ControllerRequest<{ status: "Approved" | "Rejected"; feedback?: string }>,
         res,
       ),
   },
@@ -163,6 +210,12 @@ export const apiRoutes: RouteDefinition[] = [
       ),
   },
   {
+    method: "GET",
+    path: "/api/teacher/announcements",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => teacherController.getAnnouncements(req, res),
+  },
+  {
     method: "POST",
     path: "/api/teacher/announcements",
     middlewares: [authenticate, requireRole("teacher"), csrfProtection],
@@ -171,6 +224,12 @@ export const apiRoutes: RouteDefinition[] = [
         req as ControllerRequest<{ title: string; content: string; sectionId: string }>,
         res,
       ),
+  },
+  {
+    method: "DELETE",
+    path: "/api/teacher/announcements/:announcementId",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) => teacherController.deleteAnnouncement(req, res),
   },
 
   // --- MARKS SPREADSHEET ROUTES ---

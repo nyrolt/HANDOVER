@@ -83,8 +83,17 @@ export function can(
 
   const role = user.role;
 
-  // 2. Admin has complete operational access within their institution
-  if (role === "admin") return true;
+  // Enforce institution boundary across all roles (including admin) whenever institution context exists
+  if (context?.institutionId) {
+    if (!user.institutionId || context.institutionId !== user.institutionId) {
+      return false;
+    }
+  }
+
+  // 2. Admin access is explicitly scoped to their own institution
+  if (role === "admin") {
+    return Boolean(user.institutionId);
+  }
 
   // 3. Faculty / Teacher permissions
   if (role === "teacher") {

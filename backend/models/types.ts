@@ -134,7 +134,7 @@ export interface ActivityLog {
   description: string;
   timestamp: string;
   institutionId?: string | undefined;
-  type: "student" | "assignment" | "project" | "marks" | "section";
+  type: "student" | "assignment" | "project" | "group" | "announcement" | "marks" | "section";
 }
 
 export type SubmissionStatus =

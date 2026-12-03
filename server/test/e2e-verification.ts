@@ -2,7 +2,6 @@
 process.env["NODE_ENV"] = "test";
 import { app } from "../index";
 import { serverConfig } from "../config";
-import { db } from "../../backend/services/db";
 import http from "http";
 
 async function json(res: Response): Promise<any> {
@@ -11,9 +10,6 @@ async function json(res: Response): Promise<any> {
 
 async function runE2EVerification() {
   console.log("=== STARTING FULL STACK E2E VERIFICATION ===");
-
-  // 1. Reset state
-  db.resetToDefault();
 
   // 2. Check if a server is already actively listening on port 5000
   let isExternalServer = false;
