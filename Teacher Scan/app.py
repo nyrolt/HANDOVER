@@ -2182,9 +2182,32 @@ if HAS_FASTAPI:
         return FileResponse(INDEX_HTML)
 
     @app.post("/api/inspect")
-    async def inspect_uploaded_file(file: UploadFile = File(...)):
-        data = await file.read()
+    async def inspect_uploaded_file(request: Request, file: UploadFile = File(...)):
+        expected_token = os.environ.get("TEACHER_SCAN_INTERNAL_TOKEN", "").strip()
+        if expected_token:
+            provided_token = request.headers.get("X-Teacher-Scan-Token", "").strip()
+            if not provided_token or not hmac.compare_digest(provided_token, expected_token):
+                raise HTTPException(status_code=401, detail="Unauthorized Teacher Scan request")
+
+        max_bytes = 25 * 1024 * 1024
+        data = await file.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise HTTPException(status_code=413, detail="File exceeds 25 MB size limit")
+
         filename = file.filename or "unnamed_file"
+        try:
+            if filename.lower().endswith((".zip", ".docx", ".xlsx", ".pptx")) and zipfile.is_zipfile(io.BytesIO(data)):
+                with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                    infos = zf.infolist()
+                    if len(infos) > 500:
+                        raise HTTPException(status_code=400, detail="ZIP archive exceeds 500 entries limit")
+                    if sum(i.file_size for i in infos) > 100 * 1024 * 1024:
+                        raise HTTPException(status_code=413, detail="ZIP uncompressed size exceeds 100 MB limit")
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
         result = inspect_file_data(data, filename)
         return JSONResponse(result)
 

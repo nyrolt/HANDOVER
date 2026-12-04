@@ -231,8 +231,15 @@ export class PythonForensicsService {
       const formData = new FormData();
       formData.append("file", new Blob([fileData]), filename);
 
+      const headers: Record<string, string> = {};
+      const internalToken = process.env.TEACHER_SCAN_INTERNAL_TOKEN?.trim();
+      if (internalToken) {
+        headers["X-Teacher-Scan-Token"] = internalToken;
+      }
+
       const res = await fetch("http://127.0.0.1:8000/api/inspect", {
         method: "POST",
+        headers,
         body: formData,
       });
 
