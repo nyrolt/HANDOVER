@@ -108,12 +108,28 @@ export class SubmissionController {
         return res.status(400).json({ success: false, error: "File exceeds 25 MB size limit." });
       }
 
+      const ext = path.extname(body.filename).replace(".", "").toLowerCase();
+      const allowedExtensions = ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"];
+      if (!allowedExtensions.includes(ext)) {
+        return res.status(400).json({
+          success: false,
+          error: "Unsupported file extension. Allowed: pdf, docx, doc, txt, png, jpg, jpeg.",
+        });
+      }
+
+      const magic = FileStorageService.validateMagicBytes(buffer);
+      if (!magic.valid) {
+        return res.status(400).json({
+          success: false,
+          error: magic.message || "Invalid or disallowed file content.",
+        });
+      }
+
       const originalSaved = await FileStorageService.saveBuffer(buffer, body.filename, "originals");
       const submissionId = `sub_${crypto.randomUUID()}`;
       const originalFileId = `file_${crypto.randomUUID()}`;
 
       let convertedInfo = null;
-      const ext = originalSaved.originalFilename.split(".").pop()?.toLowerCase();
       if (body.autoConvertDocx && (ext === "docx" || ext === "doc" || ext === "txt")) {
         const conv = await FileConverterService.convertFile(
           buffer,
@@ -125,10 +141,12 @@ export class SubmissionController {
         }
       }
 
-      const insertedSubmission = await sql.begin(async (tx) => {
-        const q = tx as unknown as typeof sql;
+      let insertedSubmission;
+      try {
+        insertedSubmission = await sql.begin(async (tx) => {
+          const q = tx as unknown as typeof sql;
 
-        const prevSubs = (await q<Array<{ submission_version: number }>>`
+          const prevSubs = (await q<Array<{ submission_version: number }>>`
           SELECT submission_version
           FROM public.assignment_submissions
           WHERE assignment_id = ${assignment.id}
@@ -138,19 +156,19 @@ export class SubmissionController {
           LIMIT 1
         `) as Array<{ submission_version: number }>;
 
-        let version = 1;
-        if (prevSubs[0]) {
-          version = Number(prevSubs[0].submission_version) + 1;
-          await q`
+          let version = 1;
+          if (prevSubs[0]) {
+            version = Number(prevSubs[0].submission_version) + 1;
+            await q`
             UPDATE public.assignment_submissions
             SET is_latest = false, updated_at = NOW()
             WHERE assignment_id = ${assignment.id}
               AND student_id = ${student.id}
               AND is_latest = true
           `;
-        }
+          }
 
-        const subRows = (await q<SubmissionRow[]>`
+          const subRows = (await q<SubmissionRow[]>`
           INSERT INTO public.assignment_submissions (
             id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
             status, verification_status, teacher_review_status, submission_version, is_latest,
@@ -168,7 +186,7 @@ export class SubmissionController {
           RETURNING *
         `) as SubmissionRow[];
 
-        await q`
+          await q`
           INSERT INTO public.submission_files (
             id, submission_id, file_role, original_filename, stored_filename,
             storage_path, file_mime_type, file_size, checksum_sha256, created_at
@@ -181,9 +199,9 @@ export class SubmissionController {
           )
         `;
 
-        if (convertedInfo) {
-          const convFileId = `file_${crypto.randomUUID()}`;
-          await q`
+          if (convertedInfo) {
+            const convFileId = `file_${crypto.randomUUID()}`;
+            await q`
             INSERT INTO public.submission_files (
               id, submission_id, file_role, original_filename, stored_filename,
               storage_path, file_mime_type, file_size, checksum_sha256, created_at
@@ -195,10 +213,23 @@ export class SubmissionController {
               ${convertedInfo.checksumSha256}, NOW()
             )
           `;
-        }
+          }
 
-        return subRows[0]!;
-      });
+          return subRows[0]!;
+        });
+      } catch (dbErr: unknown) {
+        await fs.promises.unlink(originalSaved.storagePath).catch(() => {});
+        if (convertedInfo?.storagePath) {
+          await fs.promises.unlink(convertedInfo.storagePath).catch(() => {});
+        }
+        if ((dbErr as { code?: string })?.code === "23505") {
+          return res.status(409).json({
+            success: false,
+            error: "Concurrent submission conflict detected; please retry.",
+          });
+        }
+        throw dbErr;
+      }
 
       await VerificationQueueService.enqueueBatch([
         {

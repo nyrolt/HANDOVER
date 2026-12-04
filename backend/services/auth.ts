@@ -225,7 +225,9 @@ class AuthService {
       const msg = error.message.toLowerCase();
       const status = msg.includes("already registered")
         ? 409
-        : msg.includes("rate limit")
+        : (error as { status?: number }).status === 429 ||
+            msg.includes("rate limit") ||
+            msg.includes("too many")
           ? 429
           : 400;
       return {

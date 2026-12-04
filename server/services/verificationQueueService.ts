@@ -62,8 +62,9 @@ export class VerificationQueueService {
 
       memoryJobs.set(job.id, job);
 
-      try {
-        await sql`
+      await sql.begin(async (tx) => {
+        const q = tx as unknown as typeof sql;
+        const inserted = await q<Array<{ id: string }>>`
           INSERT INTO verification_jobs (
             id, institution_id, section_id, assignment_id, submission_id, student_id,
             batch_id, status, attempt_count, max_attempts, queue_position, priority, created_at, updated_at
@@ -72,17 +73,18 @@ export class VerificationQueueService {
             ${job.studentId}, ${job.batchId}, ${job.status}, ${job.attemptCount}, ${job.maxAttempts},
             ${job.queuePosition}, ${job.priority}, ${job.createdAt}, ${job.updatedAt}
           )
+          ON CONFLICT (submission_id) WHERE status IN ('PENDING', 'QUEUED', 'PROCESSING') DO NOTHING
+          RETURNING id
         `;
 
-        // Update submission status to 'Queued for Verification'
-        await sql`
-          UPDATE assignment_submissions
-          SET status = 'Queued for Verification', verification_status = 'Queued', updated_at = NOW()
-          WHERE id = ${sub.id}
-        `;
-      } catch {
-        // Fallback to memory
-      }
+        if (inserted.length > 0) {
+          await q`
+            UPDATE assignment_submissions
+            SET status = 'Queued for Verification', verification_status = 'Queued', updated_at = NOW()
+            WHERE id = ${sub.id} AND deleted_at IS NULL
+          `;
+        }
+      });
     }
 
     // Trigger queue worker processing in background
@@ -264,7 +266,11 @@ export class VerificationQueueService {
         const peerRows = await sql<PeerRow[]>`
           SELECT id, student_id, student_name, storage_path, original_filename
           FROM assignment_submissions
-          WHERE assignment_id = ${job.assignmentId} AND id != ${job.submissionId}
+          WHERE institution_id = ${job.institutionId}
+            AND section_id = ${job.sectionId}
+            AND assignment_id = ${job.assignmentId}
+            AND id != ${job.submissionId}
+            AND deleted_at IS NULL
           LIMIT 50
         `;
         for (const peer of peerRows) {
