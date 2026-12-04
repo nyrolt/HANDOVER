@@ -87,6 +87,17 @@ export class FileStorageService {
     }
 
     if (isText) {
+      const headText = buffer.subarray(0, 4096).toString("utf8");
+      if (
+        /^\s*<!doctype\s+html/i.test(headText) ||
+        /<(?:html|head|body|script|svg|iframe|object|embed)\b/i.test(headText)
+      ) {
+        return {
+          valid: false,
+          detectedMime: "text/html",
+          message: "HTML, SVG, and executable script content is not allowed",
+        };
+      }
       return { valid: true, detectedMime: "text/plain" };
     }
 

@@ -458,7 +458,7 @@ export class SubmissionController {
         return res.status(403).json({ success: false, error: "Forbidden" });
       }
 
-      const storageRoot = path.resolve(process.cwd(), "uploads");
+      const storageRoot = path.resolve(FileStorageService.getUploadDir());
       const resolvedPath = path.resolve(String(fileRecord.storage_path || ""));
       if (!resolvedPath.startsWith(storageRoot + path.sep)) {
         return res.status(403).json({ success: false, error: "Invalid storage path" });
