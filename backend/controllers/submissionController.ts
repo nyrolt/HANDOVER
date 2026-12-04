@@ -457,11 +457,16 @@ export class SubmissionController {
         return res.status(403).json({ success: false, error: "Forbidden" });
       }
 
-      if (!fs.existsSync(fileRecord.storage_path)) {
+      const storageRoot = path.resolve(FileStorageService.getBaseStorageDir());
+      const resolvedPath = path.resolve(String(fileRecord.storage_path || ""));
+      if (!resolvedPath.startsWith(storageRoot + path.sep)) {
+        return res.status(403).json({ success: false, error: "Invalid storage path" });
+      }
+      if (!fs.existsSync(resolvedPath)) {
         return res.status(404).json({ success: false, error: "File removed or missing on disk" });
       }
 
-      const buffer = await fs.promises.readFile(fileRecord.storage_path);
+      const buffer = await fs.promises.readFile(resolvedPath);
       const streamRes = res as unknown as {
         setHeader: (name: string, value: string) => void;
         status: (code: number) => { send: (chunk: Buffer) => void };

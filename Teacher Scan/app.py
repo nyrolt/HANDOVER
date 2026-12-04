@@ -2184,10 +2184,14 @@ if HAS_FASTAPI:
     @app.post("/api/inspect")
     async def inspect_uploaded_file(request: Request, file: UploadFile = File(...)):
         expected_token = os.environ.get("TEACHER_SCAN_INTERNAL_TOKEN", "").strip()
-        if expected_token:
-            provided_token = request.headers.get("X-Teacher-Scan-Token", "").strip()
-            if not provided_token or not hmac.compare_digest(provided_token, expected_token):
-                raise HTTPException(status_code=401, detail="Unauthorized Teacher Scan request")
+        if not expected_token:
+            raise HTTPException(
+                status_code=503,
+                detail="Teacher Scan internal token is not configured",
+            )
+        provided_token = request.headers.get("X-Teacher-Scan-Token", "").strip()
+        if not provided_token or not hmac.compare_digest(provided_token, expected_token):
+            raise HTTPException(status_code=401, detail="Unauthorized Teacher Scan request")
 
         max_bytes = 25 * 1024 * 1024
         data = await file.read(max_bytes + 1)
