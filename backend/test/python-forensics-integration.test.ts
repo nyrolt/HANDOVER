@@ -58,6 +58,17 @@ describe("Teacher Scan Python Forensics & Edit Prediction Integration", () => {
     expect(result.editPrediction.author).toBe("Michael Williamson");
   });
 
+  it("should neutralize path traversal in scanBuffer filenames", async () => {
+    const fileBuffer = await fs.promises.readFile(sampleDocxPath);
+    const result = await PythonForensicsService.scanBuffer(
+      fileBuffer,
+      "../../../outside/../../evil.docx",
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.editPrediction.author).toBe("Michael Williamson");
+  });
+
   it("should include Teacher Scan forensics in DocumentVerificationService.evaluateSubmission", async () => {
     const evaluation = await DocumentVerificationService.evaluateSubmission(
       {

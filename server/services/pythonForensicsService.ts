@@ -115,8 +115,14 @@ export class PythonForensicsService {
       fs.mkdirSync(tempDir, { recursive: true });
     }
 
-    const tempFilename = `temp_${Date.now()}_${crypto.randomBytes(4).toString("hex")}_${originalFilename}`;
-    const tempFilePath = path.join(tempDir, tempFilename);
+    const baseName = path.basename(originalFilename || "file");
+    const safeExt = path.extname(baseName).replace(/[^a-zA-Z0-9.]/g, "");
+    const tempFilename = `temp_${Date.now()}_${crypto.randomBytes(8).toString("hex")}${safeExt}`;
+    const resolvedTempDir = path.resolve(tempDir);
+    const tempFilePath = path.resolve(resolvedTempDir, tempFilename);
+    if (!tempFilePath.startsWith(resolvedTempDir + path.sep)) {
+      throw new Error("Invalid temporary file path");
+    }
 
     try {
       await fs.promises.writeFile(tempFilePath, buffer);
