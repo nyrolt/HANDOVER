@@ -17,10 +17,6 @@ export interface QueueProgress {
   isComplete: boolean;
 }
 
-// In-memory job state cache for high responsiveness and offline resilience
-const memoryJobs: Map<string, VerificationJob> = new Map();
-const memoryResults: Map<string, VerificationResult> = new Map();
-
 export class VerificationQueueService {
   private static concurrencyLimit = 5;
   private static activeWorkers = 0;
@@ -59,8 +55,6 @@ export class VerificationQueueService {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-
-      memoryJobs.set(job.id, job);
 
       await sql.begin(async (tx) => {
         const q = tx as unknown as typeof sql;
@@ -105,21 +99,10 @@ export class VerificationQueueService {
           AND (started_at IS NULL OR started_at < NOW() - INTERVAL '5 minutes')
         RETURNING id
       `;
-      if (recovered && recovered.length > 0) {
-        return recovered.length;
-      }
-    } catch {
-      // Memory fallback: reset memory jobs in PROCESSING
-      let count = 0;
-      for (const job of memoryJobs.values()) {
-        if (job.status === "PROCESSING") {
-          job.status = "PENDING";
-          job.workerId = undefined;
-          job.startedAt = undefined;
-          count++;
-        }
-      }
-      return count;
+      return recovered ? recovered.length : 0;
+    } catch (err) {
+      console.error("[VerificationQueueService] Failed to recover orphaned jobs:", err);
+      throw err;
     }
     return 0;
   }
@@ -131,9 +114,9 @@ export class VerificationQueueService {
     if (this.isLoopRunning) return;
     this.isLoopRunning = true;
     this.recoverStaleJobs()
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
-        this.processNextJobs().catch(() => {});
+        this.processNextJobs().catch(() => { });
       });
   }
 
@@ -152,7 +135,7 @@ export class VerificationQueueService {
           .finally(() => {
             this.activeWorkers--;
             // Recursively process remaining queue
-            this.processNextJobs().catch(() => {});
+            this.processNextJobs().catch(() => { });
           });
       }
     } finally {
@@ -179,23 +162,10 @@ export class VerificationQueueService {
         )
         RETURNING *
       `;
-      if (rows && rows.length > 0 && rows[0]) {
-        memoryJobs.set(rows[0].id, rows[0]);
-        return rows[0];
-      }
-    } catch {
-      // Memory fallback
-    }
-
-    // Fallback: check memoryJobs
-    for (const job of memoryJobs.values()) {
-      if (job.status === "PENDING") {
-        job.status = "PROCESSING";
-        job.startedAt = new Date().toISOString();
-        job.workerId = workerId;
-        job.attemptCount++;
-        return job;
-      }
+      return rows && rows.length > 0 && rows[0] ? rows[0] : null;
+    } catch (err) {
+      console.error("[VerificationQueueService] Failed to dequeue next job:", err);
+      throw err;
     }
 
     return null;
@@ -510,31 +480,21 @@ export class VerificationQueueService {
           isComplete: processed >= total && total > 0,
         };
       }
-    } catch {
-      // Fallback to in-memory state
+      return {
+        batchId: batchId || "all",
+        total: 0,
+        processed: 0,
+        pending: 0,
+        processing: 0,
+        verified: 0,
+        needsReview: 0,
+        failed: 0,
+        percent: 100,
+        isComplete: false,
+      };
+    } catch (err) {
+      console.error("[VerificationQueueService] Failed to load batch progress:", err);
+      throw err;
     }
-
-    // Fallback using memoryJobs
-    const jobs = Array.from(memoryJobs.values()).filter((j) => !batchId || j.batchId === batchId);
-    const total = jobs.length;
-    const pending = jobs.filter((j) => j.status === "PENDING").length;
-    const processing = jobs.filter((j) => j.status === "PROCESSING").length;
-    const completed = jobs.filter((j) => j.status === "COMPLETED").length;
-    const needsReview = jobs.filter((j) => j.status === "NEEDS_REVIEW").length;
-    const failed = jobs.filter((j) => j.status === "FAILED").length;
-    const processed = completed + needsReview + failed;
-
-    return {
-      batchId: batchId || "all",
-      total,
-      processed,
-      pending,
-      processing,
-      verified: completed,
-      needsReview,
-      failed,
-      percent: total > 0 ? Math.round((processed / total) * 100) : 100,
-      isComplete: processed >= total && total > 0,
-    };
   }
 }

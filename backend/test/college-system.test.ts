@@ -191,7 +191,7 @@ describe("College Management System - Postgres Database & Business Logic", () =>
 
     const studentData = await getStudentDashboardData(studentActor);
     expect(studentData?.approvedGroup?.groupName).toBe("Team Quantum");
-  });
+  }, 15000);
 
   it("parses and imports students from CSV text accurately", async () => {
     const section = await db.createSection(

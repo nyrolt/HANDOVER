@@ -727,4 +727,39 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     });
     expect(blockedReg.status).toBe(429);
   }, 20000);
+
+  it("maps Supabase 429 errors to 429 and blocks requests at limiter threshold before calling Supabase", async () => {
+    const mapped = await authService.registerPublicStudent(
+      {
+        name: "Rate Limit Mock",
+        email: `ratelimit.mock.${crypto.randomUUID().slice(0, 8)}@example.com`,
+        password: "Password123!",
+      },
+      {
+        signUpOverride: async () => ({
+          user: null,
+          error: { message: "Email rate limit exceeded", status: 429 },
+        }),
+      },
+    );
+    expect(mapped.success).toBe(false);
+    expect(mapped.statusCode).toBe(429);
+
+    const { AuthRateLimiter } = await import("../services/rate-limiter");
+    const limiter = new AuthRateLimiter({
+      maxAttempts: 3,
+      windowMs: 60_000,
+      blockDurationMs: 60_000,
+    });
+    let supabaseCalls = 0;
+    for (let i = 0; i < 4; i++) {
+      const gate = limiter.consume("ip:127.0.0.99");
+      if (gate.allowed) {
+        supabaseCalls++;
+      } else {
+        expect(i).toBe(3);
+      }
+    }
+    expect(supabaseCalls).toBe(3);
+  });
 });
