@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { db } from "../db/database";
 import type { User } from "../models/types";
 import { AuthorizationError, assertCan } from "../services/permissions";
@@ -457,7 +458,7 @@ export class SubmissionController {
         return res.status(403).json({ success: false, error: "Forbidden" });
       }
 
-      const storageRoot = path.resolve(FileStorageService.getBaseStorageDir());
+      const storageRoot = path.resolve(process.cwd(), "uploads");
       const resolvedPath = path.resolve(String(fileRecord.storage_path || ""));
       if (!resolvedPath.startsWith(storageRoot + path.sep)) {
         return res.status(403).json({ success: false, error: "Invalid storage path" });
