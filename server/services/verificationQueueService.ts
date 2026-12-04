@@ -434,21 +434,33 @@ export class VerificationQueueService {
   }
 
   /**
-   * Returns current progress of a verification batch or overall queue.
+   * Returns current progress of a verification batch or overall queue,
+   * scoped by institution and (for non-admin teachers) section ownership.
    */
-  public static async getBatchProgress(batchId?: string): Promise<QueueProgress> {
+  public static async getBatchProgress(
+    batchId?: string,
+    scope?: { institutionId: string; teacherId?: string },
+  ): Promise<QueueProgress> {
     try {
-      const condition = batchId ? sql`WHERE batch_id = ${batchId}` : sql``;
+      const batchFilter = batchId ? sql`AND vj.batch_id = ${batchId}` : sql``;
+      const instFilter = scope ? sql`AND sub.institution_id = ${scope.institutionId}` : sql``;
+      const teacherFilter = scope?.teacherId ? sql`AND sec.teacher_id = ${scope.teacherId}` : sql``;
       const rows = await sql`
         SELECT 
           COUNT(*)::int as total,
-          COUNT(*) FILTER (WHERE status = 'PENDING')::int as pending,
-          COUNT(*) FILTER (WHERE status = 'PROCESSING')::int as processing,
-          COUNT(*) FILTER (WHERE status = 'COMPLETED')::int as completed,
-          COUNT(*) FILTER (WHERE status = 'NEEDS_REVIEW')::int as needs_review,
-          COUNT(*) FILTER (WHERE status = 'FAILED')::int as failed
-        FROM verification_jobs
-        ${condition}
+          COUNT(*) FILTER (WHERE vj.status = 'PENDING')::int as pending,
+          COUNT(*) FILTER (WHERE vj.status = 'PROCESSING')::int as processing,
+          COUNT(*) FILTER (WHERE vj.status = 'COMPLETED')::int as completed,
+          COUNT(*) FILTER (WHERE vj.status = 'NEEDS_REVIEW')::int as needs_review,
+          COUNT(*) FILTER (WHERE vj.status = 'FAILED')::int as failed
+        FROM verification_jobs vj
+        JOIN public.assignment_submissions sub ON sub.id = vj.submission_id
+        JOIN public.sections sec ON sec.id = sub.section_id
+        WHERE sub.deleted_at IS NULL
+          AND sec.deleted_at IS NULL
+          ${batchFilter}
+          ${instFilter}
+          ${teacherFilter}
       `;
 
       if (rows && rows.length > 0) {

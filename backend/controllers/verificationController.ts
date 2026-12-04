@@ -118,10 +118,18 @@ export class VerificationController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
+      assertCan(user, "verify:submission", "verification", { institutionId: user.institutionId });
+
       const { batchId } = (req.query || {}) as { batchId?: string };
-      const progress = await VerificationQueueService.getBatchProgress(batchId);
+      const progress = await VerificationQueueService.getBatchProgress(batchId, {
+        institutionId: user.institutionId,
+        teacherId: user.role === "admin" ? undefined : user.id,
+      });
       return res.status(200).json({ success: true, data: progress });
     } catch (err: unknown) {
+      if (err instanceof AuthorizationError) {
+        return res.status(err.status).json({ success: false, error: err.message });
+      }
       const msg = err instanceof Error ? err.message : "Failed to load queue progress";
       return res.status(500).json({ success: false, error: msg });
     }
