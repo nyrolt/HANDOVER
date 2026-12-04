@@ -466,11 +466,13 @@ export class SubmissionController {
         setHeader: (name: string, value: string) => void;
         status: (code: number) => { send: (chunk: Buffer) => void };
       };
+      const safeDownloadName =
+        path
+          .basename(String(fileRecord.original_filename || "download"))
+          .replace(/[\r\n"\\]/g, "_") || "download";
+      streamRes.setHeader("X-Content-Type-Options", "nosniff");
       streamRes.setHeader("Content-Type", fileRecord.file_mime_type);
-      streamRes.setHeader(
-        "Content-Disposition",
-        `attachment; filename="${fileRecord.original_filename}"`,
-      );
+      streamRes.setHeader("Content-Disposition", `attachment; filename="${safeDownloadName}"`);
       return streamRes.status(200).send(buffer);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "File download error";
@@ -482,10 +484,14 @@ export class SubmissionController {
    * Standalone File Converter (DOCX -> PDF, Image -> PDF, TXT -> PDF)
    */
   async convertFileStandalone(req: ControllerRequest, res: ControllerResponse) {
+    let tempConvertedPath: string | null = null;
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
+      }
+      if (user.role !== "student" && user.role !== "teacher" && user.role !== "admin") {
+        return res.status(403).json({ success: false, error: "Forbidden" });
       }
 
       const { filename, fileBase64, targetFormat } = (req.body || {}) as {
@@ -501,13 +507,25 @@ export class SubmissionController {
       const base64Data = fileBase64.replace(/^data:.*?;base64,/, "");
       const buffer = Buffer.from(base64Data, "base64");
 
-      if (buffer.length > 25 * 1024 * 1024) {
-        return res.status(400).json({ success: false, error: "File exceeds 25 MB size limit." });
+      if (buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
+        return res
+          .status(400)
+          .json({ success: false, error: "File must be between 1 byte and 25 MB." });
+      }
+
+      const ext = path.extname(filename).toLowerCase();
+      if (ext !== ".txt") {
+        const magic = FileStorageService.validateMagicBytes(buffer);
+        if (!magic.valid) {
+          return res
+            .status(400)
+            .json({ success: false, error: "Invalid or unsupported file signature." });
+        }
       }
 
       const result = await FileConverterService.convertFile(
         buffer,
-        filename,
+        path.basename(filename),
         targetFormat || "pdf",
       );
 
@@ -515,13 +533,14 @@ export class SubmissionController {
         return res.status(400).json({ success: false, error: result.error || "Conversion failed" });
       }
 
-      const convertedBuffer = await fs.promises.readFile(result.convertedInfo.storagePath);
+      tempConvertedPath = result.convertedInfo.storagePath;
+      const convertedBuffer = await fs.promises.readFile(tempConvertedPath);
       const convertedBase64 = `data:${result.convertedInfo.fileMimeType};base64,${convertedBuffer.toString("base64")}`;
 
       return res.status(200).json({
         success: true,
         data: {
-          originalFilename: filename,
+          originalFilename: path.basename(filename),
           convertedFilename: result.convertedInfo.originalFilename,
           fileMimeType: result.convertedInfo.fileMimeType,
           fileSize: result.convertedInfo.fileSize,
@@ -532,6 +551,10 @@ export class SubmissionController {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "File conversion error";
       return res.status(500).json({ success: false, error: msg });
+    } finally {
+      if (tempConvertedPath) {
+        await fs.promises.unlink(tempConvertedPath).catch(() => {});
+      }
     }
   }
 
