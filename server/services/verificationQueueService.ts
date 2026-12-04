@@ -349,51 +349,68 @@ export class VerificationQueueService {
         createdAt: new Date().toISOString(),
       };
 
-      memoryResults.set(result.id, result);
+      const newSubStatus =
+        evaluation.status === "Verified"
+          ? "Verified"
+          : evaluation.status === "Needs Review"
+            ? "Needs Teacher Review"
+            : "Rejected";
 
-      try {
-        await sql`
+      await sql.begin(async (tx) => {
+        const q = tx as unknown as typeof sql;
+        await q`
           INSERT INTO verification_results (
-            id, job_id, submission_id, status, score, checks, similarity_metrics, summary, notes, created_at
+            id, job_id, submission_id, overall_status, integrity_status, format_valid,
+            metadata_findings, text_similarity_findings, image_similarity_findings,
+            warnings, recommendation, confidence_score, created_at
           ) VALUES (
-            ${result.id}, ${result.jobId || null}, ${result.submissionId}, ${result.overallStatus}, ${result.confidenceScore},
-            ${JSON.stringify(evaluation.checks)}, ${JSON.stringify(evaluation.similarityMetrics)},
-            ${evaluation.summary}, ${evaluation.notes}, ${result.createdAt}
+            ${result.id},
+            ${result.jobId || null},
+            ${result.submissionId},
+            ${result.overallStatus},
+            ${result.integrityStatus},
+            ${result.formatValid},
+            ${JSON.stringify(result.metadataFindings)}::jsonb,
+            ${JSON.stringify(result.textSimilarityFindings)}::jsonb,
+            ${JSON.stringify(result.imageSimilarityFindings)}::jsonb,
+            ${JSON.stringify(result.warnings)}::jsonb,
+            ${result.recommendation},
+            ${result.confidenceScore},
+            ${result.createdAt}::timestamptz
           )
         `;
 
-        // Update submission master status
-        const newSubStatus =
-          evaluation.status === "Verified"
-            ? "Verified"
-            : evaluation.status === "Needs Review"
-              ? "Needs Teacher Review"
-              : "Rejected";
-
-        await sql`
+        await q`
           UPDATE assignment_submissions
           SET status = ${newSubStatus}, verification_status = ${evaluation.status}, updated_at = NOW()
-          WHERE id = ${job.submissionId}
+          WHERE id = ${job.submissionId} AND deleted_at IS NULL
         `;
-      } catch {
-        // Handled via memory
-      }
-
-      // 6. Notify Student & Teacher (System E)
-      await NotificationService.createNotification({
-        institutionId: job.institutionId || "inst_demo",
-        userId: job.studentId,
-        role: "student",
-        title:
-          evaluation.status === "Verified"
-            ? "Submission Verified"
-            : "Submission Flagged for Review",
-        message:
-          evaluation.status === "Verified"
-            ? `Your submission for "${assignment.title || "Assignment"}" has successfully passed automated verification.`
-            : `Your submission for "${assignment.title || "Assignment"}" requires teacher review: ${evaluation.summary}`,
-        type: evaluation.status === "Verified" ? "success" : "warning",
       });
+
+      // 6. Notify Student (linked users.id, not students.id)
+      if (!job.institutionId) {
+        throw new Error(`Missing institutionId on verification job ${job.id}`);
+      }
+      const studentUserRows = await sql<Array<{ user_id: string | null }>>`
+        SELECT user_id FROM public.students WHERE id = ${job.studentId} AND deleted_at IS NULL LIMIT 1
+      `;
+      const recipientUserId = studentUserRows[0]?.user_id;
+      if (recipientUserId) {
+        await NotificationService.createNotification({
+          institutionId: job.institutionId,
+          userId: recipientUserId,
+          role: "student",
+          title:
+            evaluation.status === "Verified"
+              ? "Submission Verified"
+              : "Submission Flagged for Review",
+          message:
+            evaluation.status === "Verified"
+              ? `Your submission for "${assignment.title || "Assignment"}" has successfully passed automated verification.`
+              : `Your submission for "${assignment.title || "Assignment"}" requires teacher review: ${evaluation.summary}`,
+          type: evaluation.status === "Verified" ? "verification_completed" : "needs_review",
+        });
+      }
 
       // 7. Finalize Job Status
       const finalJobStatus = evaluation.status === "Needs Review" ? "NEEDS_REVIEW" : "COMPLETED";

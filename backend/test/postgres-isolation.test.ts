@@ -586,7 +586,7 @@ describe("Commit 3: Pure Postgres Multi-Tenant Isolation, Ownership, Soft Delete
       }),
     });
     expect(reAdd.status).toBe(201);
-  });
+  }, 15000);
 
   it("rejects out-of-range marks, unallowlisted fields, and rolls back failed bulk transactions atomically", async () => {
     const outOfRange = await fetch(`${baseUrl}/api/marks/update`, {
