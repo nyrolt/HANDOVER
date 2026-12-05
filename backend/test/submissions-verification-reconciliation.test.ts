@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, beforeEach } from "vitest";
 import { FileStorageService } from "../../server/services/fileStorageService";
 import { FileConverterService } from "../../server/services/fileConverterService";
 import { DocumentVerificationService } from "../../server/services/documentVerificationService";
@@ -143,6 +143,32 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
   });
 
   describe("System C: Bulk Verification Queue Progress", () => {
+    const createdSubmissionIds: string[] = [];
+    const createdAssignmentIds: string[] = [];
+    const createdFilePaths: string[] = [];
+
+    afterEach(async () => {
+      const { sql } = await import("../../server/db/supabase");
+      for (const subId of createdSubmissionIds.splice(0)) {
+        await sql`DELETE FROM public.notifications WHERE related_submission_id = ${subId}`.catch(
+          () => {},
+        );
+        await sql`DELETE FROM public.verification_results WHERE submission_id = ${subId}`.catch(
+          () => {},
+        );
+        await sql`DELETE FROM public.verification_jobs WHERE submission_id = ${subId}`.catch(
+          () => {},
+        );
+        await sql`DELETE FROM public.assignment_submissions WHERE id = ${subId}`.catch(() => {});
+      }
+      for (const asgId of createdAssignmentIds.splice(0)) {
+        await sql`DELETE FROM public.assignments WHERE id = ${asgId}`.catch(() => {});
+      }
+      for (const fp of createdFilePaths.splice(0)) {
+        await FileStorageService.deleteFile(fp).catch(() => {});
+      }
+    });
+
     it("calculates batch progress percentages correctly", async () => {
       const progress = await VerificationQueueService.getBatchProgress("non_existent_batch");
       expect(progress.percent).toBeDefined();
@@ -164,67 +190,56 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
         "originals",
       );
 
-      try {
-        await sql`
-          INSERT INTO public.assignments (id, institution_id, section_id, title, subject, description, deadline, status, created_by)
-          VALUES (${asgId}, 'inst-college-1', 'sec-seed-cse-a', 'VR Test Assignment', 'CS', 'Test', '2026-12-31', 'Active', 'usr-seed-teacher-1')
-        `;
-        await sql`
-          INSERT INTO public.assignment_submissions (
-            id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
-            original_filename, stored_filename, storage_path, file_mime_type, file_size, checksum_sha256
-          ) VALUES (
-            ${subId}, 'inst-college-1', 'sec-seed-cse-a', ${asgId}, 'stud-seed-1', 'Seed Student', '2026-CSE-001',
-            ${saved.originalFilename}, ${saved.storedFilename}, ${saved.storagePath}, 'application/pdf', ${saved.fileSize}, ${saved.checksumSha256}
-          )
-        `;
+      createdFilePaths.push(saved.storagePath);
+      createdAssignmentIds.push(asgId);
+      createdSubmissionIds.push(subId);
 
-        const { batchId, queuedCount } = await VerificationQueueService.enqueueBatch(
-          [
-            {
-              id: subId,
-              institutionId: "inst-college-1",
-              sectionId: "sec-seed-cse-a",
-              assignmentId: asgId,
-              studentId: "stud-seed-1",
-              studentName: "Seed Student",
-            },
-          ],
-          undefined,
-          { autoStart: false },
-        );
-        expect(queuedCount).toBe(1);
+      await sql`
+        INSERT INTO public.assignments (id, institution_id, section_id, title, subject, description, deadline, status, created_by)
+        VALUES (${asgId}, 'inst-college-1', 'sec-seed-cse-a', 'VR Test Assignment', 'CS', 'Test', '2026-12-31', 'Active', 'usr-seed-teacher-1')
+      `;
+      await sql`
+        INSERT INTO public.assignment_submissions (
+          id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
+          original_filename, stored_filename, storage_path, file_mime_type, file_size, checksum_sha256
+        ) VALUES (
+          ${subId}, 'inst-college-1', 'sec-seed-cse-a', ${asgId}, 'stud-seed-1', 'Seed Student', '2026-CSE-001',
+          ${saved.originalFilename}, ${saved.storedFilename}, ${saved.storagePath}, 'application/pdf', ${saved.fileSize}, ${saved.checksumSha256}
+        )
+      `;
 
-        const drained = await VerificationQueueService.drainQueueForTests("test-vr-worker");
-        expect(drained).toBeGreaterThanOrEqual(1);
+      const { batchId, queuedCount } = await VerificationQueueService.enqueueBatch(
+        [
+          {
+            id: subId,
+            institutionId: "inst-college-1",
+            sectionId: "sec-seed-cse-a",
+            assignmentId: asgId,
+            studentId: "stud-seed-1",
+            studentName: "Seed Student",
+          },
+        ],
+        undefined,
+        { autoStart: false },
+      );
+      expect(queuedCount).toBe(1);
 
-        const vrRows = await sql<Array<{ submission_id: string; overall_status: string }>>`
-          SELECT submission_id, overall_status FROM public.verification_results WHERE submission_id = ${subId}
-        `;
+      const drained = await VerificationQueueService.drainQueueForTests("test-vr-worker");
+      expect(drained).toBeGreaterThanOrEqual(1);
 
-        expect(vrRows.length).toBe(1);
-        expect(vrRows[0]?.submission_id).toBe(subId);
+      const vrRows = await sql<Array<{ submission_id: string; overall_status: string }>>`
+        SELECT submission_id, overall_status FROM public.verification_results WHERE submission_id = ${subId}
+      `;
 
-        const [subRow] = await sql<Array<{ status: string; verification_status: string }>>`
-          SELECT status, verification_status FROM public.assignment_submissions WHERE id = ${subId}
-        `;
-        expect(subRow?.status).not.toBe("Submitted");
-        expect(subRow?.verification_status).not.toBe("Pending");
-        expect(batchId).toBeTruthy();
-      } finally {
-        await sql`DELETE FROM public.notifications WHERE related_submission_id = ${subId}`.catch(
-          () => {},
-        );
-        await sql`DELETE FROM public.verification_results WHERE submission_id = ${subId}`.catch(
-          () => {},
-        );
-        await sql`DELETE FROM public.verification_jobs WHERE submission_id = ${subId}`.catch(
-          () => {},
-        );
-        await sql`DELETE FROM public.assignment_submissions WHERE id = ${subId}`.catch(() => {});
-        await sql`DELETE FROM public.assignments WHERE id = ${asgId}`.catch(() => {});
-        await FileStorageService.deleteFile(saved.storagePath).catch(() => {});
-      }
+      expect(vrRows.length).toBe(1);
+      expect(vrRows[0]?.submission_id).toBe(subId);
+
+      const [subRow] = await sql<Array<{ status: string; verification_status: string }>>`
+        SELECT status, verification_status FROM public.assignment_submissions WHERE id = ${subId}
+      `;
+      expect(subRow?.status).not.toBe("Submitted");
+      expect(subRow?.verification_status).not.toBe("Pending");
+      expect(batchId).toBeTruthy();
     }, 15000);
   });
 });
