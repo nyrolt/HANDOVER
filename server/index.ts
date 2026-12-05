@@ -21,6 +21,18 @@ class CorsOriginError extends Error {
 export const app = express();
 app.set("trust proxy", 1);
 
+const allowedRedirectHosts = new Set(
+  serverConfig.corsOrigins
+    .map((o) => {
+      try {
+        return new URL(o).host.toLowerCase();
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean),
+);
+
 // Security headers & production HTTPS enforcement
 app.use((req, res, next) => {
   if (
@@ -29,7 +41,11 @@ app.use((req, res, next) => {
     req.hostname !== "localhost" &&
     req.hostname !== "127.0.0.1"
   ) {
-    return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+    const rawHost = String(req.headers.host || "").toLowerCase();
+    if (!allowedRedirectHosts.has(rawHost)) {
+      return res.status(400).json({ success: false, error: "Invalid Host header" });
+    }
+    return res.redirect(301, `https://${rawHost}${req.originalUrl}`);
   }
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");

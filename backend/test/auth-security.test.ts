@@ -727,4 +727,37 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     }
     expect(supabaseCalls).toBe(3);
   });
+
+  it("rate limits repeated heavy-route requests (/api/verification/bulk) with 429", async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: allowedOrigin },
+      body: JSON.stringify({
+        email: seedTeacherEmail,
+        password: seedTeacherPassword,
+        portalRole: "teacher",
+      }),
+    });
+    expect(loginRes.status).toBe(200);
+    const setCookies = loginRes.headers.getSetCookie();
+    const cookieHeader = setCookies.map((c) => c.split(";")[0]).join("; ");
+    const csrfCookie = setCookies.find((c) => c.startsWith("handover_csrf="));
+    const csrfToken = decodeURIComponent(csrfCookie!.split(";")[0].split("=")[1]!);
+
+    let lastStatus = 0;
+    for (let i = 0; i < 21; i++) {
+      const res = await fetch(`${baseUrl}/api/verification/bulk`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: allowedOrigin,
+          "X-CSRF-Token": csrfToken,
+          Cookie: cookieHeader,
+        },
+        body: JSON.stringify({}),
+      });
+      lastStatus = res.status;
+    }
+    expect(lastStatus).toBe(429);
+  });
 });

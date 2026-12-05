@@ -86,8 +86,14 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
         "algorithm_notes.txt",
         "pdf",
       );
-      expect(result.success).toBe(true);
-      expect(result.convertedInfo?.fileMimeType).toBe("application/pdf");
+      try {
+        expect(result.success).toBe(true);
+        expect(result.convertedInfo?.fileMimeType).toBe("application/pdf");
+      } finally {
+        if (result.convertedInfo?.storagePath) {
+          await FileStorageService.deleteFile(result.convertedInfo.storagePath).catch(() => {});
+        }
+      }
     });
   });
 
