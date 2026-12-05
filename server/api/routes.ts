@@ -5,7 +5,22 @@ import { marksController } from "../../backend/controllers/marksController";
 import { submissionController } from "../../backend/controllers/submissionController";
 import { verificationController } from "../../backend/controllers/verificationController";
 import { authenticate, requireRole, NextFunction } from "../../backend/middleware/authMiddleware";
+import { RateLimiter } from "../../backend/services/rate-limiter";
 import { csrfProtection } from "../middleware/csrf";
+
+const heavyOpsLimiter = new RateLimiter(20, 60);
+const heavyOpsRateLimit = (req: ControllerRequest, res: ControllerResponse, next: NextFunction) => {
+  const key = req.user?.id || req.ip || "anonymous";
+  const result = heavyOpsLimiter.check(key);
+  if (!result.allowed) {
+    res.status(429).json({
+      success: false,
+      error: `Too many requests. Please try again in ${result.resetSeconds} seconds.`,
+    });
+    return;
+  }
+  next();
+};
 import { ControllerRequest, ControllerResponse } from "../../backend/controllers/authController";
 
 /**
@@ -410,19 +425,19 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/submissions/convert",
-    middlewares: [authenticate, csrfProtection],
+    middlewares: [authenticate, heavyOpsRateLimit, csrfProtection],
     handler: (req, res) => submissionController.convertFileStandalone(req, res),
   },
   {
     method: "POST",
     path: "/api/submissions/preflight-scan",
-    middlewares: [authenticate, csrfProtection],
+    middlewares: [authenticate, heavyOpsRateLimit, csrfProtection],
     handler: (req, res) => submissionController.preflightScan(req, res),
   },
   {
     method: "POST",
     path: "/api/v1/submissions/preflight-scan",
-    middlewares: [authenticate, csrfProtection],
+    middlewares: [authenticate, heavyOpsRateLimit, csrfProtection],
     handler: (req, res) => submissionController.preflightScan(req, res),
   },
   {
@@ -434,13 +449,13 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "GET",
     path: "/api/submissions/:id/forensics",
-    middlewares: [authenticate, requireRole("teacher")],
+    middlewares: [authenticate, requireRole("teacher"), heavyOpsRateLimit],
     handler: (req, res) => submissionController.inspectForensics(req, res),
   },
   {
     method: "POST",
     path: "/api/submissions/:id/forensics",
-    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    middlewares: [authenticate, requireRole("teacher"), heavyOpsRateLimit, csrfProtection],
     handler: (req, res) => submissionController.inspectForensics(req, res),
   },
 
@@ -448,7 +463,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/verification/bulk",
-    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    middlewares: [authenticate, requireRole("teacher"), heavyOpsRateLimit, csrfProtection],
     handler: (req, res) => verificationController.triggerBulkVerification(req, res),
   },
   {
