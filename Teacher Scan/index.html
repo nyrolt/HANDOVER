@@ -100,7 +100,9 @@
         padding: 32px 20px;
         text-align: center;
         cursor: pointer;
-        transition: border-color 0.15s, background 0.15s;
+        transition:
+          border-color 0.15s,
+          background 0.15s;
       }
 
       .dropzone.dragover {
@@ -295,18 +297,30 @@
       <header>
         <div class="brand">
           <h1>Teacher Scan — Document Forensics Inspector</h1>
-          <p>Inspect Word (.docx) &amp; PDF submissions for edits, authorship mismatches, and tampering signals.</p>
+          <p>
+            Inspect Word (.docx) &amp; PDF submissions for edits, authorship mismatches, and
+            tampering signals.
+          </p>
         </div>
         <div class="header-links">
           <a class="link-btn" href="/docs" target="_blank" rel="noreferrer">API Docs (/docs)</a>
-          <a class="link-btn" href="http://localhost:5173" target="_blank" rel="noreferrer">Handover App</a>
+          <a class="link-btn" href="http://localhost:5173" target="_blank" rel="noreferrer"
+            >Handover App</a
+          >
         </div>
       </header>
 
       <div class="card">
-        <input id="fileInput" type="file" accept=".docx,.doc,.pdf,.png,.jpg,.jpeg,.txt" class="hidden" />
+        <input
+          id="fileInput"
+          type="file"
+          accept=".docx,.doc,.pdf,.png,.jpg,.jpeg,.txt"
+          class="hidden"
+        />
         <div id="dropzone" class="dropzone">
-          <p><strong>Drop a student document here</strong> or click to browse (.docx, .pdf, images)</p>
+          <p>
+            <strong>Drop a student document here</strong> or click to browse (.docx, .pdf, images)
+          </p>
           <button id="browseBtn" type="button" class="link-btn">Choose File</button>
         </div>
         <div class="controls">
@@ -455,7 +469,8 @@
       function renderResult(data) {
         const pred = data.editPrediction || {};
         const banner = document.getElementById("banner");
-        banner.className = "status-banner " + (pred.isEdited ? (data.riskScore >= 50 ? "danger" : "warn") : "ok");
+        banner.className =
+          "status-banner " + (pred.isEdited ? (data.riskScore >= 50 ? "danger" : "warn") : "ok");
 
         document.getElementById("verdictTitle").textContent =
           pred.prediction === "EDITED" ? "Edited Document Detected" : "Original / Clean Document";
@@ -469,7 +484,9 @@
         lastModEl.className = "metric-val" + (pred.authorMismatch ? " mismatch" : "");
 
         document.getElementById("editTimeVal").textContent =
-          pred.totalEditingTimeMinutes != null ? `${pred.totalEditingTimeMinutes} min(s)` : "Not recorded";
+          pred.totalEditingTimeMinutes != null
+            ? `${pred.totalEditingTimeMinutes} min(s)`
+            : "Not recorded";
         document.getElementById("revRiskVal").textContent =
           `Rev ${pred.revisionCount ?? 1} · ${data.fileSizeHuman || ""}`;
 
@@ -488,7 +505,10 @@
         const signalsList = document.getElementById("signalsList");
         if (signals.length > 0) {
           signalsList.innerHTML = signals
-            .map((s) => `<li><strong>[${escapeHtml(s.category)}] ${escapeHtml(s.signal)}:</strong> ${escapeHtml(s.details)}</li>`)
+            .map(
+              (s) =>
+                `<li><strong>[${escapeHtml(s.category)}] ${escapeHtml(s.signal)}:</strong> ${escapeHtml(s.details)}</li>`,
+            )
             .join("");
           signalsSection.classList.remove("hidden");
         } else {
