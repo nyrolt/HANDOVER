@@ -5,6 +5,7 @@ import { ControllerRequest, ControllerResponse } from "./authController";
 import { VerificationQueueService } from "../../server/services/verificationQueueService";
 import { MarksReconciliationService } from "../../server/services/marksReconciliationService";
 import { NotificationService } from "../../server/services/notificationService";
+import { logger } from "../services/logger";
 import { sql } from "../../server/db/supabase";
 
 export class VerificationController {
@@ -103,8 +104,8 @@ export class VerificationController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Bulk verification failed";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -130,8 +131,8 @@ export class VerificationController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Failed to load queue progress";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -168,8 +169,8 @@ export class VerificationController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Reconciliation scan failed";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -200,8 +201,8 @@ export class VerificationController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Failed to load alerts";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -230,8 +231,8 @@ export class VerificationController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Failed to resolve alert";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -251,8 +252,8 @@ export class VerificationController {
       );
       return res.status(200).json({ success: true, data: notifications });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to get notifications";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -273,8 +274,8 @@ export class VerificationController {
       }
       return res.status(200).json({ success: true });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to update notification";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -291,8 +292,8 @@ export class VerificationController {
       const ok = await NotificationService.markAllAsRead(user.id, user.institutionId);
       return res.status(200).json({ success: ok });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to mark all notifications read";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 }

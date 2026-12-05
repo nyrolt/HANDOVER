@@ -486,5 +486,20 @@ describe("Backend Architecture & Complete Functionalities", () => {
       expect(can(studentUser, "create:section", "section")).toBe(false);
       expect(can(studentUser, "delete:student", "student")).toBe(false);
     });
+
+    it("returns generic 500 error message on unexpected controller failure", async () => {
+      const res = createMockResponse();
+      const origGetDashboard = await import("../services/student");
+      const spy = vi
+        .spyOn(origGetDashboard, "getStudentDashboardData")
+        .mockRejectedValueOnce(new Error("SENSITIVE_DB_CONNECTION_STRING_LEAK"));
+      try {
+        await studentController.getDashboard({ user: studentUser, body: {} }, res);
+        expect(res.statusCode).toBe(500);
+        expect((res.data as { error: string }).error).toBe("Internal server error");
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 });

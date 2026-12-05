@@ -2,6 +2,7 @@ import { db, DomainError } from "../db/database";
 import { getStudentDashboardData } from "../services/student";
 import { AuthorizationError, assertCan } from "../services/permissions";
 import { SubmitGroupProposalSchema } from "../services/validators";
+import { logger } from "../services/logger";
 import { User } from "../models/types";
 import { ControllerRequest, ControllerResponse } from "./authController";
 
@@ -12,8 +13,10 @@ function sendStudentError(res: ControllerResponse, err: unknown, fallbackMessage
   if (err instanceof DomainError) {
     return res.status(err.status).json({ success: false, error: err.message });
   }
-  const msg = err instanceof Error ? err.message : fallbackMessage;
-  return res.status(500).json({ success: false, error: msg });
+  logger.error("Student controller error", err instanceof Error ? err : new Error(String(err)), {
+    fallbackMessage,
+  });
+  return res.status(500).json({ success: false, error: "Internal server error" });
 }
 
 export class StudentController {

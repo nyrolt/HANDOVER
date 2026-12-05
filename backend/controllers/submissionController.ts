@@ -1,3 +1,4 @@
+import { logger } from "../services/logger";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -270,8 +271,8 @@ export class SubmissionController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Submission failed";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -332,8 +333,8 @@ export class SubmissionController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Failed to load submissions";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -427,8 +428,8 @@ export class SubmissionController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Failed to load submission";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -512,8 +513,8 @@ export class SubmissionController {
       streamRes.setHeader("Content-Disposition", `attachment; filename="${safeDownloadName}"`);
       return streamRes.status(200).send(buffer);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "File download error";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -586,8 +587,8 @@ export class SubmissionController {
         },
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "File conversion error";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     } finally {
       if (tempConvertedPath) {
         await fs.promises.unlink(tempConvertedPath).catch(() => {});
@@ -667,8 +668,8 @@ export class SubmissionController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Review submission failed";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 
@@ -920,8 +921,8 @@ export class SubmissionController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const msg = err instanceof Error ? err.message : "Forensics scan failed";
-      return res.status(500).json({ success: false, error: msg });
+      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Internal server error" });
     }
   }
 }
