@@ -179,26 +179,28 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
           )
         `;
 
-        const { batchId, queuedCount } = await VerificationQueueService.enqueueBatch([
-          {
-            id: subId,
-            institutionId: "inst-college-1",
-            sectionId: "sec-seed-cse-a",
-            assignmentId: asgId,
-            studentId: "stud-seed-1",
-            studentName: "Seed Student",
-          },
-        ]);
+        const { batchId, queuedCount } = await VerificationQueueService.enqueueBatch(
+          [
+            {
+              id: subId,
+              institutionId: "inst-college-1",
+              sectionId: "sec-seed-cse-a",
+              assignmentId: asgId,
+              studentId: "stud-seed-1",
+              studentName: "Seed Student",
+            },
+          ],
+          undefined,
+          { autoStart: false },
+        );
         expect(queuedCount).toBe(1);
 
-        let vrRows: Array<{ submission_id: string; overall_status: string }> = [];
-        for (let i = 0; i < 30; i++) {
-          vrRows = await sql<Array<{ submission_id: string; overall_status: string }>>`
-            SELECT submission_id, overall_status FROM public.verification_results WHERE submission_id = ${subId}
-          `;
-          if (vrRows.length > 0) break;
-          await new Promise((r) => setTimeout(r, 250));
-        }
+        const drained = await VerificationQueueService.drainQueueForTests("test-vr-worker");
+        expect(drained).toBeGreaterThanOrEqual(1);
+
+        const vrRows = await sql<Array<{ submission_id: string; overall_status: string }>>`
+          SELECT submission_id, overall_status FROM public.verification_results WHERE submission_id = ${subId}
+        `;
 
         expect(vrRows.length).toBe(1);
         expect(vrRows[0]?.submission_id).toBe(subId);

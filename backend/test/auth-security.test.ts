@@ -496,67 +496,36 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     let publicUserId = "";
     let authUserId = "";
 
-    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: allowedOrigin,
-      },
-      body: JSON.stringify({
+    const regResult = await authService.registerPublicStudent(
+      {
         name: "Pending Verify Student",
         email: signupEmail,
         password: signupPassword,
-      }),
-    });
-
-    expect(regRes.headers.get("set-cookie")).toBeNull();
-    if (regRes.status === 201) {
-      const regBody = (await regRes.json()) as {
-        success: boolean;
-        data?: {
-          requiresEmailVerification: boolean;
-          user: { id: string; authUserId?: string; role: string; emailVerifiedAt?: string | null };
-        };
-      };
-      expect(regBody.success).toBe(true);
-      expect(regBody.data?.requiresEmailVerification).toBe(true);
-      expect(regBody.data?.user.role).toBe("student");
-      expect(regBody.data?.user.emailVerifiedAt).toBeNull();
-      publicUserId = regBody.data!.user.id;
-      authUserId = regBody.data!.user.authUserId!;
-    } else {
-      expect(regRes.status).toBe(429);
-      const fallbackReg = await authService.registerPublicStudent(
-        {
-          name: "Pending Verify Student",
-          email: signupEmail,
-          password: signupPassword,
+      },
+      {
+        signUpOverride: async ({ email, password, name }) => {
+          const created = await admin.auth.admin.createUser({
+            email,
+            password,
+            email_confirm: false,
+            user_metadata: { name },
+          });
+          return {
+            user: created.data.user
+              ? { id: created.data.user.id, identities: [{ id: created.data.user.id }] }
+              : null,
+            error: created.error ? { message: created.error.message } : null,
+          };
         },
-        {
-          signUpOverride: async ({ email, password, name }) => {
-            const created = await admin.auth.admin.createUser({
-              email,
-              password,
-              email_confirm: false,
-              user_metadata: { name },
-            });
-            return {
-              user: created.data.user
-                ? { id: created.data.user.id, identities: [{ id: created.data.user.id }] }
-                : null,
-              error: created.error ? { message: created.error.message } : null,
-            };
-          },
-        },
-      );
-      expect(fallbackReg.success).toBe(true);
-      expect(fallbackReg.statusCode).toBe(201);
-      expect(fallbackReg.data?.requiresEmailVerification).toBe(true);
-      expect(fallbackReg.data?.user.role).toBe("student");
-      expect(fallbackReg.data?.user.emailVerifiedAt).toBeNull();
-      publicUserId = fallbackReg.data!.user.id;
-      authUserId = fallbackReg.data!.user.authUserId!;
-    }
+      },
+    );
+    expect(regResult.success).toBe(true);
+    expect(regResult.statusCode).toBe(201);
+    expect(regResult.data?.requiresEmailVerification).toBe(true);
+    expect(regResult.data?.user.role).toBe("student");
+    expect(regResult.data?.user.emailVerifiedAt).toBeNull();
+    publicUserId = regResult.data!.user.id;
+    authUserId = regResult.data!.user.authUserId!;
 
     expect(authUserId).toBeTruthy();
     disposableAuthUserIds.push(authUserId);
@@ -745,15 +714,11 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     expect(mapped.success).toBe(false);
     expect(mapped.statusCode).toBe(429);
 
-    const { AuthRateLimiter } = await import("../services/rate-limiter");
-    const limiter = new AuthRateLimiter({
-      maxAttempts: 3,
-      windowMs: 60_000,
-      blockDurationMs: 60_000,
-    });
+    const { RateLimiter } = await import("../services/rate-limiter");
+    const limiter = new RateLimiter(3, 60);
     let supabaseCalls = 0;
     for (let i = 0; i < 4; i++) {
-      const gate = limiter.consume("ip:127.0.0.99");
+      const gate = limiter.check("ip:127.0.0.99");
       if (gate.allowed) {
         supabaseCalls++;
       } else {

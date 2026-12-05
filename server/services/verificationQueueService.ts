@@ -35,6 +35,7 @@ export class VerificationQueueService {
       studentName: string;
     }>,
     batchId = `batch_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+    options: { autoStart?: boolean } = {},
   ): Promise<{ batchId: string; queuedCount: number }> {
     let position = 1;
     for (const sub of submissions) {
@@ -81,10 +82,26 @@ export class VerificationQueueService {
       });
     }
 
-    // Trigger queue worker processing in background
-    this.startWorkerPool();
+    // Trigger queue worker processing in background (unless disabled in tests)
+    if (options.autoStart !== false) {
+      this.startWorkerPool();
+    }
 
     return { batchId, queuedCount: submissions.length };
+  }
+
+  /**
+   * Deterministically processes all currently PENDING jobs in-process for tests.
+   */
+  public static async drainQueueForTests(_workerId = "test-worker"): Promise<number> {
+    let processed = 0;
+    while (true) {
+      const job = await this.claimNextPendingJob();
+      if (!job) break;
+      await this.executeJob(job);
+      processed++;
+    }
+    return processed;
   }
 
   /**
@@ -114,9 +131,9 @@ export class VerificationQueueService {
     if (this.isLoopRunning) return;
     this.isLoopRunning = true;
     this.recoverStaleJobs()
-      .catch(() => { })
+      .catch(() => {})
       .finally(() => {
-        this.processNextJobs().catch(() => { });
+        this.processNextJobs().catch(() => {});
       });
   }
 
@@ -135,7 +152,7 @@ export class VerificationQueueService {
           .finally(() => {
             this.activeWorkers--;
             // Recursively process remaining queue
-            this.processNextJobs().catch(() => { });
+            this.processNextJobs().catch(() => {});
           });
       }
     } finally {
@@ -160,7 +177,25 @@ export class VerificationQueueService {
           LIMIT 1
           FOR UPDATE SKIP LOCKED
         )
-        RETURNING *
+        RETURNING
+          id,
+          institution_id AS "institutionId",
+          section_id AS "sectionId",
+          assignment_id AS "assignmentId",
+          submission_id AS "submissionId",
+          student_id AS "studentId",
+          batch_id AS "batchId",
+          status,
+          attempt_count AS "attemptCount",
+          max_attempts AS "maxAttempts",
+          queue_position AS "queuePosition",
+          priority,
+          worker_id AS "workerId",
+          started_at AS "startedAt",
+          completed_at AS "completedAt",
+          error_message AS "errorMessage",
+          created_at AS "createdAt",
+          updated_at AS "updatedAt"
       `;
       return rows && rows.length > 0 && rows[0] ? rows[0] : null;
     } catch (err) {
