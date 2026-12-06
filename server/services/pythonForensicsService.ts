@@ -243,7 +243,13 @@ export class PythonForensicsService {
         body: formData,
       });
 
-      if (!res.ok) return null;
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        console.warn(
+          `[PythonForensicsService] HTTP /api/inspect failed (${res.status}): ${errText.slice(0, 200)}`,
+        );
+        return null;
+      }
       const parsed = (await res.json()) as Partial<PythonForensicsResult>;
 
       return {
