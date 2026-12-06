@@ -29,6 +29,16 @@ export const serverConfig = {
   nodeEnv: process.env["NODE_ENV"] || "development",
   isProduction: process.env["NODE_ENV"] === "production",
   corsOrigins: parseAllowedOrigins(),
+  cookie: {
+    domain: process.env["COOKIE_DOMAIN"]?.trim() || undefined,
+    secure:
+      process.env["COOKIE_SECURE"] !== undefined
+        ? process.env["COOKIE_SECURE"] === "true"
+        : process.env["NODE_ENV"] === "production",
+    sameSite:
+      (process.env["COOKIE_SAMESITE"]?.toLowerCase() as "lax" | "strict" | "none" | undefined) ||
+      "lax",
+  },
   sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
   rateLimits: {
     windowMs: 60 * 1000,
