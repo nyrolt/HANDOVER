@@ -100,4 +100,107 @@ describe("Teacher Scan Python Forensics & Edit Prediction Integration", () => {
     expect(forensicsCheck).toBeDefined();
     expect(forensicsCheck?.passed).toBe(true);
   });
+
+  it("enforces token auth (200/401) and 25MB limit (413) on Teacher Scan HTTP /api/inspect", async () => {
+    const { spawn } = await import("node:child_process");
+    const net = await import("node:net");
+    const crypto = await import("node:crypto");
+
+    const port = await new Promise<number>((resolve, reject) => {
+      const srv = net.createServer();
+      srv.listen(0, "127.0.0.1", () => {
+        const addr = srv.address();
+        const p = typeof addr === "object" && addr ? addr.port : 0;
+        srv.close(() => resolve(p));
+      });
+      srv.on("error", reject);
+    });
+
+    const testToken = crypto.randomBytes(16).toString("hex");
+    const appScript = path.resolve(__dirname, "../../Teacher Scan/app.py");
+    const venvPy = path.resolve(__dirname, "../../Teacher Scan/.venv/Scripts/python.exe");
+    const pyExe = fs.existsSync(venvPy) ? venvPy : "python";
+    const proc = spawn(pyExe, [appScript], {
+      env: {
+        ...process.env,
+        TEACHER_SCAN_PORT: String(port),
+        TEACHER_SCAN_INTERNAL_TOKEN: testToken,
+      },
+      stdio: "ignore",
+    });
+
+    try {
+      let ready = false;
+      for (let i = 0; i < 25; i++) {
+        try {
+          const ping = await fetch(`http://127.0.0.1:${port}/docs`);
+          if (ping.ok) {
+            ready = true;
+            break;
+          }
+        } catch {
+          // wait for uvicorn
+        }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      expect(ready).toBe(true);
+
+      const sampleBytes = await fs.promises.readFile(sampleDocxPath);
+
+      const fdMissing = new FormData();
+      fdMissing.append("file", new Blob([sampleBytes]), "sample.docx");
+      const resMissing = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+        method: "POST",
+        body: fdMissing,
+      });
+      expect(resMissing.status).toBe(401);
+
+      const fdWrong = new FormData();
+      fdWrong.append("file", new Blob([sampleBytes]), "sample.docx");
+      const resWrong = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+        method: "POST",
+        headers: { "X-Teacher-Scan-Token": "wrong-token" },
+        body: fdWrong,
+      });
+      expect(resWrong.status).toBe(401);
+
+      const fdValid = new FormData();
+      fdValid.append("file", new Blob([sampleBytes]), "sample.docx");
+      const resValid = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+        method: "POST",
+        headers: { "X-Teacher-Scan-Token": testToken },
+        body: fdValid,
+      });
+      expect(resValid.status).toBe(200);
+
+      const oversized = Buffer.alloc(25 * 1024 * 1024 + 64, 0x41);
+      const fdBig = new FormData();
+      fdBig.append("file", new Blob([oversized]), "big.txt");
+      const resBig = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+        method: "POST",
+        headers: { "X-Teacher-Scan-Token": testToken },
+        body: fdBig,
+      });
+      expect(resBig.status).toBe(413);
+    } finally {
+      proc.kill("SIGKILL");
+    }
+  }, 20000);
+
+  it("enforces ZIP entry limit (>500 entries) inside inspect_file_data CLI path", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const appScript = path.resolve(__dirname, "../../Teacher Scan/app.py");
+    const venvPy = path.resolve(__dirname, "../../Teacher Scan/.venv/Scripts/python.exe");
+    const pyExe = fs.existsSync(venvPy) ? venvPy : "python";
+    const out = execFileSync(
+      pyExe,
+      [
+        "-c",
+        `import sys, io, zipfile, importlib.util; spec = importlib.util.spec_from_file_location("ts_app", sys.argv[1]); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); buf = io.BytesIO();\nwith zipfile.ZipFile(buf, "w") as zf:\n  for i in range(505): zf.writestr(f"f{i}.txt", b"x")\ntry:\n  mod.inspect_file_data(buf.getvalue(), "many.zip")\n  sys.exit(1)\nexcept ValueError as e:\n  print(str(e))`,
+        appScript,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(out.trim()).toContain("500 entries limit");
+  });
 });

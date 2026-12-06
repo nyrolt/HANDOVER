@@ -2020,7 +2020,18 @@ def scan_ai_signatures(sections: Dict[str, Dict[str, Any]], indicators: List[str
 
 
 def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
+    max_bytes = 25 * 1024 * 1024
+    if len(data) > max_bytes:
+        raise ValueError("File exceeds 25 MB size limit")
+
     ext = Path(filename).suffix.lower()
+    if ext in {".zip", ".docx", ".xlsx", ".pptx"} and zipfile.is_zipfile(io.BytesIO(data)):
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            infos = zf.infolist()
+            if len(infos) > 500:
+                raise ValueError("ZIP archive exceeds 500 entries limit")
+            if sum(i.file_size for i in infos) > 100 * 1024 * 1024:
+                raise ValueError("ZIP uncompressed size exceeds 100 MB limit")
     mime_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
     sections: Dict[str, Dict[str, Any]] = {}
@@ -2239,7 +2250,7 @@ if __name__ == "__main__":
     if HAS_FASTAPI:
         try:
             import uvicorn
-            uvicorn.run(app, host="127.0.0.1", port=8000)
+            uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("TEACHER_SCAN_PORT", "8000")))
         except ImportError:
             print("Uvicorn not installed. Run: pip install uvicorn")
             sys.exit(1)
