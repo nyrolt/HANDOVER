@@ -20,6 +20,7 @@ import hashlib
 import io
 import math
 import mimetypes
+import hmac
 import os
 import re
 import struct
@@ -32,7 +33,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
-    from fastapi import FastAPI, File, HTTPException, UploadFile
+    from fastapi import FastAPI, File, Header, HTTPException, UploadFile
     from fastapi.middleware.cors import CORSMiddleware
     from fastapi.responses import FileResponse, JSONResponse
 
@@ -2182,14 +2183,17 @@ if HAS_FASTAPI:
         return FileResponse(INDEX_HTML)
 
     @app.post("/api/inspect")
-    async def inspect_uploaded_file(request: Request, file: UploadFile = File(...)):
+    async def inspect_uploaded_file(
+        file: UploadFile = File(...),
+        x_teacher_scan_token: Optional[str] = Header(default=None, alias="X-Teacher-Scan-Token"),
+    ):
         expected_token = os.environ.get("TEACHER_SCAN_INTERNAL_TOKEN", "").strip()
         if not expected_token:
             raise HTTPException(
                 status_code=503,
                 detail="Teacher Scan internal token is not configured",
             )
-        provided_token = request.headers.get("X-Teacher-Scan-Token", "").strip()
+        provided_token = (x_teacher_scan_token or "").strip()
         if not provided_token or not hmac.compare_digest(provided_token, expected_token):
             raise HTTPException(status_code=401, detail="Unauthorized Teacher Scan request")
 
