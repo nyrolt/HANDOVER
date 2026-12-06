@@ -66,8 +66,9 @@ export class AuthController {
     if (typeof res.cookie === "function") {
       res.cookie("handover_csrf", csrfToken, {
         httpOnly: false,
-        sameSite: "lax",
-        secure: serverConfig.isProduction,
+        sameSite: serverConfig.cookie.sameSite,
+        secure: serverConfig.cookie.secure,
+        ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
         path: "/",
         maxAge: serverConfig.sessionTtlMs,
       });
@@ -110,15 +111,17 @@ export class AuthController {
       if (typeof res.cookie === "function") {
         res.cookie("handover_session", result.data.sessionToken, {
           httpOnly: true,
-          sameSite: "lax",
-          secure: serverConfig.isProduction,
+          sameSite: serverConfig.cookie.sameSite,
+          secure: serverConfig.cookie.secure,
+          ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
           path: "/",
           maxAge: serverConfig.sessionTtlMs,
         });
         res.cookie("handover_csrf", csrfToken, {
           httpOnly: false,
-          sameSite: "lax",
-          secure: serverConfig.isProduction,
+          sameSite: serverConfig.cookie.sameSite,
+          secure: serverConfig.cookie.secure,
+          ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
           path: "/",
           maxAge: serverConfig.sessionTtlMs,
         });
@@ -188,14 +191,16 @@ export class AuthController {
         res.clearCookie("handover_session", {
           path: "/",
           httpOnly: true,
-          sameSite: "lax",
-          secure: serverConfig.isProduction,
+          sameSite: serverConfig.cookie.sameSite,
+          secure: serverConfig.cookie.secure,
+          ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
         });
         res.clearCookie("handover_csrf", {
           path: "/",
           httpOnly: false,
-          sameSite: "lax",
-          secure: serverConfig.isProduction,
+          sameSite: serverConfig.cookie.sameSite,
+          secure: serverConfig.cookie.secure,
+          ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
         });
       }
 
