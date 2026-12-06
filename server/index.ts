@@ -81,6 +81,10 @@ app.use(
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 app.use(cookieParser());
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 
 // Health Check Endpoint
 app.get("/api/health", (_req, res) => {
@@ -172,6 +176,8 @@ if (process.env["NODE_ENV"] !== "test" && isMainModule()) {
     MarksReconciliationService.startScheduledReconciliation(3600000);
   });
 
+  listener.requestTimeout = 30000;
+
   listener.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code === "EADDRINUSE") {
       logger.error(`Port ${serverConfig.port} is already in use by another active server process.`);
@@ -179,6 +185,16 @@ if (process.env["NODE_ENV"] !== "test" && isMainModule()) {
       logger.error(`Server listener error: ${err.message}`);
     }
   });
+
+  const shutdown = (signal: string) => {
+    logger.info(`Received ${signal}, shutting down gracefully...`);
+    listener.close(() => {
+      process.exit(0);
+    });
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 export default app;
