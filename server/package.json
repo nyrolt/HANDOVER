@@ -6,6 +6,7 @@
     "dev": "tsx watch index.ts",
     "start": "tsx index.ts",
     "seed": "tsx db/seed.ts",
+    "create-admin": "tsx db/createAdmin.ts",
     "test:e2e": "tsx test/e2e-verification.ts",
     "typecheck": "tsc --noEmit"
   },
