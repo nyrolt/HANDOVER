@@ -1,7 +1,9 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
   import.meta.env.VITE_API_URL ||
-  (typeof window !== "undefined" ? "http://localhost:5000" : "http://localhost:5000");
+  (typeof window !== "undefined" && window.location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:5000"
+    : "http://localhost:5000");
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
