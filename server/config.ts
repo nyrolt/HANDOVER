@@ -13,6 +13,17 @@ function parseAllowedOrigins(): string[] {
     .filter(Boolean);
 
   if (parsed.length > 0) {
+    if (process.env["NODE_ENV"] !== "production") {
+      const expanded = new Set(parsed);
+      for (const origin of parsed) {
+        if (origin.includes("://localhost")) {
+          expanded.add(origin.replace("://localhost", "://127.0.0.1"));
+        } else if (origin.includes("://127.0.0.1")) {
+          expanded.add(origin.replace("://127.0.0.1", "://localhost"));
+        }
+      }
+      return Array.from(expanded);
+    }
     return Array.from(new Set(parsed));
   }
 
