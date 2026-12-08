@@ -19,7 +19,11 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminFacultyPage() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, refreshSession } = useAuth();
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
   const [faculty, setFaculty] = useState<FacultyMember[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,24 +77,74 @@ function AdminFacultyPage() {
     await loadFaculty();
   };
 
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoggingIn(true);
+    setLoginError(null);
+    const res = await api.post("/api/auth/login", {
+      email: loginEmail,
+      password: loginPassword,
+      role: "admin",
+    });
+    setLoggingIn(false);
+    if (!res.success) {
+      setLoginError(res.error || "Invalid administrator credentials");
+      return;
+    }
+    await refreshSession();
+  };
+
   if (isLoading) {
     return <div className="p-8 text-sm text-muted-foreground">Checking admin session...</div>;
   }
 
   if (!user || user.role !== "admin") {
     return (
-      <div className="mx-auto max-w-md py-16 px-4 space-y-4 text-center">
-        <ShieldCheck className="mx-auto h-10 w-10 text-muted-foreground" />
-        <h1 className="text-xl font-semibold">Institution Admin Access Required</h1>
-        <p className="text-sm text-muted-foreground">
-          Only authenticated institution administrators can register or assign faculty accounts.
-        </p>
-        <Link
-          to="/auth"
-          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          Sign in as Admin
-        </Link>
+      <div className="mx-auto max-w-md py-16 px-4 space-y-6">
+        <div className="text-center space-y-2">
+          <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
+          <h1 className="text-xl font-semibold">Administrator Sign In</h1>
+          <p className="text-sm text-muted-foreground">
+            Sign in with an institution administrator account to register and manage faculty.
+          </p>
+        </div>
+        <form onSubmit={handleAdminLogin} className="rounded-lg border bg-card p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-medium mb-1">Admin Email</label>
+            <input
+              type="email"
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="admin@institution.edu"
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1">Password</label>
+            <input
+              type="password"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="Password"
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              required
+            />
+          </div>
+          {loginError && <p className="text-sm text-destructive">{loginError}</p>}
+          <button
+            type="submit"
+            disabled={loggingIn}
+            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          >
+            {loggingIn ? "Signing in..." : "Sign In to Admin Portal"}
+          </button>
+        </form>
+        <div className="text-center">
+          <Link to="/auth" className="text-xs text-muted-foreground hover:underline">
+            Back to Faculty / Student Sign In
+          </Link>
+        </div>
       </div>
     );
   }
