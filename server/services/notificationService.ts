@@ -121,14 +121,19 @@ export class NotificationService {
   public static async getNotificationsForUser(
     userId: string,
     institutionId: string,
+    limit = 50,
+    offset = 0,
   ): Promise<NotificationRecord[]> {
+    const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 100);
+    const safeOffset = Math.max(0, Math.trunc(offset));
     const rows = (await sql<NotificationRecord[]>`
       SELECT id, institution_id, recipient_user_id, title, message, type, is_read, link, created_at
       FROM public.notifications
       WHERE institution_id = ${institutionId}
         AND recipient_user_id = ${userId}
       ORDER BY created_at DESC
-      LIMIT 50
+      LIMIT ${safeLimit}
+      OFFSET ${safeOffset}
     `) as NotificationRecord[];
 
     return rows.map((r) => ({
