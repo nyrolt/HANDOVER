@@ -278,21 +278,21 @@ function AuthPage() {
 
             {/* Portal Switcher Pill (Sign-In Only) */}
             {authMode === "signin" ? (
-              <div className="bg-[#EFEFEA] p-1 rounded-full grid grid-cols-2 gap-1 text-xs font-medium">
+              <div className="bg-[#EFEFEA] p-1 rounded-full grid grid-cols-3 gap-1 text-xs font-medium">
                 <button
                   type="button"
                   onClick={() => {
                     setSignInRole("teacher");
                     setSignInError(null);
                   }}
-                  className={`py-2 rounded-full flex items-center justify-center gap-2 transition-all ${
+                  className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all ${
                     signInRole === "teacher"
                       ? "bg-white text-neutral-900 shadow-2xs font-semibold"
                       : "text-neutral-500 hover:text-neutral-900"
                   }`}
                 >
                   <GraduationCap className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Faculty Portal</span>
+                  <span>Faculty</span>
                 </button>
 
                 <button
@@ -301,15 +301,23 @@ function AuthPage() {
                     setSignInRole("student");
                     setSignInError(null);
                   }}
-                  className={`py-2 rounded-full flex items-center justify-center gap-2 transition-all ${
+                  className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all ${
                     signInRole === "student"
                       ? "bg-white text-neutral-900 shadow-2xs font-semibold"
                       : "text-neutral-500 hover:text-neutral-900"
                   }`}
                 >
                   <Users className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Student Portal</span>
+                  <span>Student</span>
                 </button>
+
+                <Link
+                  to="/admin"
+                  className="py-2 rounded-full flex items-center justify-center gap-1.5 transition-all text-neutral-500 hover:text-neutral-900"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Admin</span>
+                </Link>
               </div>
             ) : (
               <div className="bg-white border border-neutral-200/90 rounded-2xl p-3 text-xs text-neutral-600 flex items-start gap-2.5">
