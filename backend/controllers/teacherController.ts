@@ -1,4 +1,6 @@
 import { db, DomainError } from "../db/database";
+import { sql } from "../../server/db/supabase";
+import { z } from "zod";
 import {
   generateSectionMarksCSV,
   getSectionSpreadsheetRows,
@@ -757,6 +759,125 @@ export class TeacherController {
       return res.status(200).json({ success: true, data: result });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to import CSV");
+    }
+  }
+
+  async getRegisteredStudents(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      assertCan(user, "create:student", "student", { institutionId: user.institutionId });
+
+      const rows = await sql<
+        Array<{
+          id: string;
+          name: string;
+          email: string;
+          roll_number: string | null;
+          section_id: string | null;
+          email_verified_at: string | null;
+          created_at: string;
+          enrolled_section_ids: string[] | null;
+        }>
+      >`
+        SELECT
+          u.id,
+          u.name,
+          u.email,
+          u.roll_number,
+          u.section_id,
+          u.email_verified_at,
+          u.created_at,
+          COALESCE(
+            ARRAY_AGG(s.section_id) FILTER (WHERE s.id IS NOT NULL AND s.deleted_at IS NULL),
+            '{}'
+          ) AS enrolled_section_ids
+        FROM public.users u
+        LEFT JOIN public.students s
+          ON (s.user_id = u.id OR LOWER(s.email) = LOWER(u.email))
+          AND s.institution_id = u.institution_id
+        WHERE u.institution_id = ${user.institutionId}
+          AND u.role = 'student'
+        GROUP BY u.id
+        ORDER BY u.created_at DESC
+        LIMIT 100
+      `;
+
+      return res.status(200).json({
+        success: true,
+        data: rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          email: r.email,
+          rollNumber: r.roll_number || "",
+          requestedSectionId: r.section_id || "",
+          emailVerified: Boolean(r.email_verified_at),
+          enrolledSectionIds: r.enrolled_section_ids || [],
+          createdAt: r.created_at,
+        })),
+      });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to load registered students");
+    }
+  }
+
+  async enrollRegisteredStudent(
+    req: ControllerRequest<{ userId: string; rollNumber?: string }>,
+    res: ControllerResponse,
+  ) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const sectionId = req.params?.["sectionId"] || "";
+      const parsed = z
+        .object({
+          userId: z.string().trim().min(1),
+          rollNumber: z.string().trim().max(40).optional(),
+        })
+        .safeParse(req.body);
+      if (!sectionId || !parsed.success) {
+        return res
+          .status(400)
+          .json({ success: false, error: "Section ID and student userId are required" });
+      }
+
+      assertCan(user, "create:student", "student", {
+        institutionId: user.institutionId,
+        sectionId,
+      });
+
+      const [stuUser] = await sql<
+        Array<{ id: string; name: string; email: string; roll_number: string | null }>
+      >`
+        SELECT id, name, email, roll_number
+        FROM public.users
+        WHERE id = ${parsed.data.userId}
+          AND institution_id = ${user.institutionId}
+          AND role = 'student'
+        LIMIT 1
+      `;
+      if (!stuUser) {
+        return res
+          .status(404)
+          .json({ success: false, error: "Registered student account not found" });
+      }
+
+      const rollNumber =
+        parsed.data.rollNumber || stuUser.roll_number || stuUser.id.slice(0, 8).toUpperCase();
+
+      const student = await db.addStudent(
+        {
+          name: stuUser.name,
+          email: stuUser.email,
+          rollNumber,
+          sectionId,
+        },
+        user,
+      );
+
+      return res.status(201).json({ success: true, data: student });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to enroll registered student");
     }
   }
 }

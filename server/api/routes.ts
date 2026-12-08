@@ -560,4 +560,22 @@ export const apiRoutes: RouteDefinition[] = [
     middlewares: [authenticate, requireRole("admin"), csrfProtection],
     handler: (req, res) => adminController.provisionFaculty(req, res),
   },
+
+  // --- TEACHER REGISTERED-STUDENT SYNC ROUTES ---
+  {
+    method: "GET",
+    path: "/api/teacher/registered-students",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => teacherController.getRegisteredStudents(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/teacher/sections/:sectionId/enroll-user",
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    handler: (req, res) =>
+      teacherController.enrollRegisteredStudent(
+        req as ControllerRequest<{ userId: string; rollNumber?: string }>,
+        res,
+      ),
+  },
 ];

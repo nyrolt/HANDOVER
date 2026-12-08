@@ -10,9 +10,11 @@ import {
   FileSpreadsheet,
   AlertCircle,
   CheckCircle2,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { api } from "@/services/api";
 import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
 import { AsciiGlitchRipple } from "@/components/ui/ascii-glitch-ripple";
 import { exportToCSV, type SpreadsheetRow } from "@/services/teacher";
@@ -58,6 +60,56 @@ export function StudentSpreadsheet({
 
   // Delete modal
   const [deletingStudentId, setDeletingStudentId] = useState<string | null>(null);
+
+  // Sync Registered Students modal
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [registeredStudents, setRegisteredStudents] = useState<
+    Array<{
+      id: string;
+      name: string;
+      email: string;
+      rollNumber: string;
+      requestedSectionId: string;
+      emailVerified: boolean;
+      enrolledSectionIds: string[];
+    }>
+  >([]);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [enrollingUserId, setEnrollingUserId] = useState<string | null>(null);
+
+  const openSyncModal = async () => {
+    setSyncModalOpen(true);
+    setSyncLoading(true);
+    setSyncError(null);
+    const res = await api.get<typeof registeredStudents>("/api/teacher/registered-students");
+    if (!res.success) {
+      setSyncError(res.error || "Failed to load registered students");
+    } else {
+      setRegisteredStudents(res.data || []);
+    }
+    setSyncLoading(false);
+  };
+
+  const handleEnrollRegistered = async (userId: string, rollNumber: string) => {
+    if (!selectedSectionId) {
+      setSyncError("Select a class section first.");
+      return;
+    }
+    setEnrollingUserId(userId);
+    setSyncError(null);
+    const res = await api.post(`/api/teacher/sections/${selectedSectionId}/enroll-user`, {
+      userId,
+      rollNumber: rollNumber || undefined,
+    });
+    setEnrollingUserId(null);
+    if (!res.success) {
+      setSyncError(res.error || "Failed to enroll student");
+      return;
+    }
+    notifyDataChanged();
+    await openSyncModal();
+  };
 
   // Import CSV state
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -435,6 +487,17 @@ export function StudentSpreadsheet({
           >
             <Upload className="w-3.5 h-3.5 text-slate-500" />
             <span className="hidden sm:inline">Import</span>
+          </Button>
+
+          {/* Sync Registered Students */}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void openSyncModal()}
+            className="text-xs gap-1.5 h-8 rounded-md font-medium px-3 border-slate-200"
+          >
+            <Users className="w-3.5 h-3.5" />
+            Sync Registered
           </Button>
 
           {/* Add Student */}
@@ -921,6 +984,80 @@ export function StudentSpreadsheet({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {syncModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Registered Student Accounts
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Add students who created accounts directly into the selected section without
+                  re-typing their details.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSyncModalOpen(false)}
+                className="text-xs h-8"
+              >
+                Close
+              </Button>
+            </div>
+            {syncError && <p className="text-xs text-red-600">{syncError}</p>}
+            {syncLoading ? (
+              <p className="text-xs text-slate-500">Loading registered students...</p>
+            ) : registeredStudents.length === 0 ? (
+              <p className="text-xs text-slate-500">No registered student accounts found.</p>
+            ) : (
+              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                {registeredStudents.map((stu) => {
+                  const alreadyInSection =
+                    Boolean(selectedSectionId) &&
+                    stu.enrolledSectionIds.includes(selectedSectionId);
+                  return (
+                    <div
+                      key={stu.id}
+                      className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div>
+                        <p className="font-medium text-slate-900">
+                          {stu.name}{" "}
+                          {stu.rollNumber ? (
+                            <span className="text-slate-500">({stu.rollNumber})</span>
+                          ) : null}
+                        </p>
+                        <p className="text-slate-500">
+                          {stu.email} · {stu.emailVerified ? "Verified" : "Pending verification"}
+                        </p>
+                      </div>
+                      {alreadyInSection ? (
+                        <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-700 font-medium">
+                          Enrolled
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={enrollingUserId === stu.id || !selectedSectionId}
+                          onClick={() => void handleEnrollRegistered(stu.id, stu.rollNumber)}
+                          className="h-7 text-xs bg-slate-900 text-white hover:bg-slate-800"
+                        >
+                          {enrollingUserId === stu.id ? "Adding..." : "Add to Section"}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
