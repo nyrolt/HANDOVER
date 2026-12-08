@@ -405,7 +405,13 @@ export class SubmissionController {
       `;
 
       let forensicData = null;
-      if (submission.storage_path && fs.existsSync(submission.storage_path)) {
+      if (
+        submission.storage_path &&
+        (await fs.promises.access(submission.storage_path).then(
+          () => true,
+          () => false,
+        ))
+      ) {
         try {
           forensicData = await PythonForensicsService.scanFile(
             submission.storage_path,
@@ -496,7 +502,12 @@ export class SubmissionController {
       if (!resolvedPath.startsWith(storageRoot + path.sep)) {
         return res.status(403).json({ success: false, error: "Invalid storage path" });
       }
-      if (!fs.existsSync(resolvedPath)) {
+      if (
+        !(await fs.promises.access(resolvedPath).then(
+          () => true,
+          () => false,
+        ))
+      ) {
         return res.status(404).json({ success: false, error: "File removed or missing on disk" });
       }
 
@@ -902,7 +913,13 @@ export class SubmissionController {
 
       const submission = await this.loadAuthorizedSubmission(id, user);
 
-      if (!submission.storage_path || !fs.existsSync(submission.storage_path)) {
+      if (
+        !submission.storage_path ||
+        !(await fs.promises.access(submission.storage_path).then(
+          () => true,
+          () => false,
+        ))
+      ) {
         return res.status(404).json({
           success: false,
           error: "Submission storage file not found on disk.",

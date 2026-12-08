@@ -80,7 +80,7 @@ app.use(
 );
 
 const defaultJsonParser = express.json({ limit: "1mb" });
-const largeJsonParser = express.json({ limit: "50mb" });
+const largeJsonParser = express.json({ limit: "35mb" });
 app.use((req, res, next) => {
   const isLargeRoute =
     req.path.startsWith("/api/submissions") ||
@@ -104,6 +104,7 @@ app.use((req, res, next) => {
       if (err || res.headersSent) {
         return origJson(body);
       }
+      res.removeHeader("Content-Length");
       res.setHeader("Content-Encoding", "gzip");
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Vary", "Accept-Encoding");
