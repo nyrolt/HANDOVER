@@ -1,0 +1,132 @@
+import { AuthorizationError } from "../services/permissions";
+import { MarketplaceService } from "../services/marketplaceService";
+import { logger } from "../services/logger";
+import type { User } from "../models/types";
+
+interface ControllerRequest {
+  user?: User;
+  query?: Record<string, string | undefined>;
+  params?: Record<string, string | undefined>;
+  body?: unknown;
+}
+
+interface ControllerResponse {
+  status(code: number): ControllerResponse;
+  json(data: unknown): void;
+  send?(data: unknown): void;
+  setHeader?(name: string, value: string): void;
+}
+
+export class MarketplaceController {
+  private handleError(err: unknown, res: ControllerResponse, fallback: string) {
+    if (err instanceof AuthorizationError) {
+      return res.status(err.status).json({ success: false, error: err.message });
+    }
+    if (err instanceof Error && err.name === "ZodError") {
+      return res.status(400).json({ success: false, error: "Invalid marketplace input" });
+    }
+    logger.error(fallback, err instanceof Error ? err : new Error(String(err)));
+    return res.status(500).json({ success: false, error: fallback });
+  }
+
+  async list(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const query = (req.query || {}) as Record<string, string | undefined>;
+      const listingType =
+        query.type === "FOR_SALE" || query.type === "WANTED" ? query.type : undefined;
+      const limit = query.limit ? Number(query.limit) : undefined;
+      const offset = query.offset ? Number(query.offset) : undefined;
+
+      const listings = await MarketplaceService.listListings(user, {
+        listingType,
+        category: query.category,
+        search: query.search,
+        limit: Number.isFinite(limit) ? limit : undefined,
+        offset: Number.isFinite(offset) ? offset : undefined,
+      });
+
+      return res.status(200).json({ success: true, data: listings });
+    } catch (err) {
+      return this.handleError(err, res, "Failed to load marketplace listings");
+    }
+  }
+
+  async create(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const created = await MarketplaceService.createListing(user, req.body);
+      return res.status(201).json({ success: true, data: created });
+    } catch (err) {
+      return this.handleError(err, res, "Failed to create marketplace listing");
+    }
+  }
+
+  async update(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const id = req.params?.id;
+      if (!id) {
+        return res.status(400).json({ success: false, error: "Listing ID required" });
+      }
+      const updated = await MarketplaceService.updateListing(user, id, req.body);
+      if (!updated) {
+        return res.status(404).json({ success: false, error: "Listing not found" });
+      }
+      return res.status(200).json({ success: true, data: updated });
+    } catch (err) {
+      return this.handleError(err, res, "Failed to update marketplace listing");
+    }
+  }
+
+  async remove(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const id = req.params?.id;
+      if (!id) {
+        return res.status(400).json({ success: false, error: "Listing ID required" });
+      }
+      const deleted = await MarketplaceService.deleteListing(user, id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: "Listing not found" });
+      }
+      return res.status(200).json({ success: true });
+    } catch (err) {
+      return this.handleError(err, res, "Failed to delete marketplace listing");
+    }
+  }
+
+  async inquire(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const id = req.params?.id;
+      if (!id) {
+        return res.status(400).json({ success: false, error: "Listing ID required" });
+      }
+      const inquiry = await MarketplaceService.createInquiry(user, id, req.body);
+      if (!inquiry) {
+        return res.status(404).json({ success: false, error: "Listing not found" });
+      }
+      return res.status(201).json({ success: true, data: inquiry });
+    } catch (err) {
+      return this.handleError(err, res, "Failed to send marketplace inquiry");
+    }
+  }
+}
+
+export const marketplaceController = new MarketplaceController();

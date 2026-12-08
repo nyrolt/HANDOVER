@@ -4,6 +4,7 @@ import { studentController } from "../../backend/controllers/studentController";
 import { marksController } from "../../backend/controllers/marksController";
 import { submissionController } from "../../backend/controllers/submissionController";
 import { verificationController } from "../../backend/controllers/verificationController";
+import { marketplaceController } from "../../backend/controllers/marketplaceController";
 import { authenticate, requireRole, NextFunction } from "../../backend/middleware/authMiddleware";
 import { RateLimiter } from "../../backend/services/rate-limiter";
 import { csrfProtection } from "../middleware/csrf";
@@ -511,5 +512,37 @@ export const apiRoutes: RouteDefinition[] = [
     path: "/api/notifications/read-all",
     middlewares: [authenticate, csrfProtection],
     handler: (req, res) => verificationController.markAllNotificationsRead(req, res),
+  },
+
+  // --- STUDENT MARKETPLACE ROUTES (strictly student-only, oblivious to teachers) ---
+  {
+    method: "GET",
+    path: "/api/student/marketplace",
+    middlewares: [authenticate, requireRole("student")],
+    handler: (req, res) => marketplaceController.list(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/student/marketplace",
+    middlewares: [authenticate, requireRole("student"), csrfProtection],
+    handler: (req, res) => marketplaceController.create(req, res),
+  },
+  {
+    method: "PATCH",
+    path: "/api/student/marketplace/:id",
+    middlewares: [authenticate, requireRole("student"), csrfProtection],
+    handler: (req, res) => marketplaceController.update(req, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/student/marketplace/:id",
+    middlewares: [authenticate, requireRole("student"), csrfProtection],
+    handler: (req, res) => marketplaceController.remove(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/student/marketplace/:id/inquire",
+    middlewares: [authenticate, requireRole("student"), csrfProtection],
+    handler: (req, res) => marketplaceController.inquire(req, res),
   },
 ];

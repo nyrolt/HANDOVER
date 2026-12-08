@@ -31,7 +31,12 @@ export type PermissionAction =
   | "review:submission"
   | "reconcile:marks"
   | "read:notification"
-  | "update:notification";
+  | "update:notification"
+  | "read:marketplace"
+  | "create:marketplace"
+  | "update:marketplace"
+  | "delete:marketplace"
+  | "inquire:marketplace";
 
 export type PermissionResource =
   | "section"
@@ -43,7 +48,8 @@ export type PermissionResource =
   | "announcement"
   | "submission"
   | "verification"
-  | "notification";
+  | "notification"
+  | "marketplaceListing";
 
 export interface PermissionContext {
   institutionId?: string | undefined;
@@ -180,6 +186,18 @@ export function can(
       case "read:notification":
       case "update:notification":
         return true;
+
+      case "read:marketplace":
+      case "create:marketplace":
+      case "inquire:marketplace":
+        return resource === "marketplaceListing";
+
+      case "update:marketplace":
+      case "delete:marketplace":
+        return (
+          resource === "marketplaceListing" &&
+          Boolean(context?.targetUserId && context.targetUserId === user.id)
+        );
 
       case "verify:submission":
       case "review:submission":
