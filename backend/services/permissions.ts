@@ -36,7 +36,8 @@ export type PermissionAction =
   | "create:marketplace"
   | "update:marketplace"
   | "delete:marketplace"
-  | "inquire:marketplace";
+  | "inquire:marketplace"
+  | "manage:faculty";
 
 export type PermissionResource =
   | "section"
@@ -49,7 +50,8 @@ export type PermissionResource =
   | "submission"
   | "verification"
   | "notification"
-  | "marketplaceListing";
+  | "marketplaceListing"
+  | "faculty";
 
 export interface PermissionContext {
   institutionId?: string | undefined;

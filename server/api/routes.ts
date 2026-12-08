@@ -5,6 +5,7 @@ import { marksController } from "../../backend/controllers/marksController";
 import { submissionController } from "../../backend/controllers/submissionController";
 import { verificationController } from "../../backend/controllers/verificationController";
 import { marketplaceController } from "../../backend/controllers/marketplaceController";
+import { adminController } from "../../backend/controllers/adminController";
 import { authenticate, requireRole, NextFunction } from "../../backend/middleware/authMiddleware";
 import { RateLimiter } from "../../backend/services/rate-limiter";
 import { csrfProtection } from "../middleware/csrf";
@@ -544,5 +545,19 @@ export const apiRoutes: RouteDefinition[] = [
     path: "/api/student/marketplace/:id/inquire",
     middlewares: [authenticate, requireRole("student"), csrfProtection],
     handler: (req, res) => marketplaceController.inquire(req, res),
+  },
+
+  // --- ADMIN FACULTY MANAGEMENT ROUTES ---
+  {
+    method: "GET",
+    path: "/api/admin/faculty",
+    middlewares: [authenticate, requireRole("admin")],
+    handler: (req, res) => adminController.listFaculty(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/admin/faculty",
+    middlewares: [authenticate, requireRole("admin"), csrfProtection],
+    handler: (req, res) => adminController.provisionFaculty(req, res),
   },
 ];
