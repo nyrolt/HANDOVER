@@ -123,7 +123,7 @@ export class NotificationService {
     institutionId: string,
   ): Promise<NotificationRecord[]> {
     const rows = (await sql<NotificationRecord[]>`
-      SELECT *
+      SELECT id, institution_id, recipient_user_id, title, message, type, is_read, link, created_at
       FROM public.notifications
       WHERE institution_id = ${institutionId}
         AND recipient_user_id = ${userId}

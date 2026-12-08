@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import zlib from "zlib";
 import { serverConfig } from "./config";
 import { apiRoutes } from "./api/routes";
 import { errorHandler } from "./middleware/errorHandler";
@@ -78,8 +79,40 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ limit: "50mb", extended: true }));
+const defaultJsonParser = express.json({ limit: "1mb" });
+const largeJsonParser = express.json({ limit: "50mb" });
+app.use((req, res, next) => {
+  const isLargeRoute =
+    req.path.startsWith("/api/submissions") ||
+    req.path.includes("/import") ||
+    req.path.includes("/upload");
+  return (isLargeRoute ? largeJsonParser : defaultJsonParser)(req, res, next);
+});
+app.use(express.urlencoded({ limit: "1mb", extended: true }));
+app.use((req, res, next) => {
+  const acceptEncoding = req.headers["accept-encoding"] || "";
+  if (!acceptEncoding.includes("gzip")) {
+    return next();
+  }
+  const origJson = res.json.bind(res);
+  res.json = ((body: unknown) => {
+    const payload = JSON.stringify(body);
+    if (payload.length < 1024) {
+      return origJson(body);
+    }
+    zlib.gzip(Buffer.from(payload, "utf8"), (err, compressed) => {
+      if (err || res.headersSent) {
+        return origJson(body);
+      }
+      res.setHeader("Content-Encoding", "gzip");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Vary", "Accept-Encoding");
+      res.send(compressed);
+    });
+    return res;
+  }) as typeof res.json;
+  next();
+});
 app.use(cookieParser());
 app.use("/api", (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");

@@ -227,7 +227,7 @@ export class VerificationQueueService {
       try {
         const subRows = await sql<
           DbSubmissionRow[]
-        >`SELECT * FROM assignment_submissions WHERE id = ${job.submissionId}`;
+        >`SELECT id, student_id, student_name, storage_path, original_filename, file_mime_type, file_size, checksum_sha256, created_at FROM assignment_submissions WHERE id = ${job.submissionId}`;
         if (subRows && subRows.length > 0 && subRows[0]) submission = subRows[0];
       } catch {
         // Query fallback
@@ -252,7 +252,7 @@ export class VerificationQueueService {
       try {
         const assignRows = await sql<
           DbAssignmentRow[]
-        >`SELECT * FROM assignments WHERE id = ${job.assignmentId}`;
+        >`SELECT id, title, deadline, allowed_formats FROM assignments WHERE id = ${job.assignmentId}`;
         if (assignRows && assignRows.length > 0 && assignRows[0]) assignment = assignRows[0];
       } catch {
         // Fallback to default assignment constraints

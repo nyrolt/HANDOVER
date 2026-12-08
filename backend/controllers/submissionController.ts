@@ -398,7 +398,8 @@ export class SubmissionController {
       const submission = await this.loadAuthorizedSubmission(id, user);
 
       const files = await sql`
-        SELECT * FROM public.submission_files
+        SELECT id, submission_id, original_filename, stored_filename, file_mime_type, file_size, checksum_sha256, created_at
+        FROM public.submission_files
         WHERE submission_id = ${id}
         ORDER BY created_at ASC
       `;

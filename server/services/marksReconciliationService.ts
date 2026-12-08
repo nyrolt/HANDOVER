@@ -90,7 +90,8 @@ export class MarksReconciliationService {
         totalMissingMarks++;
 
         const existing = await sql<MarksReconciliationAlert[]>`
-          SELECT * FROM public.marks_reconciliation_alerts
+          SELECT id, institution_id, section_id, assignment_id, student_id, submission_id, status, resolved_at, created_at, updated_at
+          FROM public.marks_reconciliation_alerts
           WHERE submission_id = ${row.submission_id}
         `;
 
