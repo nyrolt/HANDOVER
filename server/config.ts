@@ -59,4 +59,11 @@ export const serverConfig = {
     process.env["DEFAULT_INSTITUTION_ID"] ||
     process.env["VITE_DEFAULT_INSTITUTION_ID"] ||
     "inst-college-1",
+  signup: {
+    allowedDomains: (process.env["ALLOWED_SIGNUP_DOMAINS"] || "")
+      .split(",")
+      .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+      .filter(Boolean),
+    requireEnrolledRoster: process.env["REQUIRE_ENROLLED_STUDENT_SIGNUP"] === "true",
+  },
 };

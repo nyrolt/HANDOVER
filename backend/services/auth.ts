@@ -187,6 +187,38 @@ class AuthService {
 
     const { name, email, password, rollNumber, sectionId } = parsed.data;
 
+    const allowedDomains = (process.env["ALLOWED_SIGNUP_DOMAINS"] || "")
+      .split(",")
+      .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+      .filter(Boolean);
+    if (allowedDomains.length > 0) {
+      const emailDomain = email.split("@")[1]?.toLowerCase() || "";
+      if (!allowedDomains.includes(emailDomain)) {
+        return {
+          success: false,
+          statusCode: 403,
+          error: "Registration is restricted to approved institutional email domains",
+        };
+      }
+    }
+
+    if (process.env["REQUIRE_ENROLLED_STUDENT_SIGNUP"] === "true") {
+      const enrolled = (await sql<Array<{ id: string }>>`
+        SELECT id FROM public.students
+        WHERE institution_id = ${serverConfig.institutionId}
+          AND LOWER(email) = LOWER(${email})
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as Array<{ id: string }>;
+      if (enrolled.length === 0) {
+        return {
+          success: false,
+          statusCode: 403,
+          error: "Your email is not on an enrolled class roster. Contact your faculty.",
+        };
+      }
+    }
+
     const existingUsers = (await sql<Array<{ id: string }>>`
       SELECT id FROM public.users WHERE LOWER(email) = LOWER(${email}) LIMIT 1
     `) as Array<{ id: string }>;

@@ -772,4 +772,34 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     expect(res.headers.get("permissions-policy")).toBe("camera=(), microphone=(), geolocation=()");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
+
+  it("enforces ALLOWED_SIGNUP_DOMAINS and REQUIRE_ENROLLED_STUDENT_SIGNUP when configured", async () => {
+    const prevDomains = process.env["ALLOWED_SIGNUP_DOMAINS"];
+    const prevRoster = process.env["REQUIRE_ENROLLED_STUDENT_SIGNUP"];
+    try {
+      process.env["ALLOWED_SIGNUP_DOMAINS"] = "centurionuniv.edu.in";
+      const domainBlocked = await authService.registerPublicStudent({
+        name: "Outside User",
+        email: "outsider@gmail.com",
+        password: "ValidPassword@2026",
+      });
+      expect(domainBlocked.success).toBe(false);
+      expect(domainBlocked.statusCode).toBe(403);
+
+      delete process.env["ALLOWED_SIGNUP_DOMAINS"];
+      process.env["REQUIRE_ENROLLED_STUDENT_SIGNUP"] = "true";
+      const rosterBlocked = await authService.registerPublicStudent({
+        name: "Unenrolled Student",
+        email: `unenrolled-${crypto.randomUUID().slice(0, 8)}@centurionuniv.edu.in`,
+        password: "ValidPassword@2026",
+      });
+      expect(rosterBlocked.success).toBe(false);
+      expect(rosterBlocked.statusCode).toBe(403);
+    } finally {
+      if (prevDomains === undefined) delete process.env["ALLOWED_SIGNUP_DOMAINS"];
+      else process.env["ALLOWED_SIGNUP_DOMAINS"] = prevDomains;
+      if (prevRoster === undefined) delete process.env["REQUIRE_ENROLLED_STUDENT_SIGNUP"];
+      else process.env["REQUIRE_ENROLLED_STUDENT_SIGNUP"] = prevRoster;
+    }
+  });
 });
