@@ -5,6 +5,17 @@ import { authService } from "../services/auth";
 import { AuditLogService } from "../services/auditLogService";
 import { logger } from "../services/logger";
 import { authRateLimiter, RateLimiter } from "../services/rate-limiter";
+import { PersistentRateLimiter } from "../services/persistentRateLimiter";
+
+const DAILY_LOGIN_WINDOW_SECONDS = 24 * 60 * 60;
+const dailyAccountLoginLimiter = new PersistentRateLimiter(
+  parseInt(process.env["LOGIN_MAX_ATTEMPTS_PER_DAY"] || "3", 10),
+  DAILY_LOGIN_WINDOW_SECONDS,
+);
+const dailyIpLoginLimiter = new PersistentRateLimiter(
+  parseInt(process.env["LOGIN_MAX_ATTEMPTS_PER_DAY"] || "3", 10),
+  DAILY_LOGIN_WINDOW_SECONDS,
+);
 
 export interface ControllerRequest<T = unknown> {
   user?: User;
@@ -25,6 +36,7 @@ export interface ControllerResponse<T = unknown> {
   json: (data: { success: boolean; data?: T; error?: string }) => void;
   cookie?: (name: string, val: string, options: Record<string, unknown>) => unknown;
   clearCookie?: (name: string, options?: Record<string, unknown>) => unknown;
+  setHeader?: (name: string, value: string) => unknown;
 }
 
 const ipAuthLimiter = new RateLimiter(30, 15 * 60);
@@ -91,11 +103,39 @@ export class AuthController {
       const ipCheck = ipAuthLimiter.check(ipKey);
       const accountCheck = authRateLimiter.check(accountKey);
       if (!ipCheck.allowed || !accountCheck.allowed) {
+        const retryAfter = Math.max(ipCheck.resetSeconds || 60, accountCheck.resetSeconds || 60);
+        res.setHeader?.("Retry-After", String(retryAfter));
         logger.warn("Auth login rate limit exceeded", { clientIp });
         return res.status(429).json({
           success: false,
           error: "Too many login attempts. Please wait and try again.",
         });
+      }
+
+      const enforceDaily =
+        serverConfig.isProduction || process.env["ENFORCE_DAILY_LOGIN_LIMIT"] === "true";
+      if (enforceDaily) {
+        const dailyAccKey = `daily-login:acct:${rawEmail || "anonymous"}`;
+        const dailyIpKey = `daily-login:ip:${clientIp}`;
+        const [dailyAcc, dailyIp] = await Promise.all([
+          dailyAccountLoginLimiter.check(dailyAccKey),
+          dailyIpLoginLimiter.check(dailyIpKey),
+        ]);
+        if (!dailyAcc.allowed || !dailyIp.allowed) {
+          const retryAfter = Math.max(dailyAcc.resetSeconds, dailyIp.resetSeconds);
+          res.setHeader?.("Retry-After", String(retryAfter));
+          void AuditLogService.record({
+            action: "auth.login.daily_lockout",
+            resourceType: "session",
+            outcome: "DENIED",
+            ipAddress: clientIp,
+            metadata: { email: rawEmail || "unknown", retryAfterSeconds: retryAfter },
+          });
+          return res.status(429).json({
+            success: false,
+            error: `Daily login attempt limit (3/day) exceeded. Please try again in ${Math.ceil(retryAfter / 3600)} hour(s).`,
+          });
+        }
       }
 
       const result = await authService.loginWithPassword(req.body);

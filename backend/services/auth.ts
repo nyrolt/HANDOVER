@@ -4,6 +4,7 @@ import { serverConfig } from "../../server/config";
 import { createSupabaseAuthClient, getSupabaseAdmin, sql } from "../../server/db/supabase";
 import { logger } from "./logger";
 import { LoginSchema, RegisterSchema } from "./validators";
+import { TokenBlacklistService } from "./tokenBlacklist";
 
 export interface AuthResult<T = unknown> {
   success: boolean;
@@ -580,6 +581,10 @@ class AuthService {
       return null;
     }
 
+    if (await TokenBlacklistService.isTokenBlacklisted(trimmed)) {
+      return null;
+    }
+
     const tokenHash = hashSessionToken(trimmed);
 
     const rows = (await sql<DbSessionRow[]>`
@@ -643,6 +648,10 @@ class AuthService {
     }
 
     const tokenHash = hashSessionToken(rawToken.trim());
+    await TokenBlacklistService.revokeToken(rawToken.trim(), {
+      reason: "logout",
+      ttlSeconds: Math.ceil(serverConfig.sessionTtlMs / 1000),
+    });
     await sql`
       UPDATE public.user_sessions
       SET revoked_at = NOW()

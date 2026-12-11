@@ -1,0 +1,97 @@
+/* Executive Monochrome Design System
+ * Dominant: #FFFFFF (white) + #000000 (black)
+ * Balanced Accents: rgb(134, 83, 140) (plum) + rgb(246, 220, 58) (gold)
+ * Ghost Layers: rgba(0, 0, 0, 0)
+ */
+:root {
+  --exec-white: #ffffff;
+  --exec-black: #000000;
+  --exec-plum: rgb(134, 83, 140);
+  --exec-gold: rgb(246, 220, 58);
+  --exec-ghost: rgba(0, 0, 0, 0);
+}
+
+.exec-canvas {
+  background-color: var(--exec-white);
+  color: var(--exec-black);
+}
+
+.exec-header {
+  background-color: var(--exec-black);
+  color: var(--exec-white);
+  border-bottom: 3px solid var(--exec-plum);
+}
+
+.exec-accent-bar {
+  height: 3px;
+  background: linear-gradient(90deg, var(--exec-plum) 0%, var(--exec-gold) 100%);
+}
+
+.exec-card {
+  background-color: var(--exec-white);
+  color: var(--exec-black);
+  border: 1.5px solid var(--exec-black);
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.exec-card:hover {
+  border-color: var(--exec-plum);
+}
+
+.exec-btn-primary {
+  background-color: var(--exec-gold);
+  color: var(--exec-black);
+  border: 1.5px solid var(--exec-black);
+  font-weight: 600;
+  transition: filter 150ms ease, transform 120ms ease;
+}
+
+.exec-btn-primary:hover:not(:disabled) {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+.exec-btn-primary:focus-visible,
+.exec-input:focus-visible {
+  outline: 2.5px solid var(--exec-gold);
+  outline-offset: 2px;
+}
+
+.exec-btn-secondary {
+  background-color: var(--exec-plum);
+  color: var(--exec-white);
+  border: 1.5px solid var(--exec-plum);
+  font-weight: 600;
+  transition: opacity 150ms ease;
+}
+
+.exec-btn-secondary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.exec-btn-ghost {
+  background-color: var(--exec-ghost);
+  color: var(--exec-black);
+  border: 1px solid var(--exec-black);
+}
+
+.exec-input {
+  background-color: var(--exec-ghost);
+  color: var(--exec-black);
+  border: 1.5px solid var(--exec-black);
+}
+
+.exec-nav-active {
+  background-color: var(--exec-plum);
+  color: var(--exec-white);
+}
+
+.exec-badge-gold {
+  background-color: var(--exec-gold);
+  color: var(--exec-black);
+}
+
+.exec-badge-plum {
+  background-color: var(--exec-plum);
+  color: var(--exec-white);
+}

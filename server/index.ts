@@ -5,6 +5,7 @@ import zlib from "zlib";
 import { serverConfig } from "./config";
 import { apiRoutes } from "./api/routes";
 import { errorHandler } from "./middleware/errorHandler";
+import { fivePhaseFirewall } from "./middleware/firewall";
 import { logger } from "../backend/services/logger";
 import { VerificationQueueService } from "./services/verificationQueueService";
 import { MarksReconciliationService } from "./services/marksReconciliationService";
@@ -81,7 +82,9 @@ app.use(
 
 const defaultJsonParser = express.json({ limit: "1mb" });
 const marketplaceJsonParser = express.json({ limit: "8mb" });
+const scannerJsonParser = express.json({ limit: "15mb" });
 const largeJsonParser = express.json({ limit: "35mb" });
+app.disable("x-powered-by");
 app.use((req, res, next) => {
   if (
     req.path.startsWith("/api/submissions") ||
@@ -90,11 +93,15 @@ app.use((req, res, next) => {
   ) {
     return largeJsonParser(req, res, next);
   }
+  if (req.path.startsWith("/api/scanner")) {
+    return scannerJsonParser(req, res, next);
+  }
   if (req.path.startsWith("/api/student/marketplace")) {
     return marketplaceJsonParser(req, res, next);
   }
   return defaultJsonParser(req, res, next);
 });
+app.use(fivePhaseFirewall);
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
 app.use((req, res, next) => {
   const acceptEncoding = req.headers["accept-encoding"] || "";

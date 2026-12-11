@@ -6,6 +6,7 @@ import { submissionController } from "../../backend/controllers/submissionContro
 import { verificationController } from "../../backend/controllers/verificationController";
 import { marketplaceController } from "../../backend/controllers/marketplaceController";
 import { adminController } from "../../backend/controllers/adminController";
+import { subjectScannerController } from "../../backend/controllers/subjectScannerController";
 import { authenticate, requireRole, NextFunction } from "../../backend/middleware/authMiddleware";
 import { RateLimiter } from "../../backend/services/rate-limiter";
 import { PersistentRateLimiter } from "../../backend/services/persistentRateLimiter";
@@ -622,5 +623,31 @@ export const apiRoutes: RouteDefinition[] = [
         req as ControllerRequest<{ userId: string; rollNumber?: string }>,
         res,
       ),
+  },
+
+  // --- SUBJECT-ISOLATED AI DOCUMENT SCANNER ROUTES ---
+  {
+    method: "GET",
+    path: "/api/scanner/subjects",
+    middlewares: [authenticate],
+    handler: (req, res) => subjectScannerController.listSubjects(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/scanner/subjects",
+    middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
+    handler: (req, res) => subjectScannerController.createSubject(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/scanner/subjects/:subjectId/documents",
+    middlewares: [authenticate],
+    handler: (req, res) => subjectScannerController.listDocuments(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/scanner/subjects/:subjectId/scan",
+    middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
+    handler: (req, res) => subjectScannerController.scanDocument(req, res),
   },
 ];
