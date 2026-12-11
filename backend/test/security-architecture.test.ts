@@ -1,8 +1,12 @@
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import http from "http";
 import { describe, it, expect, afterAll } from "vitest";
 import type { Request, Response } from "express";
 import { sql } from "../../server/db/supabase";
-import { encryptAtRest, decryptAtRest } from "../services/cryptoVault";
+import { app } from "../../server/index";
+import { encryptAtRest, decryptAtRest, validateVaultKeyConfig } from "../services/cryptoVault";
 import { TokenBlacklistService } from "../services/tokenBlacklist";
 import { fivePhaseFirewall, assertAllowedEgressUrl } from "../../server/middleware/firewall";
 import { authController } from "../controllers/authController";
@@ -253,7 +257,7 @@ describe("Security Architecture: AES-256-GCM, Token Blacklist, 5-Phase Firewall,
     const [rawRow] = await sql<Array<{ encrypted_extracted_text: string }>>`
       SELECT encrypted_extracted_text FROM public.scanner_documents WHERE id = ${scanned!.id}
     `;
-    expect(rawRow!.encrypted_extracted_text.startsWith("v1:")).toBe(true);
+    expect(rawRow!.encrypted_extracted_text.startsWith("v2:")).toBe(true);
     expect(rawRow!.encrypted_extracted_text).not.toContain("Quantum mechanics");
 
     // Verify strict subject isolation for another user
@@ -269,5 +273,152 @@ describe("Security Architecture: AES-256-GCM, Token Blacklist, 5-Phase Firewall,
         ),
       }),
     ).rejects.toThrow();
+  });
+
+  it("fails fast on missing or invalid VAULT_ENCRYPTION_KEY in production and supports keyVersion rotation", () => {
+    const prevEnv = process.env["NODE_ENV"];
+    const prevVault = process.env["VAULT_ENCRYPTION_KEY"];
+    const prevData = process.env["DATA_ENCRYPTION_KEY"];
+    const prevVer = process.env["VAULT_KEY_VERSION"];
+    const prevLegacy = process.env["VAULT_LEGACY_KEYS"];
+
+    try {
+      process.env["NODE_ENV"] = "production";
+      delete process.env["VAULT_ENCRYPTION_KEY"];
+      delete process.env["DATA_ENCRYPTION_KEY"];
+      expect(() => validateVaultKeyConfig()).toThrow("VAULT_ENCRYPTION_KEY is required");
+
+      process.env["VAULT_ENCRYPTION_KEY"] = "not-a-valid-32-byte-key";
+      expect(() => validateVaultKeyConfig()).toThrow("exact 32-byte key");
+
+      const keyV1 = crypto.randomBytes(32).toString("hex");
+      const keyV2 = crypto.randomBytes(32).toString("hex");
+      process.env["VAULT_ENCRYPTION_KEY"] = keyV1;
+      process.env["VAULT_KEY_VERSION"] = "k1";
+      const encryptedWithV1 = encryptAtRest("Rotated secret payload");
+      expect(encryptedWithV1.startsWith("v2:k1:")).toBe(true);
+
+      // Rotate to k2 while keeping k1 in VAULT_LEGACY_KEYS
+      process.env["VAULT_ENCRYPTION_KEY"] = keyV2;
+      process.env["VAULT_KEY_VERSION"] = "k2";
+      process.env["VAULT_LEGACY_KEYS"] = JSON.stringify({ k1: keyV1 });
+
+      expect(decryptAtRest(encryptedWithV1)).toBe("Rotated secret payload");
+      const encryptedWithV2 = encryptAtRest("New payload under k2");
+      expect(encryptedWithV2.startsWith("v2:k2:")).toBe(true);
+      expect(decryptAtRest(encryptedWithV2)).toBe("New payload under k2");
+    } finally {
+      if (prevEnv === undefined) delete process.env["NODE_ENV"];
+      else process.env["NODE_ENV"] = prevEnv;
+      if (prevVault === undefined) delete process.env["VAULT_ENCRYPTION_KEY"];
+      else process.env["VAULT_ENCRYPTION_KEY"] = prevVault;
+      if (prevData === undefined) delete process.env["DATA_ENCRYPTION_KEY"];
+      else process.env["DATA_ENCRYPTION_KEY"] = prevData;
+      if (prevVer === undefined) delete process.env["VAULT_KEY_VERSION"];
+      else process.env["VAULT_KEY_VERSION"] = prevVer;
+      if (prevLegacy === undefined) delete process.env["VAULT_LEGACY_KEYS"];
+      else process.env["VAULT_LEGACY_KEYS"] = prevLegacy;
+    }
+  });
+
+  it("prunes expired rows from public.token_blacklist without deleting active tokens", async () => {
+    const expiredHash = crypto
+      .createHash("sha256")
+      .update(`expired-${crypto.randomUUID()}`)
+      .digest("hex");
+    const activeToken = `active-${crypto.randomBytes(24).toString("hex")}`;
+    const activeHash = crypto.createHash("sha256").update(activeToken).digest("hex");
+    createdBlacklistHashes.push(expiredHash, activeHash);
+
+    await sql`
+      INSERT INTO public.token_blacklist (token_hash, reason, expires_at)
+      VALUES (${expiredHash}, 'test_expired', NOW() - INTERVAL '5 minutes')
+    `;
+    await TokenBlacklistService.revokeToken(activeToken, {
+      reason: "test_active",
+      ttlSeconds: 600,
+    });
+
+    const prunedCount = await TokenBlacklistService.pruneExpiredTokens();
+    expect(prunedCount).toBeGreaterThanOrEqual(1);
+
+    const remainingExpired = await sql`
+      SELECT token_hash FROM public.token_blacklist WHERE token_hash = ${expiredHash}
+    `;
+    expect(remainingExpired.length).toBe(0);
+    expect(await TokenBlacklistService.isTokenBlacklisted(activeToken)).toBe(true);
+  });
+
+  it("isolates real client IPs behind NGINX trust proxy and rejects spoofed X-Forwarded-For bypass", async () => {
+    const prevDaily = process.env["ENFORCE_DAILY_LOGIN_LIMIT"];
+    process.env["ENFORCE_DAILY_LOGIN_LIMIT"] = "true";
+    const ipVictim = `203.0.113.${Math.floor(Math.random() * 100) + 10}`;
+    const ipOther = `203.0.113.${Math.floor(Math.random() * 100) + 120}`;
+    const emailA = `xff.a.${crypto.randomUUID().slice(0, 6)}@example.com`;
+    const emailB = `xff.b.${crypto.randomUUID().slice(0, 6)}@example.com`;
+
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+
+    try {
+      // 3 failed logins from ipVictim even when client spoofs left-most XFF header
+      for (let i = 0; i < 3; i++) {
+        await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "http://localhost:5173",
+            "X-Forwarded-For": `10.99.99.${i + 1}, ${ipVictim}`,
+          },
+          body: JSON.stringify({ email: emailA, password: "WrongPassword123!" }),
+        });
+      }
+
+      // 4th attempt from ipVictim with another spoofed left-most IP must still be locked out (429)
+      const lockedRes = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:5173",
+          "X-Forwarded-For": `10.88.88.88, ${ipVictim}`,
+        },
+        body: JSON.stringify({ email: emailB, password: "WrongPassword123!" }),
+      });
+      expect(lockedRes.status).toBe(429);
+      expect(Number(lockedRes.headers.get("retry-after") || "0")).toBeGreaterThan(0);
+
+      // Separate real client IP (ipOther) behind NGINX is NOT locked out (gets 401, not 429)
+      const otherIpRes = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:5173",
+          "X-Forwarded-For": ipOther,
+        },
+        body: JSON.stringify({ email: emailB, password: "WrongPassword123!" }),
+      });
+      expect(otherIpRes.status).toBe(401);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await sql`DELETE FROM public.rate_limit_buckets WHERE bucket_key LIKE ${`%${ipVictim}%`} OR bucket_key LIKE ${`%${ipOther}%`} OR bucket_key LIKE ${`%${emailA}%`} OR bucket_key LIKE ${`%${emailB}%`}`;
+      if (prevDaily === undefined) delete process.env["ENFORCE_DAILY_LOGIN_LIMIT"];
+      else process.env["ENFORCE_DAILY_LOGIN_LIMIT"] = prevDaily;
+    }
+  });
+
+  it("ensures /scanner UI contains zero inline style/script tags for strict nonce CSP", () => {
+    const repoRoot = path.resolve(process.cwd(), "..");
+    const scannerFiles = [
+      path.join(repoRoot, "frontend", "src", "components", "scanner", "SubjectDocumentScanner.tsx"),
+      path.join(repoRoot, "frontend", "src", "routes", "scanner.tsx"),
+    ];
+    for (const filePath of scannerFiles) {
+      const content = fs.readFileSync(filePath, "utf8");
+      expect(content).not.toMatch(/\bstyle\s*=\s*\{\{/);
+      expect(content).not.toMatch(/<style[\s>]/i);
+      expect(content).not.toMatch(/<script[\s>]/i);
+    }
   });
 });

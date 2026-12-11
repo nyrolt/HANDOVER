@@ -19,7 +19,7 @@ function ScannerRoutePage() {
     return (
       <div className="exec-canvas min-h-screen flex items-center justify-center p-6">
         <div className="exec-card max-w-md w-full rounded-lg p-8 text-center space-y-4">
-          <ShieldCheck className="mx-auto h-10 w-10" style={{ color: "rgb(134, 83, 140)" }} />
+          <ShieldCheck className="mx-auto h-10 w-10 exec-icon-plum" />
           <h1 className="text-xl font-bold">Authentication Required</h1>
           <p className="text-sm opacity-80">
             Sign in to access your subject-isolated AI Document Scanning workspaces.

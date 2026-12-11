@@ -95,3 +95,11 @@
   background-color: var(--exec-plum);
   color: var(--exec-white);
 }
+
+.exec-icon-plum {
+  color: var(--exec-plum);
+}
+
+.exec-icon-gold {
+  color: var(--exec-gold);
+}

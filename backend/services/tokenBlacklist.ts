@@ -13,6 +13,49 @@ function hashToken(rawToken: string): string {
  * remaining token lifespan, plus a fast in-memory cache).
  */
 export class TokenBlacklistService {
+  private static pruneTimer: ReturnType<typeof setInterval> | null = null;
+
+  public static async pruneExpiredTokens(): Promise<number> {
+    const now = Date.now();
+    for (const [hash, exp] of localBlacklistCache.entries()) {
+      if (exp <= now) {
+        localBlacklistCache.delete(hash);
+      }
+    }
+
+    try {
+      const deleted = await sql<Array<{ token_hash: string }>>`
+        DELETE FROM public.token_blacklist
+        WHERE expires_at <= NOW()
+        RETURNING token_hash
+      `;
+      return deleted.length;
+    } catch (err) {
+      logger.warn("TokenBlacklistService prune skipped", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      return 0;
+    }
+  }
+
+  public static startScheduledPruning(intervalMs = 15 * 60 * 1000): void {
+    this.stopScheduledPruning();
+    const safeInterval = Math.max(60_000, intervalMs);
+    this.pruneTimer = setInterval(() => {
+      void this.pruneExpiredTokens();
+    }, safeInterval);
+    if (typeof this.pruneTimer.unref === "function") {
+      this.pruneTimer.unref();
+    }
+  }
+
+  public static stopScheduledPruning(): void {
+    if (this.pruneTimer) {
+      clearInterval(this.pruneTimer);
+      this.pruneTimer = null;
+    }
+  }
+
   public static async revokeToken(
     rawToken: string,
     opts: { userId?: string; reason?: string; ttlSeconds?: number } = {},

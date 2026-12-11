@@ -42,7 +42,8 @@ export interface ControllerResponse<T = unknown> {
 const ipAuthLimiter = new RateLimiter(30, 15 * 60);
 
 function getClientIp(req: ControllerRequest): string {
-  return req.ip || req.socket?.remoteAddress || "unknown";
+  const raw = req.ip || req.socket?.remoteAddress || "unknown";
+  return raw.replace(/^::ffff:/, "");
 }
 
 export function extractCookie(req: ControllerRequest, name: string): string | undefined {

@@ -161,7 +161,7 @@ export function SubjectDocumentScanner() {
       <header className="exec-header px-6 py-4">
         <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <ShieldCheck className="h-6 w-6" style={{ color: "rgb(246, 220, 58)" }} />
+            <ShieldCheck className="h-6 w-6 exec-icon-gold" />
             <div>
               <h1 className="text-lg font-bold tracking-tight">
                 AI Subject Document Scanning Agent
@@ -187,7 +187,7 @@ export function SubjectDocumentScanner() {
           <section className="exec-card rounded-lg p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
-                <FolderLock className="h-4 w-4" style={{ color: "rgb(134, 83, 140)" }} />
+                <FolderLock className="h-4 w-4 exec-icon-plum" />
                 Isolated Subjects
               </h2>
             </div>
@@ -230,7 +230,7 @@ export function SubjectDocumentScanner() {
 
           <form onSubmit={handleCreateSubject} className="exec-card rounded-lg p-5 space-y-3">
             <h3 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
-              <Plus className="h-4 w-4" style={{ color: "rgb(134, 83, 140)" }} />
+              <Plus className="h-4 w-4 exec-icon-plum" />
               Create Subject Workspace
             </h3>
             <div className="flex flex-wrap gap-1.5">
@@ -275,7 +275,7 @@ export function SubjectDocumentScanner() {
         <section className="lg:col-span-8 space-y-6">
           {error && (
             <div className="rounded-lg border-2 border-black bg-white p-4 text-sm flex items-start gap-2.5">
-              <AlertTriangle className="h-5 w-5 shrink-0" style={{ color: "rgb(134, 83, 140)" }} />
+              <AlertTriangle className="h-5 w-5 shrink-0 exec-icon-plum" />
               <span className="font-medium">{error}</span>
             </div>
           )}
@@ -291,7 +291,7 @@ export function SubjectDocumentScanner() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold flex items-center gap-2">
-                  <Sparkles className="h-5 w-5" style={{ color: "rgb(134, 83, 140)" }} />
+                  <Sparkles className="h-5 w-5 exec-icon-plum" />
                   {activeSubject
                     ? `Scan into: ${activeSubject.name}`
                     : "Select or Create a Subject First"}
@@ -305,7 +305,7 @@ export function SubjectDocumentScanner() {
 
             <div className="rounded-md border-2 border-dashed border-black p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
               <label className="flex items-center gap-3 cursor-pointer text-sm font-medium">
-                <Upload className="h-5 w-5" style={{ color: "rgb(134, 83, 140)" }} />
+                <Upload className="h-5 w-5 exec-icon-plum" />
                 <span>{selectedFile ? selectedFile.name : "Choose document to scan..."}</span>
                 <input
                   type="file"
@@ -326,7 +326,7 @@ export function SubjectDocumentScanner() {
 
           <div className="space-y-4">
             <h3 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
-              <FileText className="h-4 w-4" style={{ color: "rgb(134, 83, 140)" }} />
+              <FileText className="h-4 w-4 exec-icon-plum" />
               Indexed Documents {activeSubject ? `— ${activeSubject.name}` : ""}
             </h3>
 

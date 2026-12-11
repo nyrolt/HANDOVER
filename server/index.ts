@@ -9,6 +9,8 @@ import { fivePhaseFirewall } from "./middleware/firewall";
 import { logger } from "../backend/services/logger";
 import { VerificationQueueService } from "./services/verificationQueueService";
 import { MarksReconciliationService } from "./services/marksReconciliationService";
+import { validateVaultKeyConfig } from "../backend/services/cryptoVault";
+import { TokenBlacklistService } from "../backend/services/tokenBlacklist";
 
 class CorsOriginError extends Error {
   public statusCode = 403;
@@ -21,7 +23,7 @@ class CorsOriginError extends Error {
 }
 
 export const app = express();
-app.set("trust proxy", 1);
+app.set("trust proxy", serverConfig.trustProxyHops);
 
 const allowedRedirectHosts = new Set(
   serverConfig.corsOrigins
@@ -204,10 +206,14 @@ const isMainModule = () => {
 
 // Start listener only when run directly and not in test environment
 if (process.env["NODE_ENV"] !== "test" && isMainModule()) {
+  // Fail fast in production if VAULT_ENCRYPTION_KEY is missing or malformed
+  validateVaultKeyConfig();
+
   const listener = app.listen(serverConfig.port, () => {
     logger.info(`Handover REST API Server running on http://localhost:${serverConfig.port}`, {
       port: serverConfig.port,
       env: serverConfig.nodeEnv,
+      trustProxyHops: serverConfig.trustProxyHops,
       endpoints: apiRoutes.length + 1,
     });
 
@@ -220,8 +226,11 @@ if (process.env["NODE_ENV"] !== "test" && isMainModule()) {
       })
       .catch((err) => logger.error(`Failed to recover stale verification jobs: ${err}`));
 
-    // Start background reconciliation
+    // Start background reconciliation & expired token blacklist pruning
     MarksReconciliationService.startScheduledReconciliation(3600000);
+    TokenBlacklistService.startScheduledPruning(
+      parseInt(process.env["TOKEN_BLACKLIST_PRUNE_INTERVAL_MS"] || "900000", 10),
+    );
   });
 
   listener.requestTimeout = 30000;
@@ -236,6 +245,7 @@ if (process.env["NODE_ENV"] !== "test" && isMainModule()) {
 
   const shutdown = (signal: string) => {
     logger.info(`Received ${signal}, shutting down gracefully...`);
+    TokenBlacklistService.stopScheduledPruning();
     listener.close(() => {
       process.exit(0);
     });

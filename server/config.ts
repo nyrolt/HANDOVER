@@ -39,6 +39,7 @@ export const serverConfig = {
   host: process.env["HOST"] || "0.0.0.0",
   nodeEnv: process.env["NODE_ENV"] || "development",
   isProduction: process.env["NODE_ENV"] === "production",
+  trustProxyHops: Math.max(0, parseInt(process.env["TRUST_PROXY_HOPS"] || "1", 10) || 0),
   corsOrigins: parseAllowedOrigins(),
   cookie: {
     domain: process.env["COOKIE_DOMAIN"]?.trim() || undefined,
