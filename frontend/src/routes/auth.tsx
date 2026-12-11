@@ -168,38 +168,41 @@ function AuthPage() {
   return (
     <main className="min-h-screen bg-[#F7F7F4] text-neutral-900 flex flex-col justify-between selection:bg-neutral-900 selection:text-white">
       {/* Top Navbar */}
-      <header className="w-full max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-neutral-900 text-white font-bold flex items-center justify-center text-sm shadow-xs group-hover:scale-105 transition-transform">
-              H
-            </div>
-            <span className="font-bold text-base tracking-tight text-neutral-900">Handover</span>
-          </Link>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-neutral-200/70 text-neutral-600 font-medium hidden sm:inline-block">
-            Academic OS
-          </span>
-        </div>
+      <div className="w-full bg-black text-white">
+        <header className="w-full max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link to="/" className="flex items-center gap-2 group">
+              <div className="w-8 h-8 rounded-lg bg-[rgb(246,220,58)] text-black font-bold flex items-center justify-center text-sm shadow-xs group-hover:scale-105 transition-transform">
+                H
+              </div>
+              <span className="font-bold text-base tracking-tight text-white">Handover</span>
+            </Link>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[rgb(134,83,140)] text-white font-semibold hidden sm:inline-block">
+              Academic OS
+            </span>
+          </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <button
-            type="button"
-            onClick={() => setShowMobilePreview(!showMobilePreview)}
-            className="xl:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-200/80 text-neutral-700 font-medium hover:bg-neutral-300 transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            <span>{showMobilePreview ? "Show Form" : "Preview Dashboard"}</span>
-          </button>
+          <div className="flex items-center gap-3 text-xs">
+            <button
+              type="button"
+              onClick={() => setShowMobilePreview(!showMobilePreview)}
+              className="xl:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[rgb(134,83,140)] text-white font-medium hover:opacity-90 transition-opacity"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[rgb(246,220,58)]" />
+              <span>{showMobilePreview ? "Show Form" : "Preview Dashboard"}</span>
+            </button>
 
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-neutral-600 hover:text-neutral-900 font-medium px-3 py-1.5 rounded-full hover:bg-neutral-200/60 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Home</span>
-          </Link>
-        </div>
-      </header>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-white/80 hover:text-[rgb(246,220,58)] font-medium px-3 py-1.5 rounded-full hover:bg-white/10 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Home</span>
+            </Link>
+          </div>
+        </header>
+        <div className="exec-accent-bar" />
+      </div>
 
       {/* Main Content: Split Layout */}
       <div className="flex-1 w-full max-w-7xl mx-auto px-6 py-4 lg:py-8 flex flex-col xl:flex-row items-center xl:items-start justify-center xl:justify-between gap-10 xl:gap-14">
@@ -278,7 +281,7 @@ function AuthPage() {
 
             {/* Portal Switcher Pill (Sign-In Only) */}
             {authMode === "signin" ? (
-              <div className="bg-[#EFEFEA] p-1 rounded-full grid grid-cols-3 gap-1 text-xs font-medium">
+              <div className="bg-white border-2 border-black p-1 rounded-full grid grid-cols-3 gap-1 text-xs font-medium">
                 <button
                   type="button"
                   onClick={() => {
@@ -287,11 +290,13 @@ function AuthPage() {
                   }}
                   className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all ${
                     signInRole === "teacher"
-                      ? "bg-white text-neutral-900 shadow-2xs font-semibold"
-                      : "text-neutral-500 hover:text-neutral-900"
+                      ? "bg-[rgb(134,83,140)] text-white font-semibold"
+                      : "bg-transparent text-black/75 hover:text-black"
                   }`}
                 >
-                  <GraduationCap className="w-3.5 h-3.5 text-indigo-600" />
+                  <GraduationCap
+                    className={`w-3.5 h-3.5 ${signInRole === "teacher" ? "text-[rgb(246,220,58)]" : "text-[rgb(134,83,140)]"}`}
+                  />
                   <span>Faculty</span>
                 </button>
 
@@ -303,25 +308,27 @@ function AuthPage() {
                   }}
                   className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all ${
                     signInRole === "student"
-                      ? "bg-white text-neutral-900 shadow-2xs font-semibold"
-                      : "text-neutral-500 hover:text-neutral-900"
+                      ? "bg-[rgb(134,83,140)] text-white font-semibold"
+                      : "bg-transparent text-black/75 hover:text-black"
                   }`}
                 >
-                  <Users className="w-3.5 h-3.5 text-emerald-600" />
+                  <Users
+                    className={`w-3.5 h-3.5 ${signInRole === "student" ? "text-[rgb(246,220,58)]" : "text-[rgb(134,83,140)]"}`}
+                  />
                   <span>Student</span>
                 </button>
 
                 <Link
                   to="/admin"
-                  className="py-2 rounded-full flex items-center justify-center gap-1.5 transition-all text-neutral-500 hover:text-neutral-900"
+                  className="py-2 rounded-full flex items-center justify-center gap-1.5 transition-all bg-transparent text-black/75 hover:text-black"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
                   <span>Admin</span>
                 </Link>
               </div>
             ) : (
-              <div className="bg-white border border-neutral-200/90 rounded-2xl p-3 text-xs text-neutral-600 flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+              <div className="bg-white border-2 border-black rounded-2xl p-3 text-xs text-black/80 flex items-start gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-[rgb(134,83,140)] shrink-0 mt-0.5" />
                 <span>
                   Public signup is restricted to students and requires email verification before
                   accessing enrolled rosters. Faculty accounts are provisioned by institution
@@ -419,7 +426,7 @@ function AuthPage() {
                 <button
                   type="submit"
                   disabled={isSubmittingSignIn}
-                  className="w-full h-11 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
+                  className="w-full h-11 bg-[rgb(246,220,58)] hover:brightness-95 disabled:opacity-60 text-black border-2 border-black rounded-full text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
                 >
                   {isSubmittingSignIn ? (
                     <>
@@ -569,7 +576,7 @@ function AuthPage() {
                 <button
                   type="submit"
                   disabled={isSubmittingSignUp}
-                  className="w-full h-11 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
+                  className="w-full h-11 bg-[rgb(246,220,58)] hover:brightness-95 disabled:opacity-60 text-black border-2 border-black rounded-full text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
                 >
                   {isSubmittingSignUp ? (
                     <>

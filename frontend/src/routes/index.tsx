@@ -379,7 +379,7 @@ function IndexPage() {
         <div className="absolute inset-0 pointer-events-auto opacity-35 dark:opacity-20 -z-20 overflow-hidden">
           <InteractiveParticles
             className="w-full h-full"
-            color="#6366F1"
+            color="#86538C"
             size={1.5}
             depth={3.0}
             randomness={1.8}
@@ -389,41 +389,38 @@ function IndexPage() {
 
         {/* Background Concentric Rotating Orbit Rings */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1400px] h-[1400px] pointer-events-none -z-10 flex items-center justify-center">
-          {/* Subtle Radial Glow in Center */}
-          <div className="absolute w-[600px] h-[600px] bg-indigo-50/50 rounded-full blur-3xl pointer-events-none" />
-
           {/* Outer Ring */}
-          <div className="absolute w-[1180px] h-[1180px] rounded-full border border-slate-200/40" />
+          <div className="absolute w-[1180px] h-[1180px] rounded-full border border-black/10" />
 
           {/* Middle Rotating Orbit Ring with Nodes */}
-          <div className="absolute w-[860px] h-[860px] rounded-full border border-slate-200/70 animate-spin-orbit">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter">
-              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+          <div className="absolute w-[860px] h-[860px] rounded-full border border-black/15 animate-spin-orbit">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
+              <Star className="w-3.5 h-3.5 text-[rgb(246,220,58)] fill-[rgb(246,220,58)]" />
             </div>
-            <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter">
-              <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-600" />
+            <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
             </div>
-            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter">
-              <Code2 className="w-3.5 h-3.5 text-slate-700" />
+            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
+              <Code2 className="w-3.5 h-3.5 text-black" />
             </div>
-            <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter">
-              <Flag className="w-3.5 h-3.5 text-slate-600" />
+            <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
+              <Flag className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
             </div>
           </div>
 
           {/* Inner Rotating Orbit Ring */}
-          <div className="absolute w-[560px] h-[560px] rounded-full border border-slate-200/80 animate-spin-orbit-slow">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter-slow">
-              <UserCheck className="w-3.5 h-3.5 text-slate-700" />
+          <div className="absolute w-[560px] h-[560px] rounded-full border border-black/15 animate-spin-orbit-slow">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
+              <UserCheck className="w-3.5 h-3.5 text-black" />
             </div>
-            <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter-slow">
-              <Target className="w-3.5 h-3.5 text-indigo-600" />
+            <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
+              <Target className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
             </div>
-            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter-slow">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
+              <ShieldCheck className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
             </div>
-            <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter-slow">
-              <LineChart className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
+              <LineChart className="w-3.5 h-3.5 text-black" />
             </div>
           </div>
         </div>
@@ -431,20 +428,20 @@ function IndexPage() {
         {/* Hero Content — Expanded container eliminating empty space */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-6 relative z-10">
           {/* Top Pill */}
-          <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full text-[11px] font-medium bg-white border border-slate-200 shadow-2xs text-slate-700">
-            <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block" />
-              <span>Early access is open</span>
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full text-[11px] font-medium bg-white border border-black text-black">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-[rgb(134,83,140)] inline-block" />
+              <span>Executive Academic OS</span>
             </span>
-            <span className="text-slate-300">•</span>
-            <span className="flex items-center gap-1.5 text-slate-700">
-              <Users className="w-3 h-3 text-slate-500" />
-              <span>For student builders & founders</span>
+            <span className="text-black/30">•</span>
+            <span className="flex items-center gap-1.5 text-black/80">
+              <Users className="w-3 h-3 text-[rgb(134,83,140)]" />
+              <span>For faculty & student builders</span>
             </span>
           </div>
 
           {/* Primary Headline with TextAnimation */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-slate-900 leading-[1.08] max-w-4xl mx-auto">
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-black leading-[1.08] max-w-4xl mx-auto">
             <TextAnimation divideBy="word">
               Stop saying you're managing. Start commanding it.
             </TextAnimation>
@@ -452,11 +449,11 @@ function IndexPage() {
 
           {/* Subtitle */}
           <div className="space-y-1 max-w-3xl mx-auto">
-            <p className="text-sm sm:text-base font-medium text-slate-800 leading-relaxed">
+            <p className="text-sm sm:text-base font-medium text-black leading-relaxed">
               Handover is the proof-based academic workspace for faculty, course coordinators, and
               student builders.
             </p>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+            <p className="text-xs sm:text-sm text-black/70 leading-relaxed">
               Manage continuous marks, ship real group projects, and build a tamper-proof department
               record that shows what you can actually do.
             </p>
@@ -464,12 +461,12 @@ function IndexPage() {
 
           {/* Proof Tag Chips with AsciiGlitchRipple */}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono">
-            <span className="px-3.5 py-1 rounded-md bg-[#EFF6FF] border border-[#BFDBFE]/60 text-[#1D4ED8] font-medium">
+            <span className="px-3.5 py-1 rounded-md bg-[rgb(134,83,140)] text-white font-semibold">
               <AsciiGlitchRipple as="span">
                 Show what you know. Prove what you record.
               </AsciiGlitchRipple>
             </span>
-            <span className="px-3.5 py-1 rounded-md bg-[#F0FDF4] border border-[#BBF7D0]/60 text-[#15803D] font-medium">
+            <span className="px-3.5 py-1 rounded-md bg-[rgb(246,220,58)] border border-black text-black font-semibold">
               <AsciiGlitchRipple as="span">Less hype. More proof.</AsciiGlitchRipple>
             </span>
           </div>
@@ -477,18 +474,25 @@ function IndexPage() {
           {/* Primary CTA Buttons with AsciiGlitchRipple */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link to="/auth" search={{ tab: "signin", role: "teacher" }}>
-              <Button className="w-full sm:w-auto bg-slate-950 hover:bg-slate-800 text-white text-xs h-10 px-7 font-semibold rounded-full shadow-xs gap-2 group">
-                <AsciiGlitchRipple as="span" className="text-white">
+              <Button className="w-full sm:w-auto bg-[rgb(246,220,58)] hover:brightness-95 text-black border-2 border-black text-xs h-10 px-7 font-bold rounded-full shadow-xs gap-2 group">
+                <AsciiGlitchRipple as="span" className="text-black">
                   Join Handover
                 </AsciiGlitchRipple>
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </Button>
             </Link>
 
+            <Link to="/scanner">
+              <Button className="w-full sm:w-auto bg-[rgb(134,83,140)] hover:opacity-90 text-white border-2 border-[rgb(134,83,140)] text-xs h-10 px-6 font-semibold rounded-full shadow-xs gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-[rgb(246,220,58)]" />
+                <span>AI Subject Scanner</span>
+              </Button>
+            </Link>
+
             <Link to="/auth" search={{ tab: "signin", role: "student" }}>
               <Button
                 variant="outline"
-                className="w-full sm:w-auto border-slate-200 hover:bg-slate-50 text-slate-800 text-xs h-10 px-6 font-semibold rounded-full shadow-xs gap-2"
+                className="w-full sm:w-auto bg-transparent border-2 border-black hover:bg-black hover:text-white text-black text-xs h-10 px-6 font-semibold rounded-full shadow-xs gap-2"
               >
                 <AsciiGlitchRipple as="span">Sign in with Portal</AsciiGlitchRipple>
               </Button>

@@ -100,50 +100,56 @@ function AdminFacultyPage() {
 
   if (!user || user.role !== "admin") {
     return (
-      <div className="mx-auto max-w-md py-16 px-4 space-y-6">
-        <div className="text-center space-y-2">
-          <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
-          <h1 className="text-xl font-semibold">Administrator Sign In</h1>
-          <p className="text-sm text-muted-foreground">
-            Sign in with an institution administrator account to register and manage faculty.
-          </p>
-        </div>
-        <form onSubmit={handleAdminLogin} className="rounded-lg border bg-card p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-medium mb-1">Admin Email</label>
-            <input
-              type="email"
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="admin@institution.edu"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              required
-            />
+      <div className="exec-canvas min-h-screen flex flex-col">
+        <header className="exec-header px-6 py-4">
+          <div className="mx-auto max-w-4xl flex items-center justify-between">
+            <span className="font-bold text-sm tracking-tight">Handover · Admin Portal</span>
+            <Link to="/auth" className="text-xs text-white/80 hover:text-[rgb(246,220,58)]">
+              Back to Sign In
+            </Link>
           </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Password</label>
-            <input
-              type="password"
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              placeholder="Password"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              required
-            />
+        </header>
+        <div className="exec-accent-bar" />
+        <div className="mx-auto max-w-md w-full py-16 px-4 space-y-6">
+          <div className="text-center space-y-2">
+            <ShieldCheck className="mx-auto h-10 w-10 exec-icon-plum" />
+            <h1 className="text-xl font-bold text-black">Administrator Sign In</h1>
+            <p className="text-sm text-black/70">
+              Sign in with an institution administrator account to register and manage faculty.
+            </p>
           </div>
-          {loginError && <p className="text-sm text-destructive">{loginError}</p>}
-          <button
-            type="submit"
-            disabled={loggingIn}
-            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-          >
-            {loggingIn ? "Signing in..." : "Sign In to Admin Portal"}
-          </button>
-        </form>
-        <div className="text-center">
-          <Link to="/auth" className="text-xs text-muted-foreground hover:underline">
-            Back to Faculty / Student Sign In
-          </Link>
+          <form onSubmit={handleAdminLogin} className="exec-card rounded-lg p-6 space-y-4">
+            <div>
+              <label className="block text-xs font-bold mb-1">Admin Email</label>
+              <input
+                type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="admin@institution.edu"
+                className="exec-input w-full rounded-md px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Password</label>
+              <input
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Password"
+                className="exec-input w-full rounded-md px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            {loginError && <p className="text-sm font-semibold text-black">{loginError}</p>}
+            <button
+              type="submit"
+              disabled={loggingIn}
+              className="exec-btn-primary w-full rounded-md px-4 py-2 text-sm disabled:opacity-50"
+            >
+              {loggingIn ? "Signing in..." : "Sign In to Admin Portal"}
+            </button>
+          </form>
         </div>
       </div>
     );

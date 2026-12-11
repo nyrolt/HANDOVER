@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Users,
@@ -12,6 +13,7 @@ import {
   GraduationCap,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   X,
 } from "lucide-react";
 import type { UserRole } from "@/types";
@@ -119,25 +121,25 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="w-64 border-r border-slate-200 bg-white flex flex-col shrink-0 h-full select-none">
+    <div className="w-64 border-r border-black/15 bg-white text-black flex flex-col shrink-0 h-full select-none">
       {/* Workspace Context Header */}
-      <div className="p-3.5 border-b border-slate-100">
-        <div className="flex items-center justify-between p-2.5 rounded-md bg-slate-50 border border-slate-200/60">
+      <div className="p-3.5 border-b border-black/10">
+        <div className="flex items-center justify-between p-2.5 rounded-md bg-white border border-black">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-md bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-black text-white flex items-center justify-center shrink-0">
               {role === "teacher" ? (
-                <GraduationCap className="w-4 h-4 text-slate-800" />
+                <GraduationCap className="w-4 h-4 text-[rgb(246,220,58)]" />
               ) : (
-                <Users className="w-4 h-4 text-slate-800" />
+                <Users className="w-4 h-4 text-[rgb(246,220,58)]" />
               )}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-900 truncate">
+              <div className="text-xs font-bold text-black truncate">
                 {role === "teacher" ? "Faculty Workspace" : "Student Portal"}
               </div>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                <span className="text-[11px] text-slate-500 truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[rgb(134,83,140)]" />
+                <span className="text-[11px] text-black/65 truncate">
                   {role === "teacher" ? "Dept. of CS" : "Verified Student"}
                 </span>
               </div>
@@ -148,7 +150,7 @@ export function Sidebar({
           {onCloseMobile && (
             <button
               onClick={onCloseMobile}
-              className="md:hidden p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100"
+              className="md:hidden p-1 text-black/60 hover:text-black rounded-md hover:bg-black/5"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
@@ -158,10 +160,10 @@ export function Sidebar({
       </div>
 
       {/* Navigation Sections */}
-      <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
+      <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto">
         {navGroups.map((g) => (
-          <div key={g.group} className="space-y-0.5">
-            <div className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-slate-400 tracking-normal">
+          <div key={g.group} className="space-y-1">
+            <div className="px-3 pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-wider text-black/50">
               {g.group}
             </div>
             {g.items.map((item) => {
@@ -171,29 +173,25 @@ export function Sidebar({
                 <button
                   key={item.id}
                   onClick={() => handleSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-colors group relative ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-all group relative ${
                     isActive
-                      ? "bg-slate-100 text-slate-900 font-semibold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r before:bg-primary"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-normal"
+                      ? "bg-[rgb(134,83,140)] text-white font-semibold"
+                      : "bg-transparent text-black/80 hover:text-black hover:bg-[rgba(134,83,140,0.08)] font-medium"
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <Icon
                       className={`w-4 h-4 shrink-0 transition-colors ${
-                        isActive ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"
+                        isActive
+                          ? "text-[rgb(246,220,58)]"
+                          : "text-[rgb(134,83,140)] group-hover:text-black"
                       }`}
                     />
                     <span>{item.label}</span>
                   </div>
 
                   {item.badge && (
-                    <span
-                      className={`text-[11px] font-mono font-medium px-1.5 py-0.5 rounded text-center leading-none ${
-                        item.badgeVariant === "amber"
-                          ? "bg-amber-50 text-amber-800 border border-amber-200/70"
-                          : "bg-slate-100 text-slate-600 border border-slate-200/60"
-                      }`}
-                    >
+                    <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded text-center leading-none bg-[rgb(246,220,58)] text-black border border-black/20">
                       {item.badge}
                     </span>
                   )}
@@ -202,16 +200,32 @@ export function Sidebar({
             })}
           </div>
         ))}
+
+        {/* AI Subject Scanner Link */}
+        <div className="pt-2 border-t border-black/10">
+          <Link
+            to="/scanner"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-semibold bg-black text-white hover:opacity-90 transition-opacity"
+          >
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-4 h-4 text-[rgb(246,220,58)] shrink-0" />
+              <span>AI Subject Scanner</span>
+            </div>
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[rgb(246,220,58)] text-black">
+              NEW
+            </span>
+          </Link>
+        </div>
       </nav>
 
       {/* Grounded Institutional Context Footer */}
-      <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-slate-500">
+      <div className="p-3 border-t border-black/15 bg-white">
+        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-black/70">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-            <span>Multi-tenant scoped</span>
+            <ShieldCheck className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
+            <span className="font-medium">Multi-tenant RLS</span>
           </div>
-          <span className="text-[10px] font-mono text-slate-400">RBAC v2.1</span>
+          <span className="text-[10px] font-mono font-semibold text-black">RBAC v2.1</span>
         </div>
       </div>
     </div>

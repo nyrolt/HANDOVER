@@ -132,7 +132,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col font-sans">
+    <div className="min-h-screen bg-white text-black flex flex-col font-sans">
       {/* Top Header */}
       <Header
         currentTitle={pageTitle}

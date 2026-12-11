@@ -13,6 +13,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/executive-theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -86,73 +87,73 @@
   /* Corner radius base (8px) */
   --radius: 0.5rem;
 
-  /* Surface Ramp (Quiet Academic Slate / Graphite) */
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* Executive Monochrome Base: Pure White Canvas + Crisp Black Typography */
+  --background: #ffffff;
+  --foreground: #000000;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #000000;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #000000;
 
-  /* Restrained Institutional Accent: Deep Indigo (contrast >= 5.1:1 on white) */
-  --primary: #3b49df;
-  --primary-foreground: #ffffff;
+  /* Primary CTA Accent: Vibrant Gold with strict Black text (WCAG AAA) */
+  --primary: rgb(246, 220, 58);
+  --primary-foreground: #000000;
 
-  /* Raised Secondary Surface */
-  --secondary: #f1f5f9;
-  --secondary-foreground: #1e293b;
+  /* Secondary / Active Accent: Muted Plum with strict White text (WCAG AA) */
+  --secondary: rgb(134, 83, 140);
+  --secondary-foreground: #ffffff;
 
-  /* Muted Surface & Subtle Text Roles */
-  --muted: #f8fafc;
-  --muted-foreground: #64748b;
+  /* Subtle Surface & Secondary Text */
+  --muted: #f7f7f7;
+  --muted-foreground: #404040;
 
-  /* Selection / Quiet Accent (non-glowing) */
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
+  /* Balanced Hover / Selection Tint */
+  --accent: rgba(134, 83, 140, 0.12);
+  --accent-foreground: #000000;
 
   /* Semantic Alerts */
-  --destructive: #dc2626;
+  --destructive: #000000;
   --destructive-foreground: #ffffff;
 
-  /* Hairline Borders & Inputs (Subtle 8-10% opacity) */
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #0f172a;
+  /* Structural Borders & Transparent Ghost Inputs */
+  --border: rgba(0, 0, 0, 0.18);
+  --input: rgba(0, 0, 0, 0);
+  --ring: rgb(246, 220, 58);
 
-  /* Sidebar Palette: Unified with chrome */
+  /* Sidebar Palette: Pure White + Black Ink + Plum Active */
   --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #3b49df;
+  --sidebar-foreground: #000000;
+  --sidebar-primary: rgb(134, 83, 140);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #0f172a;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #0f172a;
+  --sidebar-accent: rgba(134, 83, 140, 0.1);
+  --sidebar-accent-foreground: #000000;
+  --sidebar-border: rgba(0, 0, 0, 0.15);
+  --sidebar-ring: rgb(246, 220, 58);
 
-  /* Data Visualization Hierarchy: One Accent + Neutral Steps */
-  --chart-1: #3b49df;
-  --chart-2: #475569;
-  --chart-3: #64748b;
-  --chart-4: #94a3b8;
-  --chart-5: #cbd5e1;
+  /* Data Visualization Hierarchy: Plum + Gold + Monochrome Steps */
+  --chart-1: rgb(134, 83, 140);
+  --chart-2: rgb(246, 220, 58);
+  --chart-3: #000000;
+  --chart-4: #525252;
+  --chart-5: #a3a3a3;
 
-  /* Neutral Soft Shadows (No colored purple/pink glows) */
-  --shadow-paper: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
-  --shadow-action: 0 1px 2px 0 rgba(15, 23, 42, 0.06);
-  --glass-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+  /* Crisp Executive Shadows */
+  --shadow-paper: 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  --shadow-action: 0 2px 4px 0 rgba(0, 0, 0, 0.08);
+  --glass-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.06);
 
   /* Backward Compatibility Aliases */
-  --navy: #0f172a;
+  --navy: #000000;
   --paper: #ffffff;
-  --paper-ink: #0f172a;
-  --peach: #d97706;
-  --lavender: #64748b;
-  --electric: #3b49df;
-  --rose: #dc2626;
-  --glass: #ffffff;
-  --glass-border: #e2e8f0;
-  --gradient-dusk: #f8fafc;
-  --gradient-action: #3b49df;
+  --paper-ink: #000000;
+  --peach: rgb(246, 220, 58);
+  --lavender: rgb(134, 83, 140);
+  --electric: rgb(134, 83, 140);
+  --rose: #000000;
+  --glass: rgba(0, 0, 0, 0);
+  --glass-border: rgba(0, 0, 0, 0.18);
+  --gradient-dusk: #ffffff;
+  --gradient-action: rgb(246, 220, 58);
 }
 
 .dark {
