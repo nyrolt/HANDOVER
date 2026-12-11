@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ShoppingBag, Plus, Search, MessageSquare, Trash2, CheckCircle2 } from "lucide-react";
+import { api } from "@/services/api";
 
 export interface MarketplaceListing {
   id: string;
@@ -19,16 +20,9 @@ export interface MarketplaceListing {
 
 interface StudentMarketplaceProps {
   currentUserId: string;
-  apiBaseUrl: string;
 }
 
-function getCsrfToken(): string {
-  if (typeof document === "undefined") return "";
-  const match = document.cookie.match(/(?:^|;\s*)handover_csrf=([^;]+)/);
-  return match ? decodeURIComponent(match[1] || "") : "";
-}
-
-export function StudentMarketplace({ currentUserId, apiBaseUrl }: StudentMarketplaceProps) {
+export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const [listings, setListings] = useState<MarketplaceListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,17 +47,14 @@ export function StudentMarketplace({ currentUserId, apiBaseUrl }: StudentMarketp
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      if (filterType !== "ALL") params.set("type", filterType);
-      if (search.trim()) params.set("search", search.trim());
-      const res = await fetch(`${apiBaseUrl}/api/student/marketplace?${params.toString()}`, {
-        credentials: "include",
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to load marketplace");
+      const params: Record<string, string> = {};
+      if (filterType !== "ALL") params.type = filterType;
+      if (search.trim()) params.search = search.trim();
+      const res = await api.get<MarketplaceListing[]>("/api/student/marketplace", { params });
+      if (!res.success) {
+        throw new Error(res.error || "Failed to load marketplace");
       }
-      setListings(json.data || []);
+      setListings(res.data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load marketplace");
     } finally {
@@ -82,25 +73,16 @@ export function StudentMarketplace({ currentUserId, apiBaseUrl }: StudentMarketp
     setError(null);
     try {
       const priceCents = Math.max(0, Math.round((parseFloat(priceInput) || 0) * 100));
-      const res = await fetch(`${apiBaseUrl}/api/student/marketplace`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": getCsrfToken(),
-        },
-        body: JSON.stringify({
-          listingType,
-          title,
-          description,
-          priceCents,
-          category,
-          condition,
-        }),
+      const res = await api.post<MarketplaceListing>("/api/student/marketplace", {
+        listingType,
+        title,
+        description,
+        priceCents,
+        category,
+        condition,
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to create listing");
+      if (!res.success) {
+        throw new Error(res.error || "Failed to create listing");
       }
       setTitle("");
       setDescription("");
@@ -116,16 +98,8 @@ export function StudentMarketplace({ currentUserId, apiBaseUrl }: StudentMarketp
 
   const handleStatusChange = async (id: string, status: "ACTIVE" | "RESERVED" | "CLOSED") => {
     try {
-      const res = await fetch(`${apiBaseUrl}/api/student/marketplace/${id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": getCsrfToken(),
-        },
-        body: JSON.stringify({ status }),
-      });
-      if (res.ok) await fetchListings();
+      const res = await api.patch(`/api/student/marketplace/${id}`, { status });
+      if (res.success) await fetchListings();
     } catch {
       // Ignore transient errors
     }
@@ -133,12 +107,8 @@ export function StudentMarketplace({ currentUserId, apiBaseUrl }: StudentMarketp
 
   const handleDelete = async (id: string) => {
     try {
-      const res = await fetch(`${apiBaseUrl}/api/student/marketplace/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-        headers: { "X-CSRF-Token": getCsrfToken() },
-      });
-      if (res.ok) await fetchListings();
+      const res = await api.delete(`/api/student/marketplace/${id}`);
+      if (res.success) await fetchListings();
     } catch {
       // Ignore transient errors
     }
@@ -147,19 +117,11 @@ export function StudentMarketplace({ currentUserId, apiBaseUrl }: StudentMarketp
   const handleInquire = async (e: React.FormEvent, id: string) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${apiBaseUrl}/api/student/marketplace/${id}/inquire`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": getCsrfToken(),
-        },
-        body: JSON.stringify({
-          message: inquiryMessage,
-          contactInfo: inquiryContact,
-        }),
+      const res = await api.post(`/api/student/marketplace/${id}/inquire`, {
+        message: inquiryMessage,
+        contactInfo: inquiryContact,
       });
-      if (res.ok) {
+      if (res.success) {
         setInquireId(null);
         setInquiryMessage("");
         setInquiryContact("");

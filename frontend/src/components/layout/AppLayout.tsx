@@ -22,6 +22,7 @@ import { StudentGroupProject } from "@/components/student/StudentGroupProject";
 import { StudentMarks } from "@/components/student/StudentMarks";
 import { StudentAnnouncements } from "@/components/student/StudentAnnouncements";
 import { StudentProfile } from "@/components/student/StudentProfile";
+import { StudentMarketplace } from "@/components/student/StudentMarketplace";
 
 export function AppLayout() {
   const { user, isTeacher, isStudent, studentProfile } = useAuth();
@@ -114,6 +115,8 @@ export function AppLayout() {
         return "My Academic Marksheet";
       case "announcements":
         return "Teacher Notices & Bulletins";
+      case "marketplace":
+        return "Campus Student Marketplace";
       case "profile":
         return "Student Profile";
     }
@@ -228,7 +231,7 @@ export function AppLayout() {
 
                   {studentTab === "profile" && <StudentProfile student={studentProfile} />}
                 </>
-              ) : (
+              ) : studentTab === "marketplace" ? null : (
                 <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-600 space-y-2">
                   <p className="text-sm font-semibold text-slate-900">
                     Student Roster Link Pending
@@ -240,6 +243,7 @@ export function AppLayout() {
                   </p>
                 </div>
               )}
+              {studentTab === "marketplace" && <StudentMarketplace currentUserId={user.id} />}
             </>
           )}
         </main>

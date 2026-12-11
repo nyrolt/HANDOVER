@@ -11,6 +11,7 @@ import {
   UserCheck,
   GraduationCap,
   ShieldCheck,
+  ShoppingBag,
   X,
 } from "lucide-react";
 import type { UserRole } from "@/types";
@@ -26,7 +27,7 @@ export type TeacherTab =
   | "announcements";
 
 export type StudentTab =
-  "overview" | "assignments" | "group" | "marks" | "announcements" | "profile";
+  "overview" | "assignments" | "group" | "marks" | "announcements" | "marketplace" | "profile";
 
 interface SidebarProps {
   role: UserRole;
@@ -102,6 +103,7 @@ export function Sidebar({
       items: [
         { id: "group", label: "My project group", icon: Layers },
         { id: "announcements", label: "Announcements", icon: Bell },
+        { id: "marketplace", label: "Marketplace", icon: ShoppingBag },
         { id: "profile", label: "Profile", icon: UserCheck },
       ],
     },
