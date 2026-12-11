@@ -1,6 +1,15 @@
-import React, { useEffect, useState } from "react";
-import { ShoppingBag, Plus, Search, MessageSquare, Trash2, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  ShoppingBag,
+  Plus,
+  Search,
+  MessageSquare,
+  Trash2,
+  CheckCircle2,
+  Inbox,
+} from "lucide-react";
 import { api } from "@/services/api";
+import { notifyDataChanged, subscribeData } from "@/services/academicApi";
 
 export interface MarketplaceListing {
   id: string;
@@ -34,7 +43,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priceInput, setPriceInput] = useState("");
-  const [category, setCategory] = useState("textbooks");
+  const [category, setCategory] = useState("hardware");
   const [condition, setCondition] = useState("good");
   const [submitting, setSubmitting] = useState(false);
 
@@ -42,8 +51,21 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const [inquiryMessage, setInquiryMessage] = useState("");
   const [inquiryContact, setInquiryContact] = useState("");
   const [inquirySent, setInquirySent] = useState<string | null>(null);
+  const [openInquiriesId, setOpenInquiriesId] = useState<string | null>(null);
+  const [inquiriesByListing, setInquiriesByListing] = useState<
+    Record<
+      string,
+      Array<{
+        id: string;
+        buyerName: string;
+        message: string;
+        contactInfo: string;
+        createdAt: string;
+      }>
+    >
+  >({});
 
-  const fetchListings = async () => {
+  const fetchListings = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -60,12 +82,37 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filterType, search]);
 
   useEffect(() => {
     void fetchListings();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterType]);
+  }, [fetchListings]);
+
+  useEffect(() => {
+    return subscribeData(() => {
+      void fetchListings();
+    });
+  }, [fetchListings]);
+
+  const toggleSellerInquiries = async (listingId: string) => {
+    if (openInquiriesId === listingId) {
+      setOpenInquiriesId(null);
+      return;
+    }
+    setOpenInquiriesId(listingId);
+    const res = await api.get<
+      Array<{
+        id: string;
+        buyerName: string;
+        message: string;
+        contactInfo: string;
+        createdAt: string;
+      }>
+    >(`/api/student/marketplace/${listingId}/inquiries`);
+    if (res.success && res.data) {
+      setInquiriesByListing((prev) => ({ ...prev, [listingId]: res.data! }));
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,6 +135,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
       setDescription("");
       setPriceInput("");
       setShowForm(false);
+      notifyDataChanged();
       await fetchListings();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create listing");
@@ -99,7 +147,10 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const handleStatusChange = async (id: string, status: "ACTIVE" | "RESERVED" | "CLOSED") => {
     try {
       const res = await api.patch(`/api/student/marketplace/${id}`, { status });
-      if (res.success) await fetchListings();
+      if (res.success) {
+        notifyDataChanged();
+        await fetchListings();
+      }
     } catch {
       // Ignore transient errors
     }
@@ -108,7 +159,10 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const handleDelete = async (id: string) => {
     try {
       const res = await api.delete(`/api/student/marketplace/${id}`);
-      if (res.success) await fetchListings();
+      if (res.success) {
+        notifyDataChanged();
+        await fetchListings();
+      }
     } catch {
       // Ignore transient errors
     }
@@ -138,10 +192,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
         <div>
           <h2 className="text-xl font-semibold flex items-center gap-2">
             <ShoppingBag className="h-5 w-5" />
-            Student Marketplace
+            Student Project Marketplace
           </h2>
           <p className="text-sm text-muted-foreground">
-            Buy, sell, or request textbooks, electronics, and campus essentials with peers.
+            Student-only board to buy, sell, or request project kits, sensors, hardware, and study
+            materials.
           </p>
         </div>
         <button
@@ -175,10 +230,12 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
               >
-                <option value="textbooks">Textbooks & Notes</option>
-                <option value="electronics">Electronics</option>
-                <option value="dorm">Dorm & Essentials</option>
-                <option value="general">General</option>
+                <option value="hardware">Hardware & IoT Kits</option>
+                <option value="sensors">Sensors & Microcontrollers</option>
+                <option value="software">Project Templates & Notes</option>
+                <option value="lab">Lab Equipment</option>
+                <option value="textbooks">Textbooks & Reference</option>
+                <option value="general">Other Project Gear</option>
               </select>
             </div>
             <div>
@@ -312,6 +369,14 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
                   <div className="flex items-center gap-2">
                     {isOwner ? (
                       <>
+                        <button
+                          type="button"
+                          onClick={() => void toggleSellerInquiries(item.id)}
+                          className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
+                        >
+                          <Inbox className="h-3.5 w-3.5" />
+                          Inquiries
+                        </button>
                         {item.status === "ACTIVE" && (
                           <button
                             type="button"
@@ -345,6 +410,24 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
                 </div>
                 {inquirySent === item.id && (
                   <p className="text-xs text-emerald-600">Interest sent to {item.sellerName}.</p>
+                )}
+                {isOwner && openInquiriesId === item.id && (
+                  <div className="space-y-2 pt-2 border-t text-xs">
+                    <p className="font-semibold">Buyer Inquiries</p>
+                    {(inquiriesByListing[item.id] || []).length === 0 ? (
+                      <p className="text-muted-foreground">No inquiries yet.</p>
+                    ) : (
+                      (inquiriesByListing[item.id] || []).map((inq) => (
+                        <div key={inq.id} className="rounded border bg-muted/40 p-2 space-y-0.5">
+                          <p className="font-medium">
+                            {inq.buyerName} ·{" "}
+                            <span className="text-primary">{inq.contactInfo}</span>
+                          </p>
+                          <p className="text-muted-foreground">{inq.message}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 )}
                 {inquireId === item.id && (
                   <form

@@ -325,4 +325,66 @@ export class MarketplaceService {
       createdAt: created!.created_at,
     };
   }
+
+  public static async getInquiriesForListing(
+    user: User,
+    listingId: string,
+  ): Promise<
+    Array<{
+      id: string;
+      buyerUserId: string;
+      buyerName: string;
+      message: string;
+      contactInfo: string;
+      createdAt: string;
+    }>
+  > {
+    const [listing] = await sql<
+      Array<{ id: string; institution_id: string; seller_user_id: string }>
+    >`
+      SELECT id, institution_id, seller_user_id
+      FROM public.marketplace_listings
+      WHERE id = ${listingId} AND institution_id = ${user.institutionId} AND deleted_at IS NULL
+    `;
+    if (!listing) return [];
+
+    assertCan(user, "update:marketplace", "marketplaceListing", {
+      institutionId: listing.institution_id,
+      targetUserId: listing.seller_user_id,
+    });
+
+    const rows = await sql<
+      Array<{
+        id: string;
+        buyer_user_id: string;
+        buyer_name: string | null;
+        message: string;
+        contact_info: string;
+        created_at: string;
+      }>
+    >`
+      SELECT
+        i.id,
+        i.buyer_user_id,
+        u.name AS buyer_name,
+        i.message,
+        i.contact_info,
+        i.created_at
+      FROM public.marketplace_inquiries i
+      LEFT JOIN public.users u ON u.id = i.buyer_user_id
+      WHERE i.listing_id = ${listingId}
+        AND i.institution_id = ${user.institutionId}
+      ORDER BY i.created_at DESC
+      LIMIT 50
+    `;
+
+    return rows.map((r) => ({
+      id: r.id,
+      buyerUserId: r.buyer_user_id,
+      buyerName: r.buyer_name || "Student",
+      message: r.message,
+      contactInfo: r.contact_info,
+      createdAt: r.created_at,
+    }));
+  }
 }

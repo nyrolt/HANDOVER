@@ -546,6 +546,12 @@ export const apiRoutes: RouteDefinition[] = [
     middlewares: [authenticate, requireRole("student"), csrfProtection],
     handler: (req, res) => marketplaceController.inquire(req, res),
   },
+  {
+    method: "GET",
+    path: "/api/student/marketplace/:id/inquiries",
+    middlewares: [authenticate, requireRole("student")],
+    handler: (req, res) => marketplaceController.getInquiries(req, res),
+  },
 
   // --- ADMIN FACULTY MANAGEMENT ROUTES ---
   {

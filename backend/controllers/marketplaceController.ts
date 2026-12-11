@@ -127,6 +127,23 @@ export class MarketplaceController {
       return this.handleError(err, res, "Failed to send marketplace inquiry");
     }
   }
+
+  async getInquiries(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const id = req.params?.id;
+      if (!id) {
+        return res.status(400).json({ success: false, error: "Listing ID required" });
+      }
+      const inquiries = await MarketplaceService.getInquiriesForListing(user, id);
+      return res.status(200).json({ success: true, data: inquiries });
+    } catch (err) {
+      return this.handleError(err, res, "Failed to load marketplace inquiries");
+    }
+  }
 }
 
 export const marketplaceController = new MarketplaceController();
