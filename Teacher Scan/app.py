@@ -82,6 +82,33 @@ BASE_DIR = Path(__file__).resolve().parent
 INDEX_HTML = BASE_DIR / "index.html"
 EMU_PER_INCH = 914400.0
 
+
+def _hydrate_env_from_root_dotenv() -> None:
+    env_file = BASE_DIR.parent / ".env"
+    if not env_file.exists():
+        return
+    try:
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in stripped:
+                continue
+            k, v = stripped.split("=", 1)
+            key = k.strip()
+            val = v.strip().strip("'").strip('"')
+            if key and key not in os.environ:
+                os.environ[key] = val
+    except Exception:
+        pass
+
+
+_hydrate_env_from_root_dotenv()
+
+
+def _safe_xml_fromstring(raw_xml: str) -> ET.Element:
+    if "<!ENTITY" in raw_xml.upper() or "<!DOCTYPE" in raw_xml.upper():
+        raise ET.ParseError("Blocked XML DTD/ENTITY declaration")
+    return ET.fromstring(raw_xml)
+
 def _load_allowed_scan_origins() -> List[str]:
     env_file = BASE_DIR.parent / ".env"
     env_vars: Dict[str, str] = {}
@@ -440,6 +467,7 @@ def add_signal(
             "signal": name,
             "points": points,
             "detail": detail,
+            "details": detail,
         }
     )
     if warnings is not None and points >= 20:
@@ -1548,7 +1576,7 @@ def inspect_ooxml(
             authorship["path_usernames"].update(extract_path_usernames(raw_xml))
             prefix = os.path.basename(xml_path).replace(".xml", "")
             try:
-                root = ET.fromstring(raw_xml)
+                root = _safe_xml_fromstring(raw_xml)
                 for elem in root:
                     tag = _local_tag(elem)
                     text = (elem.text or "").strip()
@@ -1606,7 +1634,7 @@ def inspect_ooxml(
                 raw_artifacts["word/_rels/document.xml.rels"] = rels_xml
                 authorship["path_usernames"].update(extract_path_usernames(rels_xml))
                 try:
-                    r_root = ET.fromstring(rels_xml)
+                    r_root = _safe_xml_fromstring(rels_xml)
                     for rel in r_root:
                         rid = rel.attrib.get("Id", "")
                         target = rel.attrib.get("Target", "")
@@ -1620,7 +1648,7 @@ def inspect_ooxml(
                     word_forensics["Links List"] = ", ".join(ext_urls[:15])
 
             try:
-                root = ET.fromstring(doc_xml)
+                root = _safe_xml_fromstring(doc_xml)
                 texts = [el.text for el in _iter_skip_tags(root, {"Fallback"}) if _local_tag(el) == "t" and el.text]
                 full_text = " ".join(texts)
                 live_words = len(full_text.split())
@@ -1661,7 +1689,7 @@ def inspect_ooxml(
                 c_xml = zf.read("word/comments.xml").decode("utf-8", errors="replace")
                 raw_artifacts["word/comments.xml"] = c_xml
                 try:
-                    c_root = ET.fromstring(c_xml)
+                    c_root = _safe_xml_fromstring(c_xml)
                     comments = [el for el in c_root.iter() if _local_tag(el) == "comment"]
                     comment_authors = sorted(
                         {
@@ -2114,12 +2142,9 @@ def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
     rev_count = int(rev_raw) if rev_raw.isdigit() else 1
     total_time = authorship.get("total_editing_time_min")
 
-    ooxml_props = sections.get("Office Document Metadata (OOXML)", {})
-    doc_forensics = sections.get("DOCX Page-by-Page Image & Layer Map", {})
-    rsid_count = 0
-    for k, v in doc_forensics.items():
-        if "RSID" in k and isinstance(v, int):
-            rsid_count = max(rsid_count, v)
+    word_forensics_sec = sections.get("Word Deep Forensics", {})
+    rsid_raw = word_forensics_sec.get("Unique Editing Session RSIDs", 0)
+    rsid_count = int(rsid_raw) if isinstance(rsid_raw, int) or str(rsid_raw).isdigit() else 0
 
     author_mismatch = bool(author and last_mod and not names_match(author, last_mod))
     if author_mismatch:
@@ -2134,9 +2159,9 @@ def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
     if rsid_count > 1:
         edit_indicators.append(f"Multiple distinct editing sessions detected ({rsid_count} sessions)")
 
-    # PDF incremental updates or ID pair mismatch
-    pdf_forensics = sections.get("PDF Metadata & Incremental Forensics", {})
-    if pdf_forensics.get("Incremental Updates (/Prev)"):
+    # PDF incremental updates or ID pair mismatch (matches actual section name 'PDF Binary Forensics')
+    pdf_forensics = sections.get("PDF Binary Forensics", {})
+    if int(pdf_forensics.get("Incremental Updates (/Prev)", 0) or 0) > 0:
         edit_indicators.append("PDF was incrementally modified after initial export")
     if pdf_forensics.get("ID Pair Match") == "Different (modified after creation)":
         edit_indicators.append("PDF Document ID pair indicates modification after creation")
@@ -2145,7 +2170,8 @@ def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
     for sig in signals:
         cat = str(sig.get("category", "")).lower()
         if "editing" in cat or "tampering" in cat or "conflict" in cat:
-            edit_indicators.append(f"{sig.get('signal')}: {sig.get('details')}")
+            sig_detail = sig.get("details") or sig.get("detail") or ""
+            edit_indicators.append(f"{sig.get('signal')}: {sig_detail}")
 
     is_edited = len(edit_indicators) > 0
     confidence = min(99, 70 + len(edit_indicators) * 8) if is_edited else 92
@@ -2187,6 +2213,10 @@ def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
 
 
 if HAS_FASTAPI:
+    @app.get("/health")
+    async def health_check():
+        return {"status": "ok", "service": "teacher-scan", "ocr": OCR_BACKEND or "inactive"}
+
     @app.get("/")
     async def serve_frontend():
         if not INDEX_HTML.exists():

@@ -25,6 +25,39 @@ export interface NotificationRecord {
   is_read: boolean;
   read_at: string | Date | null;
   created_at: string | Date;
+  // Canonical camelCase aliases for frontend DTO consumers
+  institutionId?: string;
+  recipientUserId?: string;
+  recipientRole?: "teacher" | "student" | "admin";
+  relatedAssignmentId?: string | null;
+  relatedSubmissionId?: string | null;
+  isRead?: boolean;
+  readAt?: string | null;
+  createdAt?: string;
+}
+
+function mapNotificationRow(r: NotificationRecord): NotificationRecord {
+  const isRead = Boolean(r.is_read);
+  const createdAt =
+    r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at);
+  const readAt = r.read_at
+    ? r.read_at instanceof Date
+      ? r.read_at.toISOString()
+      : String(r.read_at)
+    : null;
+
+  return {
+    ...r,
+    is_read: isRead,
+    institutionId: r.institution_id,
+    recipientUserId: r.recipient_user_id,
+    recipientRole: r.recipient_role,
+    relatedAssignmentId: r.related_assignment_id ?? null,
+    relatedSubmissionId: r.related_submission_id ?? null,
+    isRead,
+    readAt,
+    createdAt,
+  };
 }
 
 const VALID_TYPES = new Set<NotificationDbType>([
@@ -112,7 +145,7 @@ export class NotificationService {
     if (!created) {
       throw new Error("Failed to persist notification");
     }
-    return created;
+    return mapNotificationRow(created);
   }
 
   /**
@@ -127,7 +160,19 @@ export class NotificationService {
     const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 100);
     const safeOffset = Math.max(0, Math.trunc(offset));
     const rows = (await sql<NotificationRecord[]>`
-      SELECT id, institution_id, recipient_user_id, title, message, type, is_read, link, created_at
+      SELECT
+        id,
+        institution_id,
+        recipient_user_id,
+        recipient_role,
+        title,
+        message,
+        type,
+        related_assignment_id,
+        related_submission_id,
+        is_read,
+        read_at,
+        created_at
       FROM public.notifications
       WHERE institution_id = ${institutionId}
         AND recipient_user_id = ${userId}
@@ -136,10 +181,7 @@ export class NotificationService {
       OFFSET ${safeOffset}
     `) as NotificationRecord[];
 
-    return rows.map((r) => ({
-      ...r,
-      is_read: Boolean(r.is_read),
-    }));
+    return rows.map(mapNotificationRow);
   }
 
   /**

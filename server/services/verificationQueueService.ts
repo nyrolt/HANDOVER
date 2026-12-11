@@ -239,21 +239,27 @@ export class VerificationQueueService {
         return;
       }
 
-      // 2. Fetch assignment constraints
+      // 2. Fetch assignment constraints (real schema columns only)
       interface DbAssignmentRow {
+        id: string;
         title: string;
         deadline?: string;
-        allowed_formats?: string[];
       }
       let assignment: DbAssignmentRow = {
+        id: job.assignmentId,
         title: "Course Assignment",
-        allowed_formats: ["pdf", "docx", "txt", "zip"],
       };
       try {
-        const assignRows = await sql<
-          DbAssignmentRow[]
-        >`SELECT id, title, deadline, allowed_formats FROM assignments WHERE id = ${job.assignmentId}`;
-        if (assignRows && assignRows.length > 0 && assignRows[0]) assignment = assignRows[0];
+        const assignRows = await sql<DbAssignmentRow[]>`
+          SELECT id, title, deadline
+          FROM public.assignments
+          WHERE id = ${job.assignmentId}
+            AND deleted_at IS NULL
+          LIMIT 1
+        `;
+        if (assignRows && assignRows.length > 0 && assignRows[0]) {
+          assignment = assignRows[0];
+        }
       } catch {
         // Fallback to default assignment constraints
       }
@@ -312,7 +318,7 @@ export class VerificationQueueService {
         {
           title: assignment.title,
           deadline: assignment.deadline,
-          allowedFormats: assignment.allowed_formats,
+          allowedFormats: ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"],
         },
         peerList,
       );
@@ -328,6 +334,27 @@ export class VerificationQueueService {
               ? "Invalid File"
               : "Processing Failed";
 
+      const metadataFindingsPayload = {
+        wordCount: evaluation.extractedWordCount,
+        author: evaluation.editPrediction?.author,
+        lastModifiedBy: evaluation.editPrediction?.lastModifiedBy,
+        suspiciousFlags: evaluation.editPrediction?.editIndicators || [],
+        checks: evaluation.checks,
+        editPrediction: evaluation.editPrediction || null,
+        forensics: evaluation.forensics
+          ? {
+              success: evaluation.forensics.success,
+              riskScore: evaluation.forensics.riskScore,
+              badgeLevel: evaluation.forensics.badgeLevel,
+              verdict: evaluation.forensics.verdict,
+              signals: evaluation.forensics.signals,
+              warnings: evaluation.forensics.warnings,
+              metadata: evaluation.forensics.metadata,
+              inspectedAt: evaluation.forensics.inspectedAt,
+            }
+          : null,
+      };
+
       const result: VerificationResult = {
         id: resultId,
         jobId: job.id,
@@ -335,9 +362,7 @@ export class VerificationQueueService {
         overallStatus,
         integrityStatus: evaluation.status,
         formatValid: evaluation.status !== "Invalid File",
-        metadataFindings: {
-          wordCount: evaluation.extractedWordCount,
-        },
+        metadataFindings: metadataFindingsPayload as VerificationResult["metadataFindings"],
         textSimilarityFindings: {
           maxSimilarityScore: evaluation.similarityMetrics.maxSimilarity,
           matchedSubmissionId: evaluation.similarityMetrics.matchedSubmissionId,
@@ -456,6 +481,13 @@ export class VerificationQueueService {
         SET status = ${status}, completed_at = NOW(), error_message = ${errorMsg || null}, updated_at = NOW()
         WHERE id = ${job.id}
       `;
+      if (status === "FAILED") {
+        await sql`
+          UPDATE assignment_submissions
+          SET status = 'Processing Failed', verification_status = 'Failed', updated_at = NOW()
+          WHERE id = ${job.submissionId} AND deleted_at IS NULL
+        `;
+      }
     } catch {
       // Memory state already preserved
     }

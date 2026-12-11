@@ -3,6 +3,53 @@ import { sql } from "../db/supabase";
 import { NotificationService } from "./notificationService";
 import type { MarksReconciliationAlert } from "../../backend/models/types";
 
+interface RawAlertRow {
+  id: string;
+  institution_id?: string | null;
+  section_id: string;
+  assignment_id: string;
+  student_id: string;
+  submission_id: string;
+  student_name?: string | null;
+  roll_number?: string | null;
+  assignment_title?: string | null;
+  status: "ACTIVE" | "RESOLVED" | "DISMISSED";
+  days_pending?: number | string | null;
+  reminder_count?: number | string | null;
+  last_reminded_at?: string | Date | null;
+  resolved_at?: string | Date | null;
+  resolved_by?: string | null;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+function toIsoString(val: string | Date | null | undefined): string | undefined {
+  if (!val) return undefined;
+  return val instanceof Date ? val.toISOString() : String(val);
+}
+
+function mapAlertRow(row: RawAlertRow): MarksReconciliationAlert {
+  return {
+    id: row.id,
+    institutionId: row.institution_id ?? undefined,
+    sectionId: row.section_id,
+    assignmentId: row.assignment_id,
+    studentId: row.student_id,
+    studentName: row.student_name ?? undefined,
+    rollNumber: row.roll_number ?? undefined,
+    assignmentTitle: row.assignment_title ?? undefined,
+    submissionId: row.submission_id,
+    status: row.status,
+    daysPending: Number(row.days_pending ?? 0),
+    reminderCount: Number(row.reminder_count ?? 0),
+    lastRemindedAt: toIsoString(row.last_reminded_at),
+    resolvedAt: toIsoString(row.resolved_at),
+    resolvedBy: row.resolved_by ?? undefined,
+    createdAt: toIsoString(row.created_at) ?? new Date().toISOString(),
+    updatedAt: toIsoString(row.updated_at) ?? new Date().toISOString(),
+  };
+}
+
 export interface ReconciliationSummary {
   sectionId: string;
   totalVerified: number;
@@ -59,6 +106,7 @@ export class MarksReconciliationService {
     let totalVerified = 0;
     let totalWithMarks = 0;
     let totalMissingMarks = 0;
+    let newlyCreatedCount = 0;
 
     for (const row of verifiedSubs) {
       totalVerified++;
@@ -75,7 +123,11 @@ export class MarksReconciliationService {
         await sql`
           UPDATE public.marks_reconciliation_alerts
           SET status = 'RESOLVED', resolved_at = NOW(), updated_at = NOW()
-          WHERE submission_id = ${row.submission_id} AND status = 'ACTIVE'
+          WHERE (
+            submission_id = ${row.submission_id}
+            OR (student_id = ${row.student_id} AND assignment_id = ${row.assignment_id})
+          )
+          AND status = 'ACTIVE'
         `;
       } else {
         const submissionDate = new Date(row.created_at);
@@ -89,21 +141,56 @@ export class MarksReconciliationService {
 
         totalMissingMarks++;
 
-        const existing = await sql<MarksReconciliationAlert[]>`
-          SELECT id, institution_id, section_id, assignment_id, student_id, submission_id, status, resolved_at, created_at, updated_at
-          FROM public.marks_reconciliation_alerts
-          WHERE submission_id = ${row.submission_id}
+        const existing = await sql<RawAlertRow[]>`
+          SELECT
+            a.id,
+            a.institution_id,
+            a.section_id,
+            a.assignment_id,
+            a.student_id,
+            a.submission_id,
+            a.status,
+            a.days_pending,
+            a.reminder_count,
+            a.last_reminded_at,
+            a.resolved_at,
+            a.resolved_by,
+            a.created_at,
+            a.updated_at,
+            st.name AS student_name,
+            st.roll_number,
+            asn.title AS assignment_title
+          FROM public.marks_reconciliation_alerts a
+          LEFT JOIN public.students st ON st.id = a.student_id
+          LEFT JOIN public.assignments asn ON asn.id = a.assignment_id
+          WHERE a.submission_id = ${row.submission_id}
+             OR (a.student_id = ${row.student_id} AND a.assignment_id = ${row.assignment_id} AND a.status = 'ACTIVE')
+          LIMIT 1
         `;
 
         if (existing.length > 0 && existing[0]) {
-          const rawStatus = String(
-            (existing[0] as unknown as Record<string, unknown>)["status"] || "",
-          );
-          if (rawStatus === "ACTIVE") {
-            alerts.push(existing[0]);
+          const current = existing[0];
+          if (current.status === "ACTIVE") {
+            await sql`
+              UPDATE public.marks_reconciliation_alerts
+              SET days_pending = ${daysSince},
+                  submission_id = ${row.submission_id},
+                  updated_at = NOW()
+              WHERE id = ${current.id}
+            `;
+            alerts.push(
+              mapAlertRow({
+                ...current,
+                days_pending: daysSince,
+                submission_id: row.submission_id,
+                student_name: current.student_name ?? row.student_name,
+                updated_at: new Date().toISOString(),
+              }),
+            );
           }
         } else {
           const alertId = `rec_${crypto.randomUUID()}`;
+          const nowIso = new Date().toISOString();
           const newAlert: MarksReconciliationAlert = {
             id: alertId,
             institutionId: row.institution_id,
@@ -115,8 +202,8 @@ export class MarksReconciliationService {
             status: "ACTIVE",
             daysPending: daysSince,
             reminderCount: 0,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
+            createdAt: nowIso,
+            updatedAt: nowIso,
           };
 
           await sql`
@@ -130,6 +217,7 @@ export class MarksReconciliationService {
             )
           `;
 
+          newlyCreatedCount++;
           alerts.push(newAlert);
 
           if (row.student_user_id) {
@@ -150,13 +238,13 @@ export class MarksReconciliationService {
     }
 
     const firstRow = verifiedSubs[0];
-    if (totalMissingMarks > 0 && firstRow?.section_teacher_id) {
+    if (newlyCreatedCount > 0 && firstRow?.section_teacher_id) {
       await NotificationService.createNotification({
         institutionId: firstRow.institution_id,
         userId: firstRow.section_teacher_id,
         role: "teacher",
         title: "Marks Reconciliation Alert",
-        message: `${totalMissingMarks} student submission(s) in section are verified but missing gradebook marks.`,
+        message: `${newlyCreatedCount} newly detected student submission(s) in section are verified but missing gradebook marks.`,
         type: "marks_reconciliation",
       }).catch(() => {});
     }
@@ -181,19 +269,38 @@ export class MarksReconciliationService {
     const sectionFilter = params.sectionId ? sql`AND a.section_id = ${params.sectionId}` : sql``;
     const teacherFilter = params.teacherId ? sql`AND sec.teacher_id = ${params.teacherId}` : sql``;
 
-    const rows = (await sql<MarksReconciliationAlert[]>`
-      SELECT a.*
+    const rows = await sql<RawAlertRow[]>`
+      SELECT
+        a.id,
+        a.institution_id,
+        a.section_id,
+        a.assignment_id,
+        a.student_id,
+        a.submission_id,
+        a.status,
+        a.days_pending,
+        a.reminder_count,
+        a.last_reminded_at,
+        a.resolved_at,
+        a.resolved_by,
+        a.created_at,
+        a.updated_at,
+        st.name AS student_name,
+        st.roll_number,
+        asn.title AS assignment_title
       FROM public.marks_reconciliation_alerts a
       JOIN public.sections sec ON sec.id = a.section_id
+      LEFT JOIN public.students st ON st.id = a.student_id
+      LEFT JOIN public.assignments asn ON asn.id = a.assignment_id
       WHERE a.status = 'ACTIVE'
         AND a.institution_id = ${params.institutionId}
         AND sec.deleted_at IS NULL
         ${sectionFilter}
         ${teacherFilter}
       ORDER BY a.days_pending DESC, a.created_at DESC
-    `) as MarksReconciliationAlert[];
+    `;
 
-    return rows;
+    return rows.map(mapAlertRow);
   }
 
   /**

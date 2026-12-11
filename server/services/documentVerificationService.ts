@@ -1,4 +1,3 @@
-import fs from "fs";
 import zlib from "zlib";
 import { FileStorageService } from "./fileStorageService";
 import {
@@ -85,13 +84,11 @@ export class DocumentVerificationService {
   }
 
   /**
-   * Extracts text from file path according to extension.
+   * Extracts text from an in-memory buffer according to extension.
    */
-  public static async extractTextFromFile(filePath: string, filename: string): Promise<string> {
+  public static async extractTextFromBuffer(buffer: Buffer, filename: string): Promise<string> {
     try {
-      if (!fs.existsSync(filePath)) return "";
       const ext = filename.split(".").pop()?.toLowerCase() || "";
-      const buffer = await fs.promises.readFile(filePath);
 
       if (ext === "txt") {
         return buffer.toString("utf-8");
@@ -102,7 +99,6 @@ export class DocumentVerificationService {
       }
       if (ext === "pdf") {
         const textParts: string[] = [];
-        // Scan for streams (both compressed and uncompressed)
         const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
         const binaryContent = buffer.toString("binary");
         let streamMatch;
@@ -117,7 +113,6 @@ export class DocumentVerificationService {
               if (m[1] && m[1].trim().length > 0) textParts.push(m[1].trim());
             }
           } catch {
-            // Not compressed or raw stream
             const textRegex = /\(([^)]+)\)/g;
             let m;
             while ((m = textRegex.exec(streamMatch[1] || "")) !== null) {
@@ -130,7 +125,6 @@ export class DocumentVerificationService {
           return textParts.join(" ");
         }
 
-        // Fallback: search for readable ASCII words in buffer
         const asciiWords = buffer
           .toString("ascii")
           .replace(/[^a-zA-Z0-9\s]/g, " ")
@@ -142,6 +136,18 @@ export class DocumentVerificationService {
       // Text extraction fallback
     }
     return "";
+  }
+
+  /**
+   * Extracts text from any configured storage path (Local or Supabase Storage).
+   */
+  public static async extractTextFromFile(storagePath: string, filename: string): Promise<string> {
+    try {
+      const buffer = await FileStorageService.readFile(storagePath);
+      return await this.extractTextFromBuffer(buffer, filename);
+    } catch {
+      return "";
+    }
   }
 
   /**
@@ -171,16 +177,17 @@ export class DocumentVerificationService {
     let passedChecks = 0;
     const totalChecks = 4;
 
-    // 1. File Integrity & Disk Check
-    const fileExists = fs.existsSync(submission.storagePath);
+    // 1. File Integrity & Storage Check (works for both Local and Supabase Storage)
+    let fileBuffer: Buffer | null = null;
     let diskChecksum = "";
     let integrityPassed = false;
-    let fileBuffer: Buffer | null = null;
 
-    if (fileExists) {
-      fileBuffer = await fs.promises.readFile(submission.storagePath);
+    try {
+      fileBuffer = await FileStorageService.readFile(submission.storagePath);
       diskChecksum = FileStorageService.computeChecksum(fileBuffer);
       integrityPassed = diskChecksum === submission.checksumSha256 && fileBuffer.length > 0;
+    } catch {
+      fileBuffer = null;
     }
 
     checks.push({
@@ -189,9 +196,9 @@ export class DocumentVerificationService {
       score: integrityPassed ? 100 : 0,
       details: integrityPassed
         ? `Checksum verified: ${diskChecksum.substring(0, 12)}... (${fileBuffer?.length} bytes)`
-        : fileExists
-          ? "Checksum mismatch: file may have been altered or corrupted on disk."
-          : "File not found on storage disk.",
+        : fileBuffer
+          ? "Checksum mismatch: file may have been altered or corrupted in storage."
+          : "File not found in configured object storage.",
     });
     if (integrityPassed) passedChecks++;
 
@@ -217,7 +224,7 @@ export class DocumentVerificationService {
     const allowed =
       assignment.allowedFormats && assignment.allowedFormats.length > 0
         ? assignment.allowedFormats
-        : ["pdf", "docx", "txt", "zip", "png", "jpg", "jpeg"];
+        : ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"];
     const ext = submission.originalFilename.split(".").pop()?.toLowerCase() || "";
     const formatAllowed = allowed.includes(ext);
     const maxSize = assignment.maxSizeBytes || 25 * 1024 * 1024; // 25 MB
@@ -243,11 +250,10 @@ export class DocumentVerificationService {
     });
     if (reqPassed) passedChecks++;
 
-    // 4. Content Inspection & Pairwise Similarity Check
-    const extractedText = await this.extractTextFromFile(
-      submission.storagePath,
-      submission.originalFilename,
-    );
+    // 4. Content Inspection & Pairwise Similarity Check (uses in-memory buffer)
+    const extractedText = fileBuffer
+      ? await this.extractTextFromBuffer(fileBuffer, submission.originalFilename)
+      : "";
     const tokens = this.tokenize(extractedText);
     const wordCount = tokens.length;
     const shingles = this.getShingles(tokens);
@@ -286,19 +292,24 @@ export class DocumentVerificationService {
     });
     if (similarityPassed) passedChecks++;
 
-    // 5. Teacher Scan Engine: Python Deep Forensics & Edit Prediction
-    const forensics = await PythonForensicsService.scanFile(
-      submission.storagePath,
-      submission.originalFilename,
-    );
+    // 5. Teacher Scan Engine: Python Deep Forensics & Edit Prediction (buffer-based)
+    const forensics = fileBuffer
+      ? await PythonForensicsService.scanBuffer(fileBuffer, submission.originalFilename)
+      : await PythonForensicsService.scanFile(submission.storagePath, submission.originalFilename);
     const editPred = forensics.editPrediction;
-    const isCleanForensics = !editPred.authorMismatch && forensics.riskScore < 50;
+    const forensicsAvailable = Boolean(forensics.success);
+    const requireForensics =
+      process.env["REQUIRE_FORENSICS_PASS"] === "true" || process.env["NODE_ENV"] === "production";
+    const isCleanForensics =
+      forensicsAvailable && !editPred.authorMismatch && forensics.riskScore < 50;
 
     checks.push({
       name: "Deep Forensics & Edit Prediction (Teacher Scan Engine)",
-      passed: isCleanForensics,
-      score: Math.max(0, 100 - (forensics.riskScore || 0)),
-      details: `${editPred.summary} | Prediction: ${editPred.prediction} (${editPred.confidence}% conf) | Creator: ${editPred.author || "Unknown"} -> Editor: ${editPred.lastModifiedBy || "Unknown"}${editPred.revisionCount > 1 ? ` | Rev: ${editPred.revisionCount}` : ""}${editPred.totalEditingTimeMinutes ? ` | Edit Time: ${editPred.totalEditingTimeMinutes}m` : ""}.`,
+      passed: forensicsAvailable ? isCleanForensics : !requireForensics,
+      score: forensicsAvailable ? Math.max(0, 100 - (forensics.riskScore || 0)) : 50,
+      details: forensicsAvailable
+        ? `${editPred.summary} | Prediction: ${editPred.prediction} (${editPred.confidence}% conf) | Creator: ${editPred.author || "Unknown"} -> Editor: ${editPred.lastModifiedBy || "Unknown"}${editPred.revisionCount > 1 ? ` | Rev: ${editPred.revisionCount}` : ""}${editPred.totalEditingTimeMinutes ? ` | Edit Time: ${editPred.totalEditingTimeMinutes}m` : ""}.`
+        : `Forensics engine unavailable (${forensics.error || "no response"}); manual teacher inspection recommended.`,
     });
     if (isCleanForensics) passedChecks++;
 
@@ -313,6 +324,7 @@ export class DocumentVerificationService {
       !reqPassed ||
       !deadlinePassed ||
       isEmptyFile ||
+      (!forensicsAvailable && requireForensics) ||
       forensics.riskScore >= 50 ||
       editPred.authorMismatch
     ) {

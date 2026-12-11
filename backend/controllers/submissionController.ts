@@ -1,6 +1,5 @@
 import { logger } from "../services/logger";
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db/database";
 import type { User } from "../models/types";
@@ -91,6 +90,13 @@ export class SubmissionController {
         return res.status(403).json({
           success: false,
           error: "Forbidden: You are not enrolled in the section for this coursework assignment.",
+        });
+      }
+
+      if (assignment.status !== "Active") {
+        return res.status(400).json({
+          success: false,
+          error: "This assignment is closed and no longer accepts submissions.",
         });
       }
 
@@ -219,9 +225,9 @@ export class SubmissionController {
           return subRows[0]!;
         });
       } catch (dbErr: unknown) {
-        await fs.promises.unlink(originalSaved.storagePath).catch(() => {});
+        await FileStorageService.deleteFile(originalSaved.storagePath).catch(() => {});
         if (convertedInfo?.storagePath) {
-          await fs.promises.unlink(convertedInfo.storagePath).catch(() => {});
+          await FileStorageService.deleteFile(convertedInfo.storagePath).catch(() => {});
         }
         if ((dbErr as { code?: string })?.code === "23505") {
           return res.status(409).json({
@@ -315,13 +321,29 @@ export class SubmissionController {
 
       const rows = await sql`
         SELECT s.*,
+          r.id AS result_id,
           r.overall_status AS verified_status,
           r.confidence_score AS verification_score,
           r.metadata_findings,
-          r.warnings
+          r.text_similarity_findings,
+          r.warnings,
+          r.recommendation AS verification_summary
         FROM public.assignment_submissions s
         JOIN public.sections sec ON sec.id = s.section_id
-        LEFT JOIN public.verification_results r ON r.submission_id = s.id
+        LEFT JOIN LATERAL (
+          SELECT
+            vr.id,
+            vr.overall_status,
+            vr.confidence_score,
+            vr.metadata_findings,
+            vr.text_similarity_findings,
+            vr.warnings,
+            vr.recommendation
+          FROM public.verification_results vr
+          WHERE vr.submission_id = s.id
+          ORDER BY vr.created_at DESC
+          LIMIT 1
+        ) r ON true
         WHERE s.institution_id = ${user.institutionId}
           AND s.deleted_at IS NULL
           AND sec.deleted_at IS NULL
@@ -333,7 +355,38 @@ export class SubmissionController {
         ORDER BY s.created_at DESC
       `;
 
-      return res.status(200).json({ success: true, data: rows });
+      const mapped = rows.map((row) => {
+        const meta =
+          typeof row.metadata_findings === "string"
+            ? (JSON.parse(row.metadata_findings) as Record<string, unknown>)
+            : ((row.metadata_findings || {}) as Record<string, unknown>);
+        const sim =
+          typeof row.text_similarity_findings === "string"
+            ? (JSON.parse(row.text_similarity_findings) as Record<string, unknown>)
+            : ((row.text_similarity_findings || {}) as Record<string, unknown>);
+        const isFaculty = user.role === "teacher" || user.role === "admin";
+        return {
+          ...row,
+          verification_checks: Array.isArray(meta["checks"]) ? meta["checks"] : undefined,
+          similarity_metrics:
+            sim["maxSimilarityScore"] !== undefined
+              ? {
+                  maxSimilarity: Number(sim["maxSimilarityScore"] || 0),
+                  matchedSubmissionId: sim["matchedSubmissionId"],
+                  matchedStudentName: sim["matchedStudentName"],
+                  flagged: Boolean(sim["isFlagged"]),
+                }
+              : undefined,
+          ...(isFaculty
+            ? {
+                edit_prediction: meta["editPrediction"] || undefined,
+                forensic_analysis: meta["forensics"] || undefined,
+              }
+            : {}),
+        };
+      });
+
+      return res.status(200).json({ success: true, data: mapped });
     } catch (err: unknown) {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
@@ -402,38 +455,59 @@ export class SubmissionController {
 
       const submission = await this.loadAuthorizedSubmission(id, user);
 
-      const files = await sql`
-        SELECT id, submission_id, original_filename, stored_filename, file_mime_type, file_size, checksum_sha256, created_at
-        FROM public.submission_files
-        WHERE submission_id = ${id}
-        ORDER BY created_at ASC
-      `;
+      const [files, latestResults] = await Promise.all([
+        sql`
+          SELECT id, submission_id, file_role, original_filename, stored_filename, file_mime_type, file_size, checksum_sha256, created_at
+          FROM public.submission_files
+          WHERE submission_id = ${id}
+          ORDER BY created_at ASC
+        `,
+        sql`
+          SELECT id, overall_status, confidence_score, metadata_findings, text_similarity_findings, warnings, recommendation, created_at
+          FROM public.verification_results
+          WHERE submission_id = ${id}
+          ORDER BY created_at DESC
+          LIMIT 1
+        `,
+      ]);
 
-      let forensicData = null;
-      if (
-        submission.storage_path &&
-        (await fs.promises.access(submission.storage_path).then(
-          () => true,
-          () => false,
-        ))
-      ) {
-        try {
-          forensicData = await PythonForensicsService.scanFile(
-            submission.storage_path,
-            submission.original_filename,
-          );
-        } catch (fErr) {
-          console.warn("Python forensics scan warning:", fErr);
-        }
-      }
+      const latest = latestResults[0];
+      const meta =
+        latest?.metadata_findings && typeof latest.metadata_findings === "string"
+          ? (JSON.parse(latest.metadata_findings) as Record<string, unknown>)
+          : ((latest?.metadata_findings || {}) as Record<string, unknown>);
+      const sim =
+        latest?.text_similarity_findings && typeof latest.text_similarity_findings === "string"
+          ? (JSON.parse(latest.text_similarity_findings) as Record<string, unknown>)
+          : ((latest?.text_similarity_findings || {}) as Record<string, unknown>);
+      const isFaculty = user.role === "teacher" || user.role === "admin";
 
       return res.status(200).json({
         success: true,
         data: {
           ...submission,
           files,
-          edit_prediction: forensicData?.editPrediction,
-          forensic_analysis: forensicData,
+          result_id: latest?.id,
+          result_status: latest?.overall_status,
+          verification_score:
+            latest?.confidence_score !== undefined ? Number(latest.confidence_score) : undefined,
+          verification_summary: latest?.recommendation,
+          verification_checks: Array.isArray(meta["checks"]) ? meta["checks"] : [],
+          similarity_metrics:
+            sim["maxSimilarityScore"] !== undefined
+              ? {
+                  maxSimilarity: Number(sim["maxSimilarityScore"] || 0),
+                  matchedSubmissionId: sim["matchedSubmissionId"],
+                  matchedStudentName: sim["matchedStudentName"],
+                  flagged: Boolean(sim["isFlagged"]),
+                }
+              : undefined,
+          ...(isFaculty
+            ? {
+                edit_prediction: meta["editPrediction"] || null,
+                forensic_analysis: meta["forensics"] || null,
+              }
+            : {}),
         },
       });
     } catch (err: unknown) {
@@ -502,21 +576,19 @@ export class SubmissionController {
         return res.status(403).json({ success: false, error: "Forbidden" });
       }
 
-      const storageRoot = path.resolve(FileStorageService.getUploadDir());
-      const resolvedPath = path.resolve(String(fileRecord.storage_path || ""));
-      if (!resolvedPath.startsWith(storageRoot + path.sep)) {
-        return res.status(403).json({ success: false, error: "Invalid storage path" });
-      }
-      if (
-        !(await fs.promises.access(resolvedPath).then(
-          () => true,
-          () => false,
-        ))
-      ) {
-        return res.status(404).json({ success: false, error: "File removed or missing on disk" });
+      let buffer: Buffer;
+      try {
+        buffer = await FileStorageService.readFile(String(fileRecord.storage_path || ""));
+      } catch (readErr: unknown) {
+        const msg = readErr instanceof Error ? readErr.message : "";
+        if (msg.toLowerCase().includes("traversal") || msg.toLowerCase().includes("invalid")) {
+          return res.status(403).json({ success: false, error: "Invalid storage path" });
+        }
+        return res
+          .status(404)
+          .json({ success: false, error: "File removed or missing in storage" });
       }
 
-      const buffer = await fs.promises.readFile(resolvedPath);
       const streamRes = res as unknown as {
         setHeader: (name: string, value: string) => void;
         status: (code: number) => { send: (chunk: Buffer) => void };
@@ -539,7 +611,6 @@ export class SubmissionController {
    * Standalone File Converter (DOCX -> PDF, Image -> PDF, TXT -> PDF)
    */
   async convertFileStandalone(req: ControllerRequest, res: ControllerResponse) {
-    let tempConvertedPath: string | null = null;
     try {
       const user = req.user as User;
       if (!user || !user.institutionId) {
@@ -568,37 +639,35 @@ export class SubmissionController {
           .json({ success: false, error: "File must be between 1 byte and 25 MB." });
       }
 
-      const ext = path.extname(filename).toLowerCase();
-      if (ext !== ".txt") {
-        const magic = FileStorageService.validateMagicBytes(buffer);
-        if (!magic.valid) {
-          return res
-            .status(400)
-            .json({ success: false, error: "Invalid or unsupported file signature." });
-        }
+      // Always validate magic bytes (including .txt to block disguised HTML/SVG/scripts)
+      const magic = FileStorageService.validateMagicBytes(buffer);
+      if (!magic.valid) {
+        return res.status(400).json({
+          success: false,
+          error: magic.message || "Invalid or unsupported file signature.",
+        });
       }
 
-      const result = await FileConverterService.convertFile(
+      const result = await FileConverterService.convertBuffer(
         buffer,
         path.basename(filename),
         targetFormat || "pdf",
       );
 
-      if (!result.success || !result.convertedInfo) {
+      if (!result.success || !result.convertedBuffer || !result.convertedFilename) {
         return res.status(400).json({ success: false, error: result.error || "Conversion failed" });
       }
 
-      tempConvertedPath = result.convertedInfo.storagePath;
-      const convertedBuffer = await fs.promises.readFile(tempConvertedPath);
-      const convertedBase64 = `data:${result.convertedInfo.fileMimeType};base64,${convertedBuffer.toString("base64")}`;
+      const mimeType = result.fileMimeType || "application/pdf";
+      const convertedBase64 = `data:${mimeType};base64,${result.convertedBuffer.toString("base64")}`;
 
       return res.status(200).json({
         success: true,
         data: {
           originalFilename: path.basename(filename),
-          convertedFilename: result.convertedInfo.originalFilename,
-          fileMimeType: result.convertedInfo.fileMimeType,
-          fileSize: result.convertedInfo.fileSize,
+          convertedFilename: result.convertedFilename,
+          fileMimeType: mimeType,
+          fileSize: result.fileSize ?? result.convertedBuffer.length,
           convertedBase64,
           extractedText: result.extractedText || "",
         },
@@ -606,10 +675,6 @@ export class SubmissionController {
     } catch (err: unknown) {
       logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
       return res.status(500).json({ success: false, error: "Internal server error" });
-    } finally {
-      if (tempConvertedPath) {
-        await fs.promises.unlink(tempConvertedPath).catch(() => {});
-      }
     }
   }
 
@@ -917,22 +982,22 @@ export class SubmissionController {
       }
 
       const submission = await this.loadAuthorizedSubmission(id, user);
+      if (!submission.storage_path) {
+        return res.status(404).json({ success: false, error: "Submission storage path missing." });
+      }
 
-      if (
-        !submission.storage_path ||
-        !(await fs.promises.access(submission.storage_path).then(
-          () => true,
-          () => false,
-        ))
-      ) {
+      let buffer: Buffer;
+      try {
+        buffer = await FileStorageService.readFile(submission.storage_path);
+      } catch {
         return res.status(404).json({
           success: false,
-          error: "Submission storage file not found on disk.",
+          error: "Submission storage file not found in object storage.",
         });
       }
 
-      const forensics = await PythonForensicsService.scanFile(
-        submission.storage_path,
+      const forensics = await PythonForensicsService.scanBuffer(
+        buffer,
         submission.original_filename,
       );
 

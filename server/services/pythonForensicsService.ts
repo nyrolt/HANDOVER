@@ -1,7 +1,7 @@
-import path from "path";
-import fs from "fs";
-import { execFile } from "child_process";
-import crypto from "crypto";
+import path from "node:path";
+import fs from "node:fs";
+import { execFile } from "node:child_process";
+import crypto from "node:crypto";
 
 export interface EditPredictionResult {
   isEdited: boolean;
@@ -41,7 +41,24 @@ export interface PythonForensicsResult {
   error?: string;
 }
 
+type RawSignal = {
+  category?: string;
+  signal?: string;
+  points?: number;
+  details?: string;
+  detail?: string;
+};
+
 export class PythonForensicsService {
+  private static getServiceBaseUrl(): string {
+    return (process.env["TEACHER_SCAN_URL"] || "http://127.0.0.1:8000").replace(/\/+$/, "");
+  }
+
+  private static getInspectTimeoutMs(): number {
+    const parsed = parseInt(process.env["TEACHER_SCAN_TIMEOUT_MS"] || "20000", 10);
+    return Number.isFinite(parsed) && parsed >= 2000 ? parsed : 20000;
+  }
+
   private static getAppScriptPath(): string {
     const candidates = [
       path.resolve(process.cwd(), "Teacher Scan", "app.py"),
@@ -76,40 +93,86 @@ export class PythonForensicsService {
     return candidates[0]!;
   }
 
-  /**
-   * Scans a file on disk using the Teacher Scan forensic engine.
-   * Tries HTTP endpoint http://127.0.0.1:8000/api/inspect first if running,
-   * otherwise executes Python CLI directly.
-   */
+  private static normalizeParsedResult(
+    parsed: Omit<Partial<PythonForensicsResult>, "signals"> & { signals?: RawSignal[] },
+    filename: string,
+  ): PythonForensicsResult {
+    const normalizedSignals = (parsed.signals || []).map((s) => ({
+      category: String(s.category || "Forensics"),
+      signal: String(s.signal || "Signal"),
+      points: Number(s.points || 0),
+      details: String(s.details ?? s.detail ?? ""),
+    }));
+
+    return {
+      success: true,
+      fileName: parsed.fileName || filename,
+      fileSizeBytes: parsed.fileSizeBytes || 0,
+      fileSizeHuman: parsed.fileSizeHuman || "Unknown",
+      sha256: parsed.sha256 || "",
+      entropy: parsed.entropy || 0,
+      riskScore: parsed.riskScore || 0,
+      badgeLevel: parsed.badgeLevel || "ok",
+      verdict: parsed.verdict || "Original / Clean",
+      editPrediction: parsed.editPrediction || {
+        isEdited: false,
+        prediction: "ORIGINAL",
+        confidence: 90,
+        summary: "No editing anomalies identified.",
+        author: "Unknown",
+        lastModifiedBy: "Unknown",
+        authorMismatch: false,
+        revisionCount: 1,
+        totalEditingTimeMinutes: null,
+        editIndicators: [],
+      },
+      inspectedAt: parsed.inspectedAt || new Date().toISOString(),
+      signals: normalizedSignals,
+      automatedAiIndicators: parsed.automatedAiIndicators || [],
+      warnings: parsed.warnings || [],
+      metadata: parsed.metadata || {},
+      rawArtifacts: parsed.rawArtifacts,
+    };
+  }
+
   public static async scanFile(
     filePath: string,
     originalFilename?: string,
   ): Promise<PythonForensicsResult> {
     const filename = originalFilename || path.basename(filePath);
-
     if (!fs.existsSync(filePath)) {
       return this.createFallbackResult(filename, false, "File does not exist on disk.");
     }
 
-    // Attempt 1: Try HTTP inspection if FastAPI server is active
     try {
-      const httpResult = await this.tryHttpInspect(filePath, filename);
+      const buffer = await fs.promises.readFile(filePath);
+      const httpResult = await this.tryHttpInspectBuffer(buffer, filename);
       if (httpResult) return httpResult;
     } catch {
-      // Fallback to direct Python CLI execution
+      // Fall back to CLI below
     }
 
-    // Attempt 2: Direct CLI execution with python
     return this.runCliInspect(filePath, filename);
   }
 
   /**
-   * Scans an in-memory Buffer using a temporary file.
+   * Scans an in-memory Buffer: attempts HTTP microservice directly first (zero disk I/O),
+   * falling back to temp-file CLI execution only when HTTP is unavailable.
    */
   public static async scanBuffer(
     buffer: Buffer,
     originalFilename: string,
   ): Promise<PythonForensicsResult> {
+    try {
+      const httpResult = await this.tryHttpInspectBuffer(buffer, originalFilename);
+      if (httpResult) {
+        httpResult.fileName = originalFilename;
+        return httpResult;
+      }
+    } catch {
+      // Fallback to local CLI if available
+    }
+
     const tempDir = this.getTempDir();
     if (!fs.existsSync(tempDir)) {
       fs.mkdirSync(tempDir, { recursive: true });
@@ -126,7 +189,7 @@ export class PythonForensicsService {
 
     try {
       await fs.promises.writeFile(tempFilePath, buffer);
-      const result = await this.scanFile(tempFilePath, originalFilename);
+      const result = await this.runCliInspect(tempFilePath, originalFilename);
       result.fileName = originalFilename;
       return result;
     } finally {
@@ -136,9 +199,6 @@ export class PythonForensicsService {
     }
   }
 
-  /**
-   * Direct CLI execution via python child process
-   */
   private static runCliInspect(filePath: string, filename: string): Promise<PythonForensicsResult> {
     return new Promise((resolve) => {
       const script = this.getAppScriptPath();
@@ -152,7 +212,7 @@ export class PythonForensicsService {
       execFile(
         pythonExe,
         [script, filePath],
-        { maxBuffer: 10 * 1024 * 1024, timeout: 15000 },
+        { maxBuffer: 10 * 1024 * 1024, timeout: this.getInspectTimeoutMs() },
         (error, stdout, stderr) => {
           if (error) {
             return resolve(
@@ -165,36 +225,10 @@ export class PythonForensicsService {
           }
 
           try {
-            const parsed = JSON.parse(stdout.trim());
-            return resolve({
-              success: true,
-              fileName: parsed.fileName || filename,
-              fileSizeBytes: parsed.fileSizeBytes || 0,
-              fileSizeHuman: parsed.fileSizeHuman || "Unknown",
-              sha256: parsed.sha256 || "",
-              entropy: parsed.entropy || 0,
-              riskScore: parsed.riskScore || 0,
-              badgeLevel: parsed.badgeLevel || "ok",
-              verdict: parsed.verdict || "Original / Clean",
-              editPrediction: parsed.editPrediction || {
-                isEdited: false,
-                prediction: "ORIGINAL",
-                confidence: 90,
-                summary: "No editing anomalies identified.",
-                author: "Unknown",
-                lastModifiedBy: "Unknown",
-                authorMismatch: false,
-                revisionCount: 1,
-                totalEditingTimeMinutes: null,
-                editIndicators: [],
-              },
-              inspectedAt: parsed.inspectedAt || new Date().toISOString(),
-              signals: parsed.signals || [],
-              automatedAiIndicators: parsed.automatedAiIndicators || [],
-              warnings: parsed.warnings || [],
-              metadata: parsed.metadata || {},
-              rawArtifacts: parsed.rawArtifacts,
-            });
+            const parsed = JSON.parse(stdout.trim()) as Partial<PythonForensicsResult> & {
+              signals?: RawSignal[];
+            };
+            return resolve(this.normalizeParsedResult(parsed, filename));
           } catch (parseErr) {
             return resolve(
               this.createFallbackResult(
@@ -209,80 +243,63 @@ export class PythonForensicsService {
     });
   }
 
-  /**
-   * Try HTTP inspection if FastAPI server is already running on port 8000
-   */
-  private static async tryHttpInspect(
-    filePath: string,
+  private static async tryHttpInspectBuffer(
+    buffer: Buffer,
     filename: string,
   ): Promise<PythonForensicsResult | null> {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2000);
+    const baseUrl = this.getServiceBaseUrl();
+    const healthController = new AbortController();
+    const healthTimer = setTimeout(() => healthController.abort(), 1500);
 
     try {
-      const ping = await fetch("http://127.0.0.1:8000/docs", {
-        method: "HEAD",
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
+      const ping = await fetch(`${baseUrl}/health`, {
+        method: "GET",
+        signal: healthController.signal,
+      }).catch(() =>
+        fetch(`${baseUrl}/docs`, {
+          method: "HEAD",
+          signal: healthController.signal,
+        }),
+      );
+      clearTimeout(healthTimer);
       if (!ping.ok && ping.status !== 404 && ping.status !== 200) return null;
 
-      const fileData = await fs.promises.readFile(filePath);
       const formData = new FormData();
-      formData.append("file", new Blob([fileData]), filename);
+      formData.append("file", new Blob([new Uint8Array(buffer)]), filename);
 
       const headers: Record<string, string> = {};
-      const internalToken = process.env.TEACHER_SCAN_INTERNAL_TOKEN?.trim();
+      const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim();
       if (internalToken) {
         headers["X-Teacher-Scan-Token"] = internalToken;
       }
 
-      const res = await fetch("http://127.0.0.1:8000/api/inspect", {
-        method: "POST",
-        headers,
-        body: formData,
-      });
+      const inspectController = new AbortController();
+      const inspectTimer = setTimeout(() => inspectController.abort(), this.getInspectTimeoutMs());
 
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        console.warn(
-          `[PythonForensicsService] HTTP /api/inspect failed (${res.status}): ${errText.slice(0, 200)}`,
-        );
-        return null;
+      try {
+        const res = await fetch(`${baseUrl}/api/inspect`, {
+          method: "POST",
+          headers,
+          body: formData,
+          signal: inspectController.signal,
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          console.warn(
+            `[PythonForensicsService] HTTP /api/inspect failed (${res.status}): ${errText.slice(0, 200)}`,
+          );
+          return null;
+        }
+        const parsed = (await res.json()) as Partial<PythonForensicsResult> & {
+          signals?: RawSignal[];
+        };
+        return this.normalizeParsedResult(parsed, filename);
+      } finally {
+        clearTimeout(inspectTimer);
       }
-      const parsed = (await res.json()) as Partial<PythonForensicsResult>;
-
-      return {
-        success: true,
-        fileName: parsed.fileName || filename,
-        fileSizeBytes: parsed.fileSizeBytes || 0,
-        fileSizeHuman: parsed.fileSizeHuman || "Unknown",
-        sha256: parsed.sha256 || "",
-        entropy: parsed.entropy || 0,
-        riskScore: parsed.riskScore || 0,
-        badgeLevel: parsed.badgeLevel || "ok",
-        verdict: parsed.verdict || "Original / Clean",
-        editPrediction: parsed.editPrediction || {
-          isEdited: false,
-          prediction: "ORIGINAL",
-          confidence: 90,
-          summary: "Document appears original.",
-          author: "Unknown",
-          lastModifiedBy: "Unknown",
-          authorMismatch: false,
-          revisionCount: 1,
-          totalEditingTimeMinutes: null,
-          editIndicators: [],
-        },
-        inspectedAt: parsed.inspectedAt || new Date().toISOString(),
-        signals: parsed.signals || [],
-        automatedAiIndicators: parsed.automatedAiIndicators || [],
-        warnings: parsed.warnings || [],
-        metadata: parsed.metadata || {},
-        rawArtifacts: parsed.rawArtifacts,
-      };
     } catch {
-      clearTimeout(timeoutId);
+      clearTimeout(healthTimer);
       return null;
     }
   }
@@ -300,15 +317,15 @@ export class PythonForensicsService {
       sha256: "",
       entropy: 0,
       riskScore: 0,
-      badgeLevel: "ok",
-      verdict: "Scan Complete (Basic Verification)",
+      badgeLevel: "warn",
+      verdict: "Forensics Unavailable (Basic Verification)",
       editPrediction: {
         isEdited: false,
         prediction: "ORIGINAL",
-        confidence: 80,
-        summary: "Default original status (no deep anomalies detected).",
-        author: "Original Submitter",
-        lastModifiedBy: "Original Submitter",
+        confidence: 0,
+        summary: "Teacher Scan engine unavailable; deep metadata/tampering inspection was skipped.",
+        author: "Unknown",
+        lastModifiedBy: "Unknown",
         authorMismatch: false,
         revisionCount: 1,
         totalEditingTimeMinutes: null,

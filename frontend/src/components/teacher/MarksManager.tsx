@@ -165,6 +165,17 @@ export function MarksManager() {
   const highestScore = totalStudents > 0 ? Math.max(...rows.map((r) => r.total)) : 0;
   const passCount = rows.filter((r) => r.total / maxTotal >= 0.4).length;
   const passRate = totalStudents > 0 ? Math.round((passCount / totalStudents) * 100) : 0;
+  const gradeO = rows.filter((r) => r.total / maxTotal >= 0.9).length;
+  const gradeAPlus = rows.filter(
+    (r) => r.total / maxTotal >= 0.8 && r.total / maxTotal < 0.9,
+  ).length;
+  const gradeA = rows.filter((r) => r.total / maxTotal >= 0.7 && r.total / maxTotal < 0.8).length;
+  const gradePass = rows.filter(
+    (r) => r.total / maxTotal >= 0.4 && r.total / maxTotal < 0.7,
+  ).length;
+  const gradeFail = rows.filter((r) => r.total / maxTotal < 0.4).length;
+  const pctWidth = (count: number) =>
+    totalStudents > 0 ? `${((count / totalStudents) * 100).toFixed(1)}%` : "0%";
 
   return (
     <div className="space-y-6">
@@ -367,23 +378,57 @@ export function MarksManager() {
             <span className="font-mono text-neutral-400">{totalStudents} Students Evaluated</span>
           </div>
           <div className="w-full bg-neutral-100 h-2.5 rounded-full overflow-hidden flex">
-            <div className="bg-emerald-500 h-full w-[40%]" title="O (Outstanding ≥90%)" />
-            <div className="bg-blue-500 h-full w-[35%]" title="A+ (Excellent ≥80%)" />
-            <div className="bg-indigo-500 h-full w-[15%]" title="A (Very Good ≥70%)" />
-            <div className="bg-amber-400 h-full w-[10%]" title="Passing / Average" />
+            {gradeO > 0 && (
+              <div
+                className="bg-emerald-500 h-full transition-all"
+                style={{ width: pctWidth(gradeO) }}
+                title={`O (Outstanding ≥90%): ${gradeO}`}
+              />
+            )}
+            {gradeAPlus > 0 && (
+              <div
+                className="bg-blue-500 h-full transition-all"
+                style={{ width: pctWidth(gradeAPlus) }}
+                title={`A+ (Excellent ≥80%): ${gradeAPlus}`}
+              />
+            )}
+            {gradeA > 0 && (
+              <div
+                className="bg-indigo-500 h-full transition-all"
+                style={{ width: pctWidth(gradeA) }}
+                title={`A (Very Good ≥70%): ${gradeA}`}
+              />
+            )}
+            {gradePass > 0 && (
+              <div
+                className="bg-amber-400 h-full transition-all"
+                style={{ width: pctWidth(gradePass) }}
+                title={`B/C (Passing ≥40%): ${gradePass}`}
+              />
+            )}
+            {gradeFail > 0 && (
+              <div
+                className="bg-rose-400 h-full transition-all"
+                style={{ width: pctWidth(gradeFail) }}
+                title={`Below Pass (<40%): ${gradeFail}`}
+              />
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-neutral-500 font-mono">
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" /> O (Outstanding ≥90%)
+              <span className="w-2 h-2 rounded-full bg-emerald-500" /> O (≥90%): {gradeO}
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-blue-500" /> A+ (Excellent ≥80%)
+              <span className="w-2 h-2 rounded-full bg-blue-500" /> A+ (≥80%): {gradeAPlus}
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-indigo-500" /> A (Very Good ≥70%)
+              <span className="w-2 h-2 rounded-full bg-indigo-500" /> A (≥70%): {gradeA}
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-amber-400" /> B/C (Passing)
+              <span className="w-2 h-2 rounded-full bg-amber-400" /> B/C (≥40%): {gradePass}
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-rose-400" /> F (&lt;40%): {gradeFail}
             </span>
           </div>
         </div>

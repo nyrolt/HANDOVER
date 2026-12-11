@@ -9,6 +9,16 @@ export interface ConversionResult {
   error?: string;
 }
 
+export interface BufferConversionResult {
+  success: boolean;
+  convertedBuffer?: Buffer;
+  convertedFilename?: string;
+  fileMimeType?: string;
+  fileSize?: number;
+  extractedText?: string;
+  error?: string;
+}
+
 export class FileConverterService {
   /**
    * Sanitizes unicode characters for WinAnsi standard font encoding in pdf-lib.
@@ -418,14 +428,13 @@ export class FileConverterService {
   }
 
   /**
-   * Main conversion orchestrator: detects input format, converts to target format (defaults to PDF),
-   * and saves the converted output file.
+   * Pure in-memory conversion (does not write to storage). Ideal for standalone downloads.
    */
-  public static async convertFile(
+  public static async convertBuffer(
     inputBuffer: Buffer,
     originalFilename: string,
     targetFormat: "pdf" | "png" | "jpg" = "pdf",
-  ): Promise<ConversionResult> {
+  ): Promise<BufferConversionResult> {
     try {
       if (inputBuffer.length === 0) {
         return { success: false, error: "Input file buffer is empty." };
@@ -450,8 +459,14 @@ export class FileConverterService {
           const mime = ext === "png" ? "image/png" : "image/jpeg";
           convertedBuffer = await this.imageToPdf(inputBuffer, mime, originalFilename);
         } else if (ext === "pdf") {
-          // Already PDF
-          return { success: true };
+          return {
+            success: true,
+            convertedBuffer: inputBuffer,
+            convertedFilename: originalFilename,
+            fileMimeType: "application/pdf",
+            fileSize: inputBuffer.length,
+            extractedText: "",
+          };
         } else {
           return {
             success: false,
@@ -470,17 +485,50 @@ export class FileConverterService {
       }
 
       const baseName = originalFilename.replace(/\.[^/.]+$/, "");
-      const newFilename = `${baseName}_converted.${targetFormat}`;
-      const saved = await FileStorageService.saveBuffer(convertedBuffer, newFilename, "converted");
+      const convertedFilename = `${baseName}_converted.${targetFormat}`;
 
       return {
         success: true,
-        convertedInfo: saved,
+        convertedBuffer,
+        convertedFilename,
+        fileMimeType: "application/pdf",
+        fileSize: convertedBuffer.length,
         extractedText,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       return { success: false, error: `Conversion failure: ${msg}` };
     }
+  }
+
+  /**
+   * Converts and persists the converted file to configured storage driver.
+   */
+  public static async convertFile(
+    inputBuffer: Buffer,
+    originalFilename: string,
+    targetFormat: "pdf" | "png" | "jpg" = "pdf",
+  ): Promise<ConversionResult> {
+    const ext = originalFilename.split(".").pop()?.toLowerCase() || "";
+    if (targetFormat === "pdf" && ext === "pdf") {
+      return { success: true };
+    }
+
+    const res = await this.convertBuffer(inputBuffer, originalFilename, targetFormat);
+    if (!res.success || !res.convertedBuffer || !res.convertedFilename) {
+      return { success: false, error: res.error || "Conversion failed." };
+    }
+
+    const saved = await FileStorageService.saveBuffer(
+      res.convertedBuffer,
+      res.convertedFilename,
+      "converted",
+    );
+
+    return {
+      success: true,
+      convertedInfo: saved,
+      extractedText: res.extractedText || "",
+    };
   }
 }
