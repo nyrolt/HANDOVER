@@ -377,124 +377,35 @@ function IndexPage() {
       <section className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 overflow-hidden flex flex-col items-center justify-center">
         {/* Interactive Ambient Particles in Background */}
         <div className="absolute inset-0 pointer-events-auto opacity-35 dark:opacity-20 -z-20 overflow-hidden">
-          <InteractiveParticles
-            className="w-full h-full"
-            color="#86538C"
-            size={1.5}
-            depth={3.0}
-            randomness={1.8}
-            touchRadius={0.16}
-          />
+          {/* Calm archival canvas — zero decorative particles or spinning orbit filler */}
         </div>
 
-        {/* Background Concentric Rotating Orbit Rings */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1400px] h-[1400px] pointer-events-none -z-10 flex items-center justify-center">
-          {/* Outer Ring */}
-          <div className="absolute w-[1180px] h-[1180px] rounded-full border border-black/10" />
-
-          {/* Middle Rotating Orbit Ring with Nodes */}
-          <div className="absolute w-[860px] h-[860px] rounded-full border border-black/15 animate-spin-orbit">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
-              <Star className="w-3.5 h-3.5 text-[rgb(246,220,58)] fill-[rgb(246,220,58)]" />
-            </div>
-            <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
-              <FileSpreadsheet className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
-            </div>
-            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
-              <Code2 className="w-3.5 h-3.5 text-black" />
-            </div>
-            <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter">
-              <Flag className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
-            </div>
-          </div>
-
-          {/* Inner Rotating Orbit Ring */}
-          <div className="absolute w-[560px] h-[560px] rounded-full border border-black/15 animate-spin-orbit-slow">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
-              <UserCheck className="w-3.5 h-3.5 text-black" />
-            </div>
-            <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
-              <Target className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
-            </div>
-            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
-              <ShieldCheck className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
-            </div>
-            <div className="absolute top-1/2 -left-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-black shadow-xs flex items-center justify-center text-black animate-spin-counter-slow">
-              <LineChart className="w-3.5 h-3.5 text-black" />
-            </div>
-          </div>
-        </div>
-
-        {/* Hero Content — Expanded container eliminating empty space */}
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-6 relative z-10">
-          {/* Top Pill */}
-          <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full text-[11px] font-medium bg-white border border-black text-black">
-            <span className="flex items-center gap-1.5 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-[rgb(134,83,140)] inline-block" />
-              <span>Executive Academic OS</span>
-            </span>
-            <span className="text-black/30">•</span>
-            <span className="flex items-center gap-1.5 text-black/80">
-              <Users className="w-3 h-3 text-[rgb(134,83,140)]" />
-              <span>For faculty & student builders</span>
-            </span>
-          </div>
-
-          {/* Primary Headline with TextAnimation */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-black leading-[1.08] max-w-4xl mx-auto">
-            <TextAnimation divideBy="word">
-              Stop saying you're managing. Start commanding it.
-            </TextAnimation>
+        {/* Hero Content */}
+        <div className="max-w-3xl mx-auto px-6 text-center space-y-6 relative z-10">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-medium tracking-[-0.025em] text-[#171717] leading-[1.06]">
+            Continuous marks and coursework for college departments
           </h1>
 
-          {/* Subtitle */}
-          <div className="space-y-1 max-w-3xl mx-auto">
-            <p className="text-sm sm:text-base font-medium text-black leading-relaxed">
-              Handover is the proof-based academic workspace for faculty, course coordinators, and
-              student builders.
-            </p>
-            <p className="text-xs sm:text-sm text-black/70 leading-relaxed">
-              Manage continuous marks, ship real group projects, and build a tamper-proof department
-              record that shows what you can actually do.
-            </p>
-          </div>
+          <p className="text-base sm:text-lg text-[#525252] leading-7 max-w-[36rem] mx-auto">
+            Replace fragmented faculty spreadsheets with one verified marksheet, assignment tracker,
+            and read-only student portal
+          </p>
 
-          {/* Proof Tag Chips with AsciiGlitchRipple */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono">
-            <span className="px-3.5 py-1 rounded-md bg-[rgb(134,83,140)] text-white font-semibold">
-              <AsciiGlitchRipple as="span">
-                Show what you know. Prove what you record.
-              </AsciiGlitchRipple>
-            </span>
-            <span className="px-3.5 py-1 rounded-md bg-[rgb(246,220,58)] border border-black text-black font-semibold">
-              <AsciiGlitchRipple as="span">Less hype. More proof.</AsciiGlitchRipple>
-            </span>
-          </div>
-
-          {/* Primary CTA Buttons with AsciiGlitchRipple */}
+          {/* One primary action + one secondary action */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link to="/auth" search={{ tab: "signin", role: "teacher" }}>
-              <Button className="w-full sm:w-auto bg-[rgb(246,220,58)] hover:brightness-95 text-black border-2 border-black text-xs h-10 px-7 font-bold rounded-full shadow-xs gap-2 group">
-                <AsciiGlitchRipple as="span" className="text-black">
-                  Join Handover
-                </AsciiGlitchRipple>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              <Button className="w-full sm:w-auto bg-[#171717] hover:bg-[#2b2b2b] text-white text-sm h-11 px-5 font-medium rounded-lg gap-2">
+                <span>Sign in to workspace</span>
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
               </Button>
             </Link>
 
             <Link to="/scanner">
-              <Button className="w-full sm:w-auto bg-[rgb(134,83,140)] hover:opacity-90 text-white border-2 border-[rgb(134,83,140)] text-xs h-10 px-6 font-semibold rounded-full shadow-xs gap-2">
-                <Sparkles className="w-3.5 h-3.5 text-[rgb(246,220,58)]" />
-                <span>AI Subject Scanner</span>
-              </Button>
-            </Link>
-
-            <Link to="/auth" search={{ tab: "signin", role: "student" }}>
               <Button
                 variant="outline"
-                className="w-full sm:w-auto bg-transparent border-2 border-black hover:bg-black hover:text-white text-black text-xs h-10 px-6 font-semibold rounded-full shadow-xs gap-2"
+                className="w-full sm:w-auto bg-[#f4f4f5] hover:bg-[#ebebed] text-[#171717] border border-[#171717]/12 text-sm h-11 px-5 font-medium rounded-lg"
               >
-                <AsciiGlitchRipple as="span">Sign in with Portal</AsciiGlitchRipple>
+                <span>Open subject scanner</span>
               </Button>
             </Link>
           </div>

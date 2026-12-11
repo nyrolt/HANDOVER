@@ -13,7 +13,7 @@ import {
   GraduationCap,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
+  ScanText,
   X,
 } from "lucide-react";
 import type { UserRole } from "@/types";
@@ -121,111 +121,102 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="w-64 border-r border-black/15 bg-white text-black flex flex-col shrink-0 h-full select-none">
+    <div className="w-64 border-r border-[#171717]/8 bg-white text-[#171717] flex flex-col shrink-0 h-full select-none">
       {/* Workspace Context Header */}
-      <div className="p-3.5 border-b border-black/10">
-        <div className="flex items-center justify-between p-2.5 rounded-md bg-white border border-black">
+      <div className="p-4 border-b border-[#171717]/8">
+        <div className="flex items-center justify-between p-2 rounded-lg bg-[#fafafa] border border-[#171717]/8">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-md bg-black text-white flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-white border border-[#171717]/10 text-[#525252] flex items-center justify-center shrink-0">
               {role === "teacher" ? (
-                <GraduationCap className="w-4 h-4 text-[rgb(246,220,58)]" />
+                <GraduationCap className="w-4 h-4" strokeWidth={1.5} />
               ) : (
-                <Users className="w-4 h-4 text-[rgb(246,220,58)]" />
+                <Users className="w-4 h-4" strokeWidth={1.5} />
               )}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-black truncate">
-                {role === "teacher" ? "Faculty Workspace" : "Student Portal"}
+              <div className="text-sm font-medium text-[#171717] truncate">
+                {role === "teacher" ? "Faculty workspace" : "Student portal"}
               </div>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[rgb(134,83,140)]" />
-                <span className="text-[11px] text-black/65 truncate">
-                  {role === "teacher" ? "Dept. of CS" : "Verified Student"}
-                </span>
+              <div className="text-xs text-[#737373] truncate">
+                {role === "teacher" ? "Dept. of CS" : "Verified student"}
               </div>
             </div>
           </div>
 
-          {/* Close button for mobile drawer */}
           {onCloseMobile && (
             <button
               onClick={onCloseMobile}
-              className="md:hidden p-1 text-black/60 hover:text-black rounded-md hover:bg-black/5"
+              className="md:hidden p-1.5 text-[#737373] hover:text-[#171717] rounded-md hover:bg-[#f4f4f5] transition-colors"
               aria-label="Close navigation"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
           )}
         </div>
       </div>
 
-      {/* Navigation Sections */}
-      <nav className="flex-1 px-3 py-2 space-y-5 overflow-y-auto">
-        {navGroups.map((g) => (
-          <div key={g.group} className="space-y-1">
-            <div className="px-3 pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-wider text-black/50">
-              {g.group}
-            </div>
-            {g.items.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-all group relative ${
-                    isActive
-                      ? "bg-[rgb(134,83,140)] text-white font-semibold"
-                      : "bg-transparent text-black/80 hover:text-black hover:bg-[rgba(134,83,140,0.08)] font-medium"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Icon
-                      className={`w-4 h-4 shrink-0 transition-colors ${
-                        isActive
-                          ? "text-[rgb(246,220,58)]"
-                          : "text-[rgb(134,83,140)] group-hover:text-black"
-                      }`}
-                    />
-                    <span>{item.label}</span>
-                  </div>
+      {/* Navigation Sections: 4px grid, 36px rows, 24px above / 8px below labels */}
+      <nav className="flex-1 px-4 py-2 overflow-y-auto">
+        {navGroups.map((g, groupIdx) => (
+          <div key={g.group} className={groupIdx === 0 ? "mt-2" : "mt-6"}>
+            <div className="px-2 mb-2 text-xs font-normal text-[#737373]">{g.group}</div>
+            <div className="space-y-1">
+              {g.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleSelectTab(item.id)}
+                    className={`w-full h-9 flex items-center justify-between px-2.5 rounded-lg text-sm transition-colors relative ${
+                      isActive
+                        ? "bg-[#f4f4f5] text-[#171717] font-medium before:absolute before:left-0 before:top-2 before:bottom-2 before:w-0.5 before:rounded-r before:bg-[#6f3f75]"
+                        : "bg-transparent text-[#525252] hover:text-[#171717] hover:bg-[#fafafa] font-normal"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? "text-[#171717]" : "text-[#737373]"
+                        }`}
+                        strokeWidth={1.5}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </div>
 
-                  {item.badge && (
-                    <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded text-center leading-none bg-[rgb(246,220,58)] text-black border border-black/20">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                    {item.badge && (
+                      <span className="text-xs font-mono text-[#737373] tabular-nums">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ))}
 
-        {/* AI Subject Scanner Link */}
-        <div className="pt-2 border-t border-black/10">
+        {/* Tools */}
+        <div className="mt-6">
+          <div className="px-2 mb-2 text-xs font-normal text-[#737373]">Tools</div>
           <Link
             to="/scanner"
-            className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-semibold bg-black text-white hover:opacity-90 transition-opacity"
+            className="w-full h-9 flex items-center gap-2.5 px-2.5 rounded-lg text-sm font-normal text-[#525252] hover:text-[#171717] hover:bg-[#fafafa] transition-colors"
           >
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-[rgb(246,220,58)] shrink-0" />
-              <span>AI Subject Scanner</span>
-            </div>
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[rgb(246,220,58)] text-black">
-              NEW
-            </span>
+            <ScanText className="w-4 h-4 text-[#737373] shrink-0" strokeWidth={1.5} />
+            <span>Subject scanner</span>
           </Link>
         </div>
       </nav>
 
-      {/* Grounded Institutional Context Footer */}
-      <div className="p-3 border-t border-black/15 bg-white">
-        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-black/70">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[rgb(134,83,140)]" />
-            <span className="font-medium">Multi-tenant RLS</span>
+      {/* Quiet Institutional Context Footer */}
+      <div className="p-4 border-t border-[#171717]/8">
+        <div className="flex items-center justify-between px-1 text-xs text-[#737373]">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#737373]" strokeWidth={1.5} />
+            <span>Scoped workspace</span>
           </div>
-          <span className="text-[10px] font-mono font-semibold text-black">RBAC v2.1</span>
+          <span className="font-mono tabular-nums">v2.1</span>
         </div>
       </div>
     </div>

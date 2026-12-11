@@ -132,7 +132,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-black flex flex-col font-sans">
+    <div className="min-h-screen bg-[#fafafa] text-[#171717] flex flex-col font-sans">
       {/* Top Header */}
       <Header
         currentTitle={pageTitle}
@@ -160,7 +160,7 @@ export function AppLayout() {
         />
 
         {/* Dynamic Content Pane */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 min-w-0 max-w-7xl mx-auto w-full space-y-6">
+        <main className="flex-1 overflow-y-auto p-6 lg:p-8 min-w-0 max-w-[1440px] mx-auto w-full space-y-6">
           {isTeacher ? (
             <>
               {teacherTab === "overview" && (

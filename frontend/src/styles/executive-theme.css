@@ -1,105 +1,132 @@
-/* Executive Monochrome Design System
- * Dominant: #FFFFFF (white) + #000000 (black)
- * Balanced Accents: rgb(134, 83, 140) (plum) + rgb(246, 220, 58) (gold)
- * Ghost Layers: rgba(0, 0, 0, 0)
+/* Unslop Ledger Theme — Quiet neutral chrome, hairline rules, single plum accent.
+ * Direction credit: unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
  */
 :root {
-  --exec-white: #ffffff;
-  --exec-black: #000000;
-  --exec-plum: rgb(134, 83, 140);
-  --exec-gold: rgb(246, 220, 58);
-  --exec-ghost: rgba(0, 0, 0, 0);
+  --unslop-bg: #fafafa;
+  --unslop-surface: #ffffff;
+  --unslop-raised: #f4f4f5;
+  --unslop-hairline: rgba(23, 23, 23, 0.08);
+  --unslop-hairline-strong: rgba(23, 23, 23, 0.14);
+  --unslop-ink-primary: #171717;
+  --unslop-ink-secondary: #525252;
+  --unslop-ink-muted: #737373;
+  --unslop-accent: #6f3f75;
+  --unslop-accent-soft: rgba(111, 63, 117, 0.08);
+  --unslop-accent-ink: #ffffff;
+  --unslop-highlight: #f6dc3a;
+  --unslop-highlight-ink: #171717;
+  --unslop-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .exec-canvas {
-  background-color: var(--exec-white);
-  color: var(--exec-black);
+  background-color: var(--unslop-bg);
+  color: var(--unslop-ink-primary);
 }
 
 .exec-header {
-  background-color: var(--exec-black);
-  color: var(--exec-white);
-  border-bottom: 3px solid var(--exec-plum);
-}
-
-.exec-accent-bar {
-  height: 3px;
-  background: linear-gradient(90deg, var(--exec-plum) 0%, var(--exec-gold) 100%);
+  background-color: var(--unslop-surface);
+  color: var(--unslop-ink-primary);
+  border-bottom: 1px solid var(--unslop-hairline);
 }
 
 .exec-card {
-  background-color: var(--exec-white);
-  color: var(--exec-black);
-  border: 1.5px solid var(--exec-black);
-  transition: border-color 150ms ease, transform 150ms ease;
+  background-color: var(--unslop-surface);
+  color: var(--unslop-ink-primary);
+  border: 1px solid var(--unslop-hairline);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: border-color 150ms var(--unslop-ease);
 }
 
 .exec-card:hover {
-  border-color: var(--exec-plum);
+  border-color: var(--unslop-hairline-strong);
 }
 
 .exec-btn-primary {
-  background-color: var(--exec-gold);
-  color: var(--exec-black);
-  border: 1.5px solid var(--exec-black);
-  font-weight: 600;
-  transition: filter 150ms ease, transform 120ms ease;
+  background-color: var(--unslop-ink-primary);
+  color: #ffffff;
+  border: 1px solid var(--unslop-ink-primary);
+  border-radius: 8px;
+  font-weight: 500;
+  transition:
+    background-color 150ms var(--unslop-ease),
+    transform 120ms var(--unslop-ease);
 }
 
 .exec-btn-primary:hover:not(:disabled) {
-  filter: brightness(0.96);
-  transform: translateY(-1px);
+  background-color: #2b2b2b;
 }
 
-.exec-btn-primary:focus-visible,
-.exec-input:focus-visible {
-  outline: 2.5px solid var(--exec-gold);
-  outline-offset: 2px;
+.exec-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .exec-btn-secondary {
-  background-color: var(--exec-plum);
-  color: var(--exec-white);
-  border: 1.5px solid var(--exec-plum);
-  font-weight: 600;
-  transition: opacity 150ms ease;
+  background-color: var(--unslop-raised);
+  color: var(--unslop-ink-primary);
+  border: 1px solid var(--unslop-hairline-strong);
+  border-radius: 8px;
+  font-weight: 500;
+  transition: background-color 150ms var(--unslop-ease);
 }
 
 .exec-btn-secondary:hover:not(:disabled) {
-  opacity: 0.92;
+  background-color: #ebebed;
 }
 
 .exec-btn-ghost {
-  background-color: var(--exec-ghost);
-  color: var(--exec-black);
-  border: 1px solid var(--exec-black);
+  background-color: rgba(0, 0, 0, 0);
+  color: var(--unslop-ink-secondary);
+  border: 1px solid var(--unslop-hairline);
+  border-radius: 6px;
+  transition:
+    color 150ms var(--unslop-ease),
+    background-color 150ms var(--unslop-ease);
+}
+
+.exec-btn-ghost:hover:not(:disabled) {
+  color: var(--unslop-ink-primary);
+  background-color: var(--unslop-raised);
 }
 
 .exec-input {
-  background-color: var(--exec-ghost);
-  color: var(--exec-black);
-  border: 1.5px solid var(--exec-black);
+  background-color: var(--unslop-surface);
+  color: var(--unslop-ink-primary);
+  border: 1px solid var(--unslop-hairline-strong);
+  border-radius: 8px;
+  transition: border-color 150ms var(--unslop-ease);
+}
+
+.exec-input:focus-visible,
+.exec-btn-primary:focus-visible,
+.exec-btn-secondary:focus-visible {
+  outline: 2px solid var(--unslop-accent);
+  outline-offset: 2px;
 }
 
 .exec-nav-active {
-  background-color: var(--exec-plum);
-  color: var(--exec-white);
-}
-
-.exec-badge-gold {
-  background-color: var(--exec-gold);
-  color: var(--exec-black);
+  background-color: var(--unslop-raised);
+  color: var(--unslop-ink-primary);
+  border: 1px solid var(--unslop-hairline-strong);
+  font-weight: 500;
 }
 
 .exec-badge-plum {
-  background-color: var(--exec-plum);
-  color: var(--exec-white);
+  background-color: var(--unslop-accent-soft);
+  color: var(--unslop-accent);
+  border: 1px solid rgba(111, 63, 117, 0.16);
+}
+
+.exec-badge-gold {
+  background-color: rgba(246, 220, 58, 0.25);
+  color: var(--unslop-ink-primary);
+  border: 1px solid rgba(23, 23, 23, 0.1);
 }
 
 .exec-icon-plum {
-  color: var(--exec-plum);
+  color: var(--unslop-ink-secondary);
 }
 
 .exec-icon-gold {
-  color: var(--exec-gold);
+  color: var(--unslop-accent);
 }

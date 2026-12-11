@@ -101,53 +101,51 @@ function AdminFacultyPage() {
   if (!user || user.role !== "admin") {
     return (
       <div className="exec-canvas min-h-screen flex flex-col">
-        <header className="exec-header px-6 py-4">
-          <div className="mx-auto max-w-4xl flex items-center justify-between">
-            <span className="font-bold text-sm tracking-tight">Handover · Admin Portal</span>
-            <Link to="/auth" className="text-xs text-white/80 hover:text-[rgb(246,220,58)]">
-              Back to Sign In
+        <header className="exec-header px-6 h-14 flex items-center">
+          <div className="mx-auto w-full max-w-4xl flex items-center justify-between">
+            <span className="font-medium text-sm text-[#171717]">Handover · Admin</span>
+            <Link to="/auth" className="text-sm text-[#525252] hover:text-[#171717]">
+              Sign in
             </Link>
           </div>
         </header>
-        <div className="exec-accent-bar" />
-        <div className="mx-auto max-w-md w-full py-16 px-4 space-y-6">
-          <div className="text-center space-y-2">
-            <ShieldCheck className="mx-auto h-10 w-10 exec-icon-plum" />
-            <h1 className="text-xl font-bold text-black">Administrator Sign In</h1>
-            <p className="text-sm text-black/70">
+        <div className="mx-auto max-w-md w-full py-16 px-6 space-y-6">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-medium text-[#171717]">Administrator sign in</h1>
+            <p className="text-sm text-[#525252]">
               Sign in with an institution administrator account to register and manage faculty.
             </p>
           </div>
-          <form onSubmit={handleAdminLogin} className="exec-card rounded-lg p-6 space-y-4">
+          <form onSubmit={handleAdminLogin} className="exec-card p-6 space-y-4">
             <div>
-              <label className="block text-xs font-bold mb-1">Admin Email</label>
+              <label className="block text-xs text-[#525252] mb-1.5">Admin email</label>
               <input
                 type="email"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="admin@institution.edu"
-                className="exec-input w-full rounded-md px-3 py-2 text-sm"
+                className="exec-input w-full h-10 px-3 text-sm"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-bold mb-1">Password</label>
+              <label className="block text-xs text-[#525252] mb-1.5">Password</label>
               <input
                 type="password"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 placeholder="Password"
-                className="exec-input w-full rounded-md px-3 py-2 text-sm"
+                className="exec-input w-full h-10 px-3 text-sm"
                 required
               />
             </div>
-            {loginError && <p className="text-sm font-semibold text-black">{loginError}</p>}
+            {loginError && <p className="text-sm text-[#dc2626]">{loginError}</p>}
             <button
               type="submit"
               disabled={loggingIn}
-              className="exec-btn-primary w-full rounded-md px-4 py-2 text-sm disabled:opacity-50"
+              className="exec-btn-primary w-full h-10 px-4 text-sm disabled:opacity-50"
             >
-              {loggingIn ? "Signing in..." : "Sign In to Admin Portal"}
+              {loggingIn ? "Signing in" : "Sign in"}
             </button>
           </form>
         </div>

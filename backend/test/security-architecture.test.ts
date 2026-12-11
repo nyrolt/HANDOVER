@@ -409,7 +409,7 @@ describe("Security Architecture: AES-256-GCM, Token Blacklist, 5-Phase Firewall,
   });
 
   it("ensures /scanner UI contains zero inline style/script tags for strict nonce CSP", () => {
-    const repoRoot = path.resolve(process.cwd(), "..");
+    const repoRoot = path.resolve(__dirname, "..", "..");
     const scannerFiles = [
       path.join(repoRoot, "frontend", "src", "components", "scanner", "SubjectDocumentScanner.tsx"),
       path.join(repoRoot, "frontend", "src", "routes", "scanner.tsx"),
