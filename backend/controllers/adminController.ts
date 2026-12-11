@@ -1,11 +1,14 @@
 import { AuthorizationError } from "../services/permissions";
 import { AdminService } from "../services/adminService";
+import { AuditLogService } from "../services/auditLogService";
 import { logger } from "../services/logger";
 import type { User } from "../models/types";
 
 interface ControllerRequest {
   user?: User;
   body?: unknown;
+  query?: Record<string, string | undefined>;
+  ip?: string;
 }
 
 interface ControllerResponse {
@@ -53,9 +56,40 @@ export class AdminController {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
       const created = await AdminService.provisionFaculty(user, req.body);
+      void AuditLogService.record({
+        institutionId: user.institutionId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "admin.faculty.provisioned",
+        resourceType: "user",
+        resourceId: created.id,
+        outcome: "SUCCESS",
+        ipAddress: req.ip || null,
+        metadata: { provisionedRole: created.role, email: created.email },
+      });
       return res.status(201).json({ success: true, data: created });
     } catch (err) {
       return this.handleError(err, res, "Failed to register faculty account");
+    }
+  }
+
+  async listAuditLogs(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const query = req.query || {};
+      const limit = query.limit ? Number(query.limit) : undefined;
+      const offset = query.offset ? Number(query.offset) : undefined;
+      const logs = await AuditLogService.listForInstitution(user, {
+        limit: Number.isFinite(limit) ? limit : undefined,
+        offset: Number.isFinite(offset) ? offset : undefined,
+        action: query.action,
+      });
+      return res.status(200).json({ success: true, data: logs });
+    } catch (err) {
+      return this.handleError(err, res, "Failed to load security audit logs");
     }
   }
 }

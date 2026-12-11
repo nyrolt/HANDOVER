@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { serverConfig } from "../../server/config";
 import type { Student, User } from "../models/types";
 import { authService } from "../services/auth";
+import { AuditLogService } from "../services/auditLogService";
 import { logger } from "../services/logger";
 import { authRateLimiter, RateLimiter } from "../services/rate-limiter";
 
@@ -99,6 +100,13 @@ export class AuthController {
 
       const result = await authService.loginWithPassword(req.body);
       if (!result.success || !result.data) {
+        void AuditLogService.record({
+          action: "auth.login.failed",
+          resourceType: "session",
+          outcome: "FAILURE",
+          ipAddress: clientIp,
+          metadata: { email: rawEmail || "unknown", statusCode: result.statusCode },
+        });
         return res.status(result.statusCode).json({
           success: false,
           error: result.error || "Authentication failed",
@@ -106,6 +114,15 @@ export class AuthController {
       }
 
       authRateLimiter.reset(accountKey);
+      void AuditLogService.record({
+        institutionId: result.data.user.institutionId,
+        actorUserId: result.data.user.id,
+        actorRole: result.data.user.role,
+        action: "auth.login.success",
+        resourceType: "session",
+        outcome: "SUCCESS",
+        ipAddress: clientIp,
+      });
 
       const csrfToken = crypto.randomBytes(24).toString("base64url");
       if (typeof res.cookie === "function") {
@@ -208,6 +225,46 @@ export class AuthController {
     } catch (err) {
       logger.error("Auth logout error", err instanceof Error ? err : new Error(String(err)));
       return res.status(500).json({ success: false, error: "Logout failed" });
+    }
+  }
+
+  async logoutAll(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Not authenticated" });
+      }
+      const revokedCount = await authService.revokeAllSessionsForUser(user.id);
+      if (typeof res.clearCookie === "function") {
+        res.clearCookie("handover_session", {
+          path: "/",
+          httpOnly: true,
+          sameSite: serverConfig.cookie.sameSite,
+          secure: serverConfig.cookie.secure,
+          ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
+        });
+        res.clearCookie("handover_csrf", {
+          path: "/",
+          httpOnly: false,
+          sameSite: serverConfig.cookie.sameSite,
+          secure: serverConfig.cookie.secure,
+          ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
+        });
+      }
+      void AuditLogService.record({
+        institutionId: user.institutionId,
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "auth.logout_all",
+        resourceType: "session",
+        outcome: "SUCCESS",
+        ipAddress: getClientIp(req),
+        metadata: { revokedCount },
+      });
+      return res.status(200).json({ success: true, data: { revokedCount } });
+    } catch (err) {
+      logger.error("Auth logout-all error", err instanceof Error ? err : new Error(String(err)));
+      return res.status(500).json({ success: false, error: "Failed to revoke all sessions" });
     }
   }
 

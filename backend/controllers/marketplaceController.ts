@@ -25,6 +25,14 @@ export class MarketplaceController {
     if (err instanceof Error && err.name === "ZodError") {
       return res.status(400).json({ success: false, error: "Invalid marketplace input" });
     }
+    const statusCode =
+      err instanceof Error &&
+      typeof (err as Error & { statusCode?: number }).statusCode === "number"
+        ? (err as Error & { statusCode?: number }).statusCode!
+        : 500;
+    if (statusCode !== 500 && err instanceof Error) {
+      return res.status(statusCode).json({ success: false, error: err.message });
+    }
     logger.error(fallback, err instanceof Error ? err : new Error(String(err)));
     return res.status(500).json({ success: false, error: fallback });
   }
@@ -162,6 +170,8 @@ export class MarketplaceController {
         return res.status(404).json({ success: false, error: "Listing image not found" });
       }
       res.setHeader?.("Content-Type", img.mimeType);
+      res.setHeader?.("Content-Disposition", "inline");
+      res.setHeader?.("X-Content-Type-Options", "nosniff");
       res.setHeader?.("Cache-Control", "private, max-age=300");
       return res.status(200).send?.(img.buffer);
     } catch (err) {

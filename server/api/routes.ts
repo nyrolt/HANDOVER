@@ -8,9 +8,28 @@ import { marketplaceController } from "../../backend/controllers/marketplaceCont
 import { adminController } from "../../backend/controllers/adminController";
 import { authenticate, requireRole, NextFunction } from "../../backend/middleware/authMiddleware";
 import { RateLimiter } from "../../backend/services/rate-limiter";
+import { PersistentRateLimiter } from "../../backend/services/persistentRateLimiter";
 import { csrfProtection } from "../middleware/csrf";
 
 const heavyOpsLimiter = new RateLimiter(20, 60);
+const persistentSensitiveLimiter = new PersistentRateLimiter(25, 60);
+
+const sensitiveOpsRateLimit = async (
+  req: ControllerRequest,
+  res: ControllerResponse,
+  next: NextFunction,
+) => {
+  const key = `ops:${req.user?.id || req.ip || "anonymous"}:${req.method || "POST"}`;
+  const result = await persistentSensitiveLimiter.check(key);
+  if (!result.allowed) {
+    res.status(429).json({
+      success: false,
+      error: `Too many requests. Please try again in ${result.resetSeconds} seconds.`,
+    });
+    return;
+  }
+  next();
+};
 const heavyOpsRateLimit = (req: ControllerRequest, res: ControllerResponse, next: NextFunction) => {
   const key = req.user?.id || req.ip || "anonymous";
   const result = heavyOpsLimiter.check(key);
@@ -525,7 +544,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/student/marketplace",
-    middlewares: [authenticate, requireRole("student"), csrfProtection],
+    middlewares: [authenticate, requireRole("student"), csrfProtection, sensitiveOpsRateLimit],
     handler: (req, res) => marketplaceController.create(req, res),
   },
   {
@@ -543,7 +562,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/student/marketplace/:id/inquire",
-    middlewares: [authenticate, requireRole("student"), csrfProtection],
+    middlewares: [authenticate, requireRole("student"), csrfProtection, sensitiveOpsRateLimit],
     handler: (req, res) => marketplaceController.inquire(req, res),
   },
   {
@@ -559,7 +578,15 @@ export const apiRoutes: RouteDefinition[] = [
     handler: (req, res) => marketplaceController.getImage(req, res),
   },
 
-  // --- ADMIN FACULTY MANAGEMENT ROUTES ---
+  // --- AUTH SESSION HYGIENE ---
+  {
+    method: "POST",
+    path: "/api/auth/logout-all",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => authController.logoutAll(req, res),
+  },
+
+  // --- ADMIN FACULTY MANAGEMENT & AUDIT ROUTES ---
   {
     method: "GET",
     path: "/api/admin/faculty",
@@ -569,8 +596,14 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/admin/faculty",
-    middlewares: [authenticate, requireRole("admin"), csrfProtection],
+    middlewares: [authenticate, requireRole("admin"), csrfProtection, sensitiveOpsRateLimit],
     handler: (req, res) => adminController.provisionFaculty(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/admin/audit-logs",
+    middlewares: [authenticate, requireRole("admin")],
+    handler: (req, res) => adminController.listAuditLogs(req, res),
   },
 
   // --- TEACHER REGISTERED-STUDENT SYNC ROUTES ---
@@ -583,7 +616,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/teacher/sections/:sectionId/enroll-user",
-    middlewares: [authenticate, requireRole("teacher"), csrfProtection],
+    middlewares: [authenticate, requireRole("teacher"), csrfProtection, sensitiveOpsRateLimit],
     handler: (req, res) =>
       teacherController.enrollRegisteredStudent(
         req as ControllerRequest<{ userId: string; rollNumber?: string }>,

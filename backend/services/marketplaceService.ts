@@ -3,7 +3,11 @@ import { z } from "zod";
 import { sql } from "../../server/db/supabase";
 import { FileStorageService } from "../../server/services/fileStorageService";
 import { assertCan } from "./permissions";
+import { AuditLogService } from "./auditLogService";
 import type { User } from "../models/types";
+
+const MAX_MARKETPLACE_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MARKETPLACE_IMAGE_MIMES = new Set(["image/png", "image/jpeg"]);
 
 export const createListingSchema = z.object({
   listingType: z.enum(["FOR_SALE", "FOR_RENT", "WANTED"]),
@@ -139,9 +143,18 @@ export class MarketplaceService {
     if (input.imageBase64) {
       const cleanBase64 = input.imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, "");
       const buffer = Buffer.from(cleanBase64, "base64");
+      if (buffer.length === 0 || buffer.length > MAX_MARKETPLACE_IMAGE_BYTES) {
+        const err = new Error("Product photo must be between 1 byte and 5 MB.");
+        (err as Error & { statusCode?: number }).statusCode = 400;
+        throw err;
+      }
       const magic = FileStorageService.validateMagicBytes(buffer);
-      if (!magic.valid || !magic.detectedMime.startsWith("image/")) {
-        throw new Error("Only valid PNG or JPEG images are allowed for marketplace listings.");
+      if (!magic.valid || !ALLOWED_MARKETPLACE_IMAGE_MIMES.has(magic.detectedMime)) {
+        const err = new Error(
+          "Only valid PNG or JPEG images are allowed for marketplace listings.",
+        );
+        (err as Error & { statusCode?: number }).statusCode = 400;
+        throw err;
       }
       const stored = await FileStorageService.saveBuffer(
         buffer,
@@ -179,6 +192,17 @@ export class MarketplaceService {
       RETURNING id, institution_id, seller_user_id, listing_type, title, description,
         price_cents, category, condition, status, created_at, updated_at
     `;
+
+    void AuditLogService.record({
+      institutionId: user.institutionId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "student.marketplace.created",
+      resourceType: "marketplaceListing",
+      resourceId: created!.id,
+      outcome: "SUCCESS",
+      metadata: { listingType: created!.listing_type, hasImage: Boolean(imageStoragePath) },
+    });
 
     return {
       id: created!.id,
@@ -290,6 +314,15 @@ export class MarketplaceService {
       SET deleted_at = NOW(), updated_at = NOW()
       WHERE id = ${listingId} AND institution_id = ${user.institutionId}
     `;
+    void AuditLogService.record({
+      institutionId: user.institutionId,
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: "student.marketplace.deleted",
+      resourceType: "marketplaceListing",
+      resourceId: listingId,
+      outcome: "SUCCESS",
+    });
     return true;
   }
 

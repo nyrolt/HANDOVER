@@ -13,7 +13,7 @@
 | 9 | Signup role-tampering prevention | PASS | `backend/services/auth.ts` (`auth-security.test.ts`) | `3269956` |
 | 10 | Linked student email hijacking prevention | PASS | `backend/test/postgres-isolation.test.ts` | `3269956` |
 | 11 | Soft-delete access revocation | PASS | `backend/test/postgres-isolation.test.ts` | `3269956` |
-| 12 | Shared / multi-server rate limiting | PARTIAL | `backend/controllers/authController.ts#L89-L97` (in-memory only, not shared across instances) | `3269956` |
+| 12 | Shared / multi-server rate limiting | PASS | `backend/services/persistentRateLimiter.ts`, `server/api/routes.ts` (`security-hardening.test.ts`) | Current |
 | 13 | Generic 500 error messages (no stack/DB leaks) | PASS | `server/middleware/errorHandler.ts` (`backend-functionalities.test.ts`) | `3269956` |
 | 14 | Zod input validation at boundaries | PASS | `backend/controllers/`, `server/api/routes.ts` | `3269956` |
 | 15 | Marks range enforcement `[0, 20]` | PASS | `backend/test/college-system.test.ts`, `backend/test/postgres-isolation.test.ts` | `3269956` |
@@ -28,7 +28,7 @@
 | 24 | Forensics HTTP failure warning without secret/file leak | PASS | `server/services/pythonForensicsService.ts` | `e498dcc` |
 | 25 | Magic-byte file validation & HTML/SVG rejection | PASS | `server/services/fileStorageService.ts#L49-L108` | `6d575e5` |
 | 26 | Path traversal prevention in file storage & scan | PASS | `server/services/fileStorageService.ts` (`storage-driver.test.ts`) | `6d575e5` |
-| 27 | Hosting & private object storage provisioning | PARTIAL | `server/services/fileStorageService.ts` (`SupabaseStorageDriver` tested mocked; bucket/env unconfirmed) | `6d575e5` |
+| 27 | Hosting & private object storage provisioning | PARTIAL | `server/services/fileStorageService.ts` (`handover-submissions` private bucket provisioned; prod `STORAGE_DRIVER=supabase` env pending) | `85ce24f` |
 | 28 | Explicit `SELECT` columns (no `storage_path` leak) | PASS | `backend/controllers/submissionController.ts#L400-L404`, `server/services/` | `f8132f1` |
 | 29 | Bounded JSON body limits (`1mb` default, `35mb` upload) | PASS | `server/index.ts` | `988b5b2` |
 | 30 | Response compression (`zlib.gzip`, `Vary: Accept-Encoding`) | PASS | `server/index.ts` | `988b5b2` |

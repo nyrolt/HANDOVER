@@ -80,13 +80,20 @@ app.use(
 );
 
 const defaultJsonParser = express.json({ limit: "1mb" });
+const marketplaceJsonParser = express.json({ limit: "8mb" });
 const largeJsonParser = express.json({ limit: "35mb" });
 app.use((req, res, next) => {
-  const isLargeRoute =
+  if (
     req.path.startsWith("/api/submissions") ||
     req.path.includes("/import") ||
-    req.path.includes("/upload");
-  return (isLargeRoute ? largeJsonParser : defaultJsonParser)(req, res, next);
+    req.path.includes("/upload")
+  ) {
+    return largeJsonParser(req, res, next);
+  }
+  if (req.path.startsWith("/api/student/marketplace")) {
+    return marketplaceJsonParser(req, res, next);
+  }
+  return defaultJsonParser(req, res, next);
 });
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
 app.use((req, res, next) => {

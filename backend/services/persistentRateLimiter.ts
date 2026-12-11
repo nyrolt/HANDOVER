@@ -1,0 +1,81 @@
+import { sql } from "../../server/db/supabase";
+import { RateLimiter } from "./rate-limiter";
+import { logger } from "./logger";
+
+export interface PersistentRateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  resetSeconds: number;
+}
+
+/**
+ * Shared Postgres-backed sliding/fixed window rate limiter that works across
+ * multiple API server instances and survives process restarts, with automatic
+ * in-memory fallback if Postgres is transiently unreachable.
+ */
+export class PersistentRateLimiter {
+  private readonly maxHits: number;
+  private readonly windowSeconds: number;
+  private readonly fallback: RateLimiter;
+
+  constructor(maxHits: number, windowSeconds: number) {
+    this.maxHits = maxHits;
+    this.windowSeconds = windowSeconds;
+    this.fallback = new RateLimiter(maxHits, windowSeconds);
+  }
+
+  public async check(key: string): Promise<PersistentRateLimitResult> {
+    try {
+      const rows = await sql<Array<{ hit_count: number; expires_at: string }>>`
+        INSERT INTO public.rate_limit_buckets (bucket_key, hit_count, window_started_at, expires_at)
+        VALUES (
+          ${key},
+          1,
+          NOW(),
+          NOW() + (${this.windowSeconds} * INTERVAL '1 second')
+        )
+        ON CONFLICT (bucket_key) DO UPDATE SET
+          hit_count = CASE
+            WHEN public.rate_limit_buckets.expires_at <= NOW() THEN 1
+            ELSE public.rate_limit_buckets.hit_count + 1
+          END,
+          window_started_at = CASE
+            WHEN public.rate_limit_buckets.expires_at <= NOW() THEN NOW()
+            ELSE public.rate_limit_buckets.window_started_at
+          END,
+          expires_at = CASE
+            WHEN public.rate_limit_buckets.expires_at <= NOW()
+              THEN NOW() + (${this.windowSeconds} * INTERVAL '1 second')
+            ELSE public.rate_limit_buckets.expires_at
+          END
+        RETURNING hit_count, expires_at
+      `;
+
+      const row = rows[0];
+      if (!row) {
+        return this.fallback.check(key);
+      }
+      const hits = Number(row.hit_count);
+      const resetMs = Math.max(0, new Date(row.expires_at).getTime() - Date.now());
+      return {
+        allowed: hits <= this.maxHits,
+        remaining: Math.max(0, this.maxHits - hits),
+        resetSeconds: Math.max(1, Math.ceil(resetMs / 1000)),
+      };
+    } catch (err) {
+      logger.warn("PersistentRateLimiter DB fallback triggered", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      return this.fallback.check(key);
+    }
+  }
+
+  public async reset(key: string): Promise<void> {
+    this.fallback.reset(key);
+    try {
+      await sql`DELETE FROM public.rate_limit_buckets WHERE bucket_key = ${key}`;
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+}

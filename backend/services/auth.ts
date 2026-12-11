@@ -650,6 +650,20 @@ class AuthService {
         AND revoked_at IS NULL
     `;
   }
+
+  /**
+   * Revoke all active sessions for a user across all devices.
+   */
+  public async revokeAllSessionsForUser(userId: string): Promise<number> {
+    const rows = await sql<Array<{ id: string }>>`
+      UPDATE public.user_sessions
+      SET revoked_at = NOW()
+      WHERE user_id = ${userId}
+        AND revoked_at IS NULL
+      RETURNING id
+    `;
+    return rows.length;
+  }
 }
 
 export const authService = new AuthService();
