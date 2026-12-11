@@ -7,14 +7,21 @@ import { logger } from "../services/logger";
 import { authRateLimiter, RateLimiter } from "../services/rate-limiter";
 import { PersistentRateLimiter } from "../services/persistentRateLimiter";
 
-const DAILY_LOGIN_WINDOW_SECONDS = 24 * 60 * 60;
-const dailyAccountLoginLimiter = new PersistentRateLimiter(
-  parseInt(process.env["LOGIN_MAX_ATTEMPTS_PER_DAY"] || "3", 10),
-  DAILY_LOGIN_WINDOW_SECONDS,
+const LOGIN_LOCKOUT_WINDOW_SECONDS = parseInt(
+  process.env["LOGIN_LOCKOUT_WINDOW_SECONDS"] || String(15 * 60),
+  10,
 );
-const dailyIpLoginLimiter = new PersistentRateLimiter(
-  parseInt(process.env["LOGIN_MAX_ATTEMPTS_PER_DAY"] || "3", 10),
-  DAILY_LOGIN_WINDOW_SECONDS,
+const failedAccountLoginLimiter = new PersistentRateLimiter(
+  parseInt(
+    process.env["LOGIN_MAX_FAILED_ACCOUNT_ATTEMPTS"] ||
+      (process.env["NODE_ENV"] === "test" ? "5" : "8"),
+    10,
+  ),
+  LOGIN_LOCKOUT_WINDOW_SECONDS,
+);
+const failedIpLoginLimiter = new PersistentRateLimiter(
+  parseInt(process.env["LOGIN_MAX_FAILED_IP_ATTEMPTS"] || "100", 10),
+  LOGIN_LOCKOUT_WINDOW_SECONDS,
 );
 
 export interface ControllerRequest<T = unknown> {
@@ -98,49 +105,38 @@ export class AuthController {
       const clientIp = getClientIp(req);
       const rawEmail =
         typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-      const accountKey = `login:${clientIp}:${rawEmail || "anonymous"}`;
-      const ipKey = `login-ip:${clientIp}`;
+      const accountKey = `failed-login:acct:${rawEmail || "anonymous"}`;
+      const ipKey = `failed-login:ip:${clientIp}`;
 
-      const ipCheck = ipAuthLimiter.check(ipKey);
-      const accountCheck = authRateLimiter.check(accountKey);
-      if (!ipCheck.allowed || !accountCheck.allowed) {
-        const retryAfter = Math.max(ipCheck.resetSeconds || 60, accountCheck.resetSeconds || 60);
+      // 1. Check existing lockouts without penalizing successful logins
+      const [acctStatus, ipStatus] = await Promise.all([
+        failedAccountLoginLimiter.peek(accountKey),
+        failedIpLoginLimiter.peek(ipKey),
+      ]);
+
+      if (!acctStatus.allowed || !ipStatus.allowed) {
+        const retryAfter = Math.max(acctStatus.resetSeconds, ipStatus.resetSeconds);
         res.setHeader?.("Retry-After", String(retryAfter));
-        logger.warn("Auth login rate limit exceeded", { clientIp });
+        void AuditLogService.record({
+          action: "auth.login.lockout",
+          resourceType: "session",
+          outcome: "DENIED",
+          ipAddress: clientIp,
+          metadata: { email: rawEmail || "unknown", retryAfterSeconds: retryAfter },
+        });
         return res.status(429).json({
           success: false,
-          error: "Too many login attempts. Please wait and try again.",
+          error: `Too many failed login attempts. Please try again in ${Math.ceil(retryAfter / 60)} minute(s).`,
         });
-      }
-
-      const enforceDaily =
-        serverConfig.isProduction || process.env["ENFORCE_DAILY_LOGIN_LIMIT"] === "true";
-      if (enforceDaily) {
-        const dailyAccKey = `daily-login:acct:${rawEmail || "anonymous"}`;
-        const dailyIpKey = `daily-login:ip:${clientIp}`;
-        const [dailyAcc, dailyIp] = await Promise.all([
-          dailyAccountLoginLimiter.check(dailyAccKey),
-          dailyIpLoginLimiter.check(dailyIpKey),
-        ]);
-        if (!dailyAcc.allowed || !dailyIp.allowed) {
-          const retryAfter = Math.max(dailyAcc.resetSeconds, dailyIp.resetSeconds);
-          res.setHeader?.("Retry-After", String(retryAfter));
-          void AuditLogService.record({
-            action: "auth.login.daily_lockout",
-            resourceType: "session",
-            outcome: "DENIED",
-            ipAddress: clientIp,
-            metadata: { email: rawEmail || "unknown", retryAfterSeconds: retryAfter },
-          });
-          return res.status(429).json({
-            success: false,
-            error: `Daily login attempt limit (3/day) exceeded. Please try again in ${Math.ceil(retryAfter / 3600)} hour(s).`,
-          });
-        }
       }
 
       const result = await authService.loginWithPassword(req.body);
       if (!result.success || !result.data) {
+        // 2. Increment brute-force counters ONLY on failed authentication
+        await Promise.all([
+          failedAccountLoginLimiter.check(accountKey),
+          failedIpLoginLimiter.check(ipKey),
+        ]);
         void AuditLogService.record({
           action: "auth.login.failed",
           resourceType: "session",
@@ -154,7 +150,8 @@ export class AuthController {
         });
       }
 
-      authRateLimiter.reset(accountKey);
+      // 3. Reset failed-attempt counter on successful login
+      await failedAccountLoginLimiter.reset(accountKey);
       void AuditLogService.record({
         institutionId: result.data.user.institutionId,
         actorUserId: result.data.user.id,

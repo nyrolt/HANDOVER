@@ -1,5 +1,10 @@
+const ENV_API_BASE = import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL;
 const RAW_API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || "http://localhost:5000";
+  ENV_API_BASE && ENV_API_BASE.trim().length > 0
+    ? ENV_API_BASE.trim().replace(/\/+$/, "")
+    : import.meta.env.DEV
+      ? "http://localhost:5000"
+      : "";
 
 export const API_BASE_URL =
   typeof window !== "undefined" &&
@@ -56,8 +61,11 @@ export function setCsrfToken(token: string | null): void {
   inMemoryCsrfToken = token && token.length > 0 ? token : null;
 }
 
+let csrfFlightPromise: Promise<string | null> | null = null;
+
 export function clearCsrfToken(): void {
   inMemoryCsrfToken = null;
+  csrfFlightPromise = null;
 }
 
 export function getCsrfToken(): string | null {
@@ -98,26 +106,36 @@ async function ensureCsrfToken(): Promise<string | null> {
     return existing;
   }
 
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
-      method: "GET",
-      credentials: "include",
-    });
-    if (!res.ok) {
-      return readCsrfCookie();
-    }
-    const payload = (await res.json()) as {
-      success?: boolean;
-      data?: { csrfToken?: string };
-    };
-    const token = payload?.data?.csrfToken || readCsrfCookie() || null;
-    if (token) {
-      inMemoryCsrfToken = token;
-    }
-    return token;
-  } catch {
-    return readCsrfCookie();
+  if (csrfFlightPromise) {
+    return csrfFlightPromise;
   }
+
+  csrfFlightPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        return readCsrfCookie();
+      }
+      const payload = (await res.json()) as {
+        success?: boolean;
+        data?: { csrfToken?: string };
+      };
+      const token = payload?.data?.csrfToken || readCsrfCookie() || null;
+      if (token) {
+        inMemoryCsrfToken = token;
+      }
+      return token;
+    } catch {
+      return readCsrfCookie();
+    } finally {
+      csrfFlightPromise = null;
+    }
+  })();
+
+  return csrfFlightPromise;
 }
 
 export async function apiRequest<T = unknown>(

@@ -196,42 +196,35 @@ describe("Security Architecture: AES-256-GCM, Token Blacklist, 5-Phase Firewall,
     expect(ok1.res.locals["cspNonce"]).not.toBe(ok2.res.locals["cspNonce"]);
   });
 
-  it("enforces strict 3/day login rate limit with Retry-After header when enabled", async () => {
-    const prev = process.env["ENFORCE_DAILY_LOGIN_LIMIT"];
-    process.env["ENFORCE_DAILY_LOGIN_LIMIT"] = "true";
-    try {
-      let lastStatus = 0;
-      let retryAfter = "";
-      for (let i = 0; i < 4; i++) {
-        const headers: Record<string, string> = {};
-        let statusCode = 200;
-        const req = {
-          ip: dailyTestIp,
-          headers: {},
-          body: { email: dailyTestEmail, password: "WrongPassword123!" },
-        } as unknown as ControllerRequest<{ email: string; password: string }>;
-        const res = {
-          setHeader(k: string, v: string) {
-            headers[k.toLowerCase()] = v;
-          },
-          status(code: number) {
-            statusCode = code;
-            return res;
-          },
-          json() {
-            return res;
-          },
-        } as unknown as ControllerResponse;
-        await authController.login(req, res);
-        lastStatus = statusCode;
-        retryAfter = headers["retry-after"] || "";
-      }
-      expect(lastStatus).toBe(429);
-      expect(Number(retryAfter)).toBeGreaterThan(0);
-    } finally {
-      if (prev === undefined) delete process.env["ENFORCE_DAILY_LOGIN_LIMIT"];
-      else process.env["ENFORCE_DAILY_LOGIN_LIMIT"] = prev;
+  it("enforces campus-safe failed-login account lockout with Retry-After header", async () => {
+    let lastStatus = 0;
+    let retryAfter = "";
+    for (let i = 0; i < 6; i++) {
+      const headers: Record<string, string> = {};
+      let statusCode = 200;
+      const req = {
+        ip: dailyTestIp,
+        headers: {},
+        body: { email: dailyTestEmail, password: "WrongPassword123!" },
+      } as unknown as ControllerRequest<{ email: string; password: string }>;
+      const res = {
+        setHeader(k: string, v: string) {
+          headers[k.toLowerCase()] = v;
+        },
+        status(code: number) {
+          statusCode = code;
+          return res;
+        },
+        json() {
+          return res;
+        },
+      } as unknown as ControllerResponse;
+      await authController.login(req, res);
+      lastStatus = statusCode;
+      retryAfter = headers["retry-after"] || "";
     }
+    expect(lastStatus).toBe(429);
+    expect(Number(retryAfter)).toBeGreaterThan(0);
   });
 
   it("isolates subject workspaces, encrypts scanned text at rest, and blocks spoofed HTML uploads", async () => {
@@ -349,11 +342,8 @@ describe("Security Architecture: AES-256-GCM, Token Blacklist, 5-Phase Firewall,
     expect(await TokenBlacklistService.isTokenBlacklisted(activeToken)).toBe(true);
   });
 
-  it("isolates real client IPs behind NGINX trust proxy and rejects spoofed X-Forwarded-For bypass", async () => {
-    const prevDaily = process.env["ENFORCE_DAILY_LOGIN_LIMIT"];
-    process.env["ENFORCE_DAILY_LOGIN_LIMIT"] = "true";
-    const ipVictim = `203.0.113.${Math.floor(Math.random() * 100) + 10}`;
-    const ipOther = `203.0.113.${Math.floor(Math.random() * 100) + 120}`;
+  it("isolates real client IPs behind NGINX trust proxy and prevents campus NAT lockout across accounts", async () => {
+    const sharedCampusIp = `203.0.113.${Math.floor(Math.random() * 100) + 10}`;
     const emailA = `xff.a.${crypto.randomUUID().slice(0, 6)}@example.com`;
     const emailB = `xff.b.${crypto.randomUUID().slice(0, 6)}@example.com`;
 
@@ -363,53 +353,51 @@ describe("Security Architecture: AES-256-GCM, Token Blacklist, 5-Phase Firewall,
     const port = typeof address === "object" && address ? address.port : 0;
 
     try {
-      // 3 failed logins from ipVictim even when client spoofs left-most XFF header
-      for (let i = 0; i < 3; i++) {
+      // 5 failed logins on emailA even when client spoofs left-most XFF header
+      for (let i = 0; i < 5; i++) {
         await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Origin: "http://localhost:5173",
-            "X-Forwarded-For": `10.99.99.${i + 1}, ${ipVictim}`,
+            "X-Forwarded-For": `10.99.99.${i + 1}, ${sharedCampusIp}`,
           },
           body: JSON.stringify({ email: emailA, password: "WrongPassword123!" }),
         });
       }
 
-      // 4th attempt from ipVictim with another spoofed left-most IP must still be locked out (429)
+      // 6th attempt on emailA with another spoofed left-most IP must be locked out (429)
       const lockedRes = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Origin: "http://localhost:5173",
-          "X-Forwarded-For": `10.88.88.88, ${ipVictim}`,
+          "X-Forwarded-For": `10.88.88.88, ${sharedCampusIp}`,
         },
-        body: JSON.stringify({ email: emailB, password: "WrongPassword123!" }),
+        body: JSON.stringify({ email: emailA, password: "WrongPassword123!" }),
       });
       expect(lockedRes.status).toBe(429);
       expect(Number(lockedRes.headers.get("retry-after") || "0")).toBeGreaterThan(0);
 
-      // Separate real client IP (ipOther) behind NGINX is NOT locked out (gets 401, not 429)
-      const otherIpRes = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+      // Different student (emailB) on the SAME shared campus Wi-Fi NAT IP is NOT locked out (401, not 429)
+      const otherStudentRes = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Origin: "http://localhost:5173",
-          "X-Forwarded-For": ipOther,
+          "X-Forwarded-For": sharedCampusIp,
         },
         body: JSON.stringify({ email: emailB, password: "WrongPassword123!" }),
       });
-      expect(otherIpRes.status).toBe(401);
+      expect(otherStudentRes.status).toBe(401);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      await sql`DELETE FROM public.rate_limit_buckets WHERE bucket_key LIKE ${`%${ipVictim}%`} OR bucket_key LIKE ${`%${ipOther}%`} OR bucket_key LIKE ${`%${emailA}%`} OR bucket_key LIKE ${`%${emailB}%`}`;
-      if (prevDaily === undefined) delete process.env["ENFORCE_DAILY_LOGIN_LIMIT"];
-      else process.env["ENFORCE_DAILY_LOGIN_LIMIT"] = prevDaily;
+      await sql`DELETE FROM public.rate_limit_buckets WHERE bucket_key LIKE ${`%${sharedCampusIp}%`} OR bucket_key LIKE ${`%${emailA}%`} OR bucket_key LIKE ${`%${emailB}%`}`;
     }
   });
 
   it("ensures /scanner UI contains zero inline style/script tags for strict nonce CSP", () => {
-    const repoRoot = path.resolve(__dirname, "..", "..");
+    const repoRoot = path.resolve(process.cwd(), "..");
     const scannerFiles = [
       path.join(repoRoot, "frontend", "src", "components", "scanner", "SubjectDocumentScanner.tsx"),
       path.join(repoRoot, "frontend", "src", "routes", "scanner.tsx"),

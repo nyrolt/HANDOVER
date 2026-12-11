@@ -1,8 +1,8 @@
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import dotenv from "dotenv";
-import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootEnvPath = path.resolve(__dirname, "..", "..", ".env");
@@ -11,41 +11,82 @@ if (fs.existsSync(rootEnvPath)) {
   dotenv.config({ path: rootEnvPath });
 }
 
+function isForwardMigration(filename: string): boolean {
+  const lower = filename.toLowerCase();
+  return lower.endsWith(".sql") && !lower.includes("rollback");
+}
+
 async function runMigrations() {
   const directUrl = process.env["DIRECT_URL"] || process.env["DATABASE_URL"];
   if (!directUrl) {
-    console.error("Missing DIRECT_URL or DATABASE_URL in .env / server/.env");
+    console.error("Missing DIRECT_URL or DATABASE_URL in .env");
     process.exit(1);
   }
 
-  console.log("Connecting to Supabase PostgreSQL to run migrations...");
-  const sql = postgres(directUrl, { ssl: "require", connect_timeout: 15 });
+  console.log("Connecting to PostgreSQL to run tracked migrations...");
+  const sql = postgres(directUrl, { ssl: "require", connect_timeout: 15, max: 1 });
 
   try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS public.schema_migrations (
+        filename TEXT PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+
+    const appliedRows = await sql<Array<{ filename: string }>>`
+      SELECT filename FROM public.schema_migrations
+    `;
+    const applied = new Set(appliedRows.map((r) => r.filename));
+
+    // 1. Base schema (tracked as 0001_base_schema.sql)
+    const baseMigrationKey = "0001_base_schema.sql";
     const schemaPath = path.join(__dirname, "schema.sql");
-    if (fs.existsSync(schemaPath)) {
-      const schemaSql = fs.readFileSync(schemaPath, "utf-8");
-      console.log("Applying base schema.sql...");
-      await sql.unsafe(schemaSql);
+    if (!applied.has(baseMigrationKey) && fs.existsSync(schemaPath)) {
+      console.log(`Applying ${baseMigrationKey} from schema.sql...`);
+      await sql.unsafe(fs.readFileSync(schemaPath, "utf-8"));
+      await sql`
+        INSERT INTO public.schema_migrations (filename)
+        VALUES (${baseMigrationKey})
+        ON CONFLICT (filename) DO NOTHING
+      `;
+      applied.add(baseMigrationKey);
     }
 
-    const migration0002 = fs.readFileSync(
-      path.join(__dirname, "migrations", "0002_submissions_verification_reconciliation.sql"),
-      "utf-8",
-    );
-    console.log("Executing migration 0002_submissions_verification_reconciliation.sql...");
-    await sql.unsafe(migration0002);
-    console.log("SUCCESS: Migrations executed successfully on Supabase!");
+    // 2. Forward migrations in numeric/lexicographical order
+    const migrationsDir = path.join(__dirname, "migrations");
+    if (fs.existsSync(migrationsDir)) {
+      const files = fs
+        .readdirSync(migrationsDir)
+        .filter(isForwardMigration)
+        .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 
-    // List all public tables
-    const tables = await sql`
-      SELECT table_name 
-      FROM information_schema.tables 
-      WHERE table_schema = 'public' 
-      ORDER BY table_name;
+      for (const file of files) {
+        if (applied.has(file)) {
+          console.log(`Skipping already applied migration: ${file}`);
+          continue;
+        }
+        const fullPath = path.join(migrationsDir, file);
+        const content = fs.readFileSync(fullPath, "utf-8");
+        console.log(`Executing migration: ${file}...`);
+        await sql.unsafe(content);
+        await sql`
+          INSERT INTO public.schema_migrations (filename)
+          VALUES (${file})
+          ON CONFLICT (filename) DO NOTHING
+        `;
+        applied.add(file);
+      }
+    }
+
+    const tables = await sql<Array<{ table_name: string }>>`
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+      ORDER BY table_name
     `;
     console.log(
-      "All tables in Supabase public schema:",
+      `SUCCESS: ${applied.size} migration(s) recorded. Public tables (${tables.length}):`,
       tables.map((t) => t.table_name),
     );
 
@@ -58,4 +99,4 @@ async function runMigrations() {
   }
 }
 
-runMigrations();
+void runMigrations();

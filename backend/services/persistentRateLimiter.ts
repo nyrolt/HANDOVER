@@ -24,6 +24,34 @@ export class PersistentRateLimiter {
     this.fallback = new RateLimiter(maxHits, windowSeconds);
   }
 
+  /**
+   * Read-only check to test if a bucket is already locked out without incrementing hits.
+   */
+  public async peek(key: string): Promise<PersistentRateLimitResult> {
+    try {
+      const rows = await sql<Array<{ hit_count: number; expires_at: string }>>`
+        SELECT hit_count, expires_at
+        FROM public.rate_limit_buckets
+        WHERE bucket_key = ${key}
+          AND expires_at > NOW()
+        LIMIT 1
+      `;
+      const row = rows[0];
+      if (!row) {
+        return { allowed: true, remaining: this.maxHits, resetSeconds: this.windowSeconds };
+      }
+      const hits = Number(row.hit_count);
+      const resetMs = Math.max(0, new Date(row.expires_at).getTime() - Date.now());
+      return {
+        allowed: hits < this.maxHits,
+        remaining: Math.max(0, this.maxHits - hits),
+        resetSeconds: Math.max(1, Math.ceil(resetMs / 1000)),
+      };
+    } catch {
+      return { allowed: true, remaining: this.maxHits, resetSeconds: this.windowSeconds };
+    }
+  }
+
   public async check(key: string): Promise<PersistentRateLimitResult> {
     try {
       const rows = await sql<Array<{ hit_count: number; expires_at: string }>>`

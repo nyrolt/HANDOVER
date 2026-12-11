@@ -54,15 +54,17 @@ export async function authenticate(
 /**
  * Middleware to require specific role
  */
-export function requireRole(role: UserRole) {
+export function requireRole(...roles: UserRole[]) {
   return (req: ControllerRequest, res: ControllerResponse, next: NextFunction) => {
     const user = req.user as User | undefined;
     if (!user) {
       return res.status(401).json({ success: false, error: "Authentication required" });
     }
 
-    if (user.role !== role) {
-      return res.status(403).json({ success: false, error: `Forbidden: Requires ${role} role` });
+    if (!roles.includes(user.role)) {
+      return res
+        .status(403)
+        .json({ success: false, error: `Forbidden: Requires ${roles.join(" or ")} role` });
     }
 
     return next();
@@ -83,7 +85,8 @@ export function requirePermission(action: PermissionAction, resource: Permission
     const context = {
       institutionId: user.institutionId,
       sectionId: req.params?.["sectionId"] || student?.sectionId,
-      studentId: req.params?.["studentId"] || student?.id,
+      studentId: student?.id,
+      targetStudentId: req.params?.["studentId"],
     };
 
     if (!can(user, action, resource, context)) {

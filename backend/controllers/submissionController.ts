@@ -286,8 +286,6 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      assertCan(user, "read:submission", "submission", { institutionId: user.institutionId });
-
       const query = (req.query || {}) as {
         assignmentId?: string;
         sectionId?: string;
@@ -301,9 +299,16 @@ export class SubmissionController {
         if (!student) {
           return res.status(403).json({ success: false, error: "Active student profile required" });
         }
+        assertCan(user, "read:submission", "submission", {
+          institutionId: user.institutionId,
+          studentId: student.id,
+        });
         studentIdFilter = student.id;
-      } else if (query.sectionId) {
-        await db.assertSectionAccess(query.sectionId, user);
+      } else {
+        assertCan(user, "read:submission", "submission", { institutionId: user.institutionId });
+        if (query.sectionId) {
+          await db.assertSectionAccess(query.sectionId, user);
+        }
       }
 
       const teacherFilter = user.role === "teacher" ? sql`AND sec.teacher_id = ${user.id}` : sql``;
