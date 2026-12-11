@@ -61,7 +61,7 @@ export function clearCsrfToken(): void {
 }
 
 export function getCsrfToken(): string | null {
-  return inMemoryCsrfToken || readCsrfCookie();
+  return readCsrfCookie() || inMemoryCsrfToken;
 }
 
 export function onUnauthorizedResponse(listener: UnauthorizedListener): () => void {
@@ -156,12 +156,40 @@ export async function apiRequest<T = unknown>(
   }
 
   try {
-    const res = await fetch(url, {
+    let res = await fetch(url, {
       method,
       headers,
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
       credentials: "include",
     });
+
+    if (res.status === 403 && MUTATING_METHODS.has(method)) {
+      const cloned = res.clone();
+      const errBody = (await cloned.json().catch(() => ({}))) as { error?: string };
+      if ((errBody.error || "").toLowerCase().includes("csrf")) {
+        clearCsrfToken();
+        const freshRes = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
+          method: "GET",
+          credentials: "include",
+        });
+        if (freshRes.ok) {
+          const freshPayload = (await freshRes.json().catch(() => ({}))) as {
+            data?: { csrfToken?: string };
+          };
+          const freshToken = freshPayload?.data?.csrfToken || readCsrfCookie();
+          if (freshToken) {
+            inMemoryCsrfToken = freshToken;
+            headers["X-CSRF-Token"] = freshToken;
+            res = await fetch(url, {
+              method,
+              headers,
+              ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+              credentials: "include",
+            });
+          }
+        }
+      }
+    }
 
     const contentType = res.headers.get("content-type") || "";
     const isJson = contentType.includes("application/json");
