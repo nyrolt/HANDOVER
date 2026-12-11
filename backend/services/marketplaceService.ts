@@ -6,7 +6,7 @@ import { assertCan } from "./permissions";
 import type { User } from "../models/types";
 
 export const createListingSchema = z.object({
-  listingType: z.enum(["FOR_SALE", "WANTED"]),
+  listingType: z.enum(["FOR_SALE", "FOR_RENT", "WANTED"]),
   title: z.string().trim().min(3).max(120),
   description: z.string().trim().min(5).max(2000),
   priceCents: z.number().int().min(0).max(10_000_000),
@@ -33,7 +33,7 @@ export interface MarketplaceListingDTO {
   institutionId: string;
   sellerUserId: string;
   sellerName: string;
-  listingType: "FOR_SALE" | "WANTED";
+  listingType: "FOR_SALE" | "FOR_RENT" | "WANTED";
   title: string;
   description: string;
   priceCents: number;
@@ -49,7 +49,7 @@ export class MarketplaceService {
   public static async listListings(
     user: User,
     filters: {
-      listingType?: "FOR_SALE" | "WANTED";
+      listingType?: "FOR_SALE" | "FOR_RENT" | "WANTED";
       category?: string;
       search?: string;
       limit?: number;
@@ -70,7 +70,7 @@ export class MarketplaceService {
         institution_id: string;
         seller_user_id: string;
         seller_name: string | null;
-        listing_type: "FOR_SALE" | "WANTED";
+        listing_type: "FOR_SALE" | "FOR_RENT" | "WANTED";
         title: string;
         description: string;
         price_cents: number;
@@ -157,7 +157,7 @@ export class MarketplaceService {
         id: string;
         institution_id: string;
         seller_user_id: string;
-        listing_type: "FOR_SALE" | "WANTED";
+        listing_type: "FOR_SALE" | "FOR_RENT" | "WANTED";
         title: string;
         description: string;
         price_cents: number;
@@ -228,7 +228,7 @@ export class MarketplaceService {
         id: string;
         institution_id: string;
         seller_user_id: string;
-        listing_type: "FOR_SALE" | "WANTED";
+        listing_type: "FOR_SALE" | "FOR_RENT" | "WANTED";
         title: string;
         description: string;
         price_cents: number;
@@ -386,5 +386,31 @@ export class MarketplaceService {
       contactInfo: r.contact_info,
       createdAt: r.created_at,
     }));
+  }
+
+  public static async getListingImage(
+    user: User,
+    listingId: string,
+  ): Promise<{ buffer: Buffer; mimeType: string } | null> {
+    assertCan(user, "read:marketplace", "marketplaceListing", {
+      institutionId: user.institutionId,
+    });
+
+    const [row] = await sql<Array<{ image_storage_path: string | null }>>`
+      SELECT image_storage_path
+      FROM public.marketplace_listings
+      WHERE id = ${listingId}
+        AND institution_id = ${user.institutionId}
+        AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (!row?.image_storage_path) return null;
+
+    const buffer = await FileStorageService.readFile(row.image_storage_path);
+    const magic = FileStorageService.validateMagicBytes(buffer);
+    return {
+      buffer,
+      mimeType: magic.valid ? magic.detectedMime : "application/octet-stream",
+    };
   }
 }

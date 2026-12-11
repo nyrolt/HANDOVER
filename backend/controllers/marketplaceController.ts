@@ -37,7 +37,9 @@ export class MarketplaceController {
       }
       const query = (req.query || {}) as Record<string, string | undefined>;
       const listingType =
-        query.type === "FOR_SALE" || query.type === "WANTED" ? query.type : undefined;
+        query.type === "FOR_SALE" || query.type === "FOR_RENT" || query.type === "WANTED"
+          ? query.type
+          : undefined;
       const limit = query.limit ? Number(query.limit) : undefined;
       const offset = query.offset ? Number(query.offset) : undefined;
 
@@ -142,6 +144,28 @@ export class MarketplaceController {
       return res.status(200).json({ success: true, data: inquiries });
     } catch (err) {
       return this.handleError(err, res, "Failed to load marketplace inquiries");
+    }
+  }
+
+  async getImage(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ success: false, error: "Authentication required" });
+      }
+      const id = req.params?.id;
+      if (!id) {
+        return res.status(400).json({ success: false, error: "Listing ID required" });
+      }
+      const img = await MarketplaceService.getListingImage(user, id);
+      if (!img) {
+        return res.status(404).json({ success: false, error: "Listing image not found" });
+      }
+      res.setHeader?.("Content-Type", img.mimeType);
+      res.setHeader?.("Cache-Control", "private, max-age=300");
+      return res.status(200).send?.(img.buffer);
+    } catch (err) {
+      return this.handleError(err, res, "Failed to load listing image");
     }
   }
 }

@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   Inbox,
 } from "lucide-react";
-import { api } from "@/services/api";
+import { api, API_BASE_URL } from "@/services/api";
 import { notifyDataChanged, subscribeData } from "@/services/academicApi";
 
 export interface MarketplaceListing {
@@ -16,7 +16,7 @@ export interface MarketplaceListing {
   institutionId: string;
   sellerUserId: string;
   sellerName: string;
-  listingType: "FOR_SALE" | "WANTED";
+  listingType: "FOR_SALE" | "FOR_RENT" | "WANTED";
   title: string;
   description: string;
   priceCents: number;
@@ -35,16 +35,18 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const [listings, setListings] = useState<MarketplaceListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filterType, setFilterType] = useState<"ALL" | "FOR_SALE" | "WANTED">("ALL");
+  const [filterType, setFilterType] = useState<"ALL" | "FOR_SALE" | "FOR_RENT" | "WANTED">("ALL");
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
 
-  const [listingType, setListingType] = useState<"FOR_SALE" | "WANTED">("FOR_SALE");
+  const [listingType, setListingType] = useState<"FOR_SALE" | "FOR_RENT" | "WANTED">("FOR_SALE");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priceInput, setPriceInput] = useState("");
   const [category, setCategory] = useState("hardware");
   const [condition, setCondition] = useState("good");
+  const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
+  const [imageFilename, setImageFilename] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
 
   const [inquireId, setInquireId] = useState<string | null>(null);
@@ -114,6 +116,27 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
     }
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setImageBase64(undefined);
+      setImageFilename(undefined);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Product image must be 5 MB or smaller.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImageBase64(reader.result);
+        setImageFilename(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -127,6 +150,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
         priceCents,
         category,
         condition,
+        ...(imageBase64 ? { imageBase64, imageFilename } : {}),
       });
       if (!res.success) {
         throw new Error(res.error || "Failed to create listing");
@@ -134,6 +158,8 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
       setTitle("");
       setDescription("");
       setPriceInput("");
+      setImageBase64(undefined);
+      setImageFilename(undefined);
       setShowForm(false);
       notifyDataChanged();
       await fetchListings();
@@ -216,10 +242,13 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
               <label className="block text-xs font-medium mb-1">Type</label>
               <select
                 value={listingType}
-                onChange={(e) => setListingType(e.target.value as "FOR_SALE" | "WANTED")}
+                onChange={(e) =>
+                  setListingType(e.target.value as "FOR_SALE" | "FOR_RENT" | "WANTED")
+                }
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
               >
-                <option value="FOR_SALE">For Sale</option>
+                <option value="FOR_SALE">For Sale (Buy)</option>
+                <option value="FOR_RENT">For Rent</option>
                 <option value="WANTED">Wanted / Looking For</option>
               </select>
             </div>
@@ -291,6 +320,24 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
               minLength={5}
             />
           </div>
+          <div>
+            <label className="block text-xs font-medium mb-1">
+              Product Photo (Optional, PNG/JPEG, max 5 MB)
+            </label>
+            <input
+              type="file"
+              accept="image/png,image/jpeg"
+              onChange={handleImageChange}
+              className="w-full text-xs file:mr-3 file:rounded file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-medium"
+            />
+            {imageBase64 && (
+              <img
+                src={imageBase64}
+                alt="Listing preview"
+                className="mt-2 h-28 w-28 rounded-md border object-cover"
+              />
+            )}
+          </div>
           <button
             type="submit"
             disabled={submitting}
@@ -303,7 +350,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex rounded-md border p-1">
-          {(["ALL", "FOR_SALE", "WANTED"] as const).map((t) => (
+          {(["ALL", "FOR_SALE", "FOR_RENT", "WANTED"] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -312,7 +359,13 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
                 filterType === t ? "bg-primary text-primary-foreground" : "text-muted-foreground"
               }`}
             >
-              {t === "ALL" ? "All" : t === "FOR_SALE" ? "For Sale" : "Wanted"}
+              {t === "ALL"
+                ? "All"
+                : t === "FOR_SALE"
+                  ? "For Sale"
+                  : t === "FOR_RENT"
+                    ? "For Rent"
+                    : "Wanted"}
             </button>
           ))}
         </div>
@@ -347,10 +400,21 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
             const isOwner = item.sellerUserId === currentUserId;
             return (
               <div key={item.id} className="rounded-lg border bg-card p-4 space-y-3">
+                {item.hasImage && (
+                  <img
+                    src={`${API_BASE_URL}/api/student/marketplace/${item.id}/image`}
+                    alt={item.title}
+                    className="h-44 w-full rounded-md border object-cover"
+                  />
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span className="inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium mr-2">
-                      {item.listingType === "FOR_SALE" ? "For Sale" : "Wanted"}
+                      {item.listingType === "FOR_SALE"
+                        ? "For Sale"
+                        : item.listingType === "FOR_RENT"
+                          ? "For Rent"
+                          : "Wanted"}
                     </span>
                     <span className="text-xs text-muted-foreground capitalize">
                       {item.category}
@@ -359,6 +423,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
                   </div>
                   <span className="font-semibold text-sm">
                     ₹{(item.priceCents / 100).toFixed(2)}
+                    {item.listingType === "FOR_RENT" ? "/day" : ""}
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">{item.description}</p>
