@@ -37,6 +37,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const [error, setError] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<"ALL" | "FOR_SALE" | "FOR_RENT" | "WANTED">("ALL");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
 
   const [listingType, setListingType] = useState<"FOR_SALE" | "FOR_RENT" | "WANTED">("FOR_SALE");
@@ -67,13 +68,20 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
     >
   >({});
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchListings = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const params: Record<string, string> = {};
       if (filterType !== "ALL") params.type = filterType;
-      if (search.trim()) params.search = search.trim();
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
       const res = await api.get<MarketplaceListing[]>("/api/student/marketplace", { params });
       if (!res.success) {
         throw new Error(res.error || "Failed to load marketplace");
@@ -84,7 +92,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
     } finally {
       setLoading(false);
     }
-  }, [filterType, search]);
+  }, [filterType, debouncedSearch]);
 
   useEffect(() => {
     void fetchListings();

@@ -145,6 +145,21 @@ export class TeacherController {
     }
   }
 
+  async getActivity(req: ControllerRequest, res: ControllerResponse) {
+    try {
+      const user = req.user as User;
+      if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      assertCan(user, "read:section", "section", { institutionId: user.institutionId });
+      const rawLimit = req.query?.["limit"];
+      const parsedLimit = rawLimit ? Number(rawLimit) : 30;
+      const limit = Number.isFinite(parsedLimit) ? parsedLimit : 30;
+      const logs = await db.getRecentActivityLogs(user, limit);
+      return res.status(200).json({ success: true, data: logs });
+    } catch (err: unknown) {
+      return sendControllerError(res, err, "Failed to load activity logs");
+    }
+  }
+
   async getSections(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;

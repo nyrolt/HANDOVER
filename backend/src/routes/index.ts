@@ -103,6 +103,12 @@ export const apiRoutes: RouteDefinition[] = [
   },
   {
     method: "GET",
+    path: "/api/teacher/activity",
+    middlewares: [authenticate, requireRole("teacher")],
+    handler: (req, res) => teacherController.getActivity(req, res),
+  },
+  {
+    method: "GET",
     path: "/api/teacher/sections",
     middlewares: [authenticate, requireRole("teacher")],
     handler: (req, res) => teacherController.getSections(req, res),

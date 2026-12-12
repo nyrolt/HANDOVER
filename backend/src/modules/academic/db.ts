@@ -302,6 +302,54 @@ class PostgresAcademicStore {
     `;
   }
 
+  public async getRecentActivityLogs(actor: User, limit = 30): Promise<ActivityLog[]> {
+    if (actor.role !== "teacher" && actor.role !== "admin") {
+      throw new AuthorizationError(
+        "Only faculty and administrators can view activity logs.",
+        "FORBIDDEN",
+      );
+    }
+    const institutionId = requireInstitutionId(actor);
+    const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 100);
+
+    interface ActivityLogRow {
+      id: string;
+      institution_id: string;
+      action: string;
+      description: string;
+      type: ActivityLog["type"];
+      timestamp: string | Date;
+    }
+
+    const rows =
+      actor.role === "admin"
+        ? await sql<ActivityLogRow[]>`
+            SELECT id, institution_id, action, description, type, timestamp
+            FROM public.activity_logs
+            WHERE institution_id = ${institutionId}
+            ORDER BY timestamp DESC
+            LIMIT ${safeLimit}
+          `
+        : await sql<ActivityLogRow[]>`
+            SELECT id, institution_id, action, description, type, timestamp
+            FROM public.activity_logs
+            WHERE institution_id = ${institutionId}
+              AND actor_user_id = ${actor.id}
+            ORDER BY timestamp DESC
+            LIMIT ${safeLimit}
+          `;
+
+    return rows.map((row) => ({
+      id: row.id,
+      institutionId: row.institution_id,
+      action: row.action,
+      description: row.description,
+      type: row.type,
+      timestamp:
+        row.timestamp instanceof Date ? row.timestamp.toISOString() : String(row.timestamp),
+    }));
+  }
+
   /**
    * Verifies that an active section exists inside the actor's institution, and if actor is a
    * teacher, that actor owns the section (teacher_id = actor.id). Admins are strictly scoped

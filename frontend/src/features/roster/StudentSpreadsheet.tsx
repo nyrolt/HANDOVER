@@ -11,6 +11,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Users,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -420,6 +421,27 @@ export function StudentSpreadsheet({
               CSV
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Validation Error Banner */}
+      {validationError && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5 text-xs text-rose-700 flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{validationError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setValidationError(null)}
+            className="text-rose-500 hover:text-rose-800 p-0.5 rounded transition-colors shrink-0 cursor-pointer"
+            aria-label="Dismiss validation error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 

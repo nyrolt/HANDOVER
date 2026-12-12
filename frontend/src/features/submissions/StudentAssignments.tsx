@@ -100,9 +100,25 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
         </div>
       </div>
 
+      {/* Error Banner */}
+      {errorMsg && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs text-rose-700 flex items-center gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {/* Assignment List */}
       <div className="space-y-4">
-        {assignments.length === 0 ? (
+        {loading && assignments.length === 0 ? (
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-500 shadow-xs space-y-2">
+            <Clock className="w-6 h-6 text-slate-400 mx-auto animate-spin" />
+            <p className="text-xs font-medium">Loading assignments...</p>
+          </div>
+        ) : assignments.length === 0 ? (
           <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-400 shadow-xs">
             <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
               <BookOpen className="w-6 h-6" />
@@ -213,17 +229,25 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                   <div className="flex items-center gap-2">
                     <Button
                       size="sm"
+                      disabled={isClosed && !submission}
                       onClick={() => openSubmissionModal(assignment)}
                       className={
                         submission
                           ? "bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200 text-xs"
-                          : "bg-slate-900 text-white hover:bg-slate-800 text-xs"
+                          : isClosed
+                            ? "bg-slate-200 text-slate-500 border border-slate-200 text-xs cursor-not-allowed"
+                            : "bg-slate-900 text-white hover:bg-slate-800 text-xs"
                       }
                     >
                       {submission ? (
                         <>
                           <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
                           View Submission & Report
+                        </>
+                      ) : isClosed ? (
+                        <>
+                          <Clock className="w-3.5 h-3.5 mr-1.5" />
+                          Submission Closed
                         </>
                       ) : (
                         <>

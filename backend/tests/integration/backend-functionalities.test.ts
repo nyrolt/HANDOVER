@@ -467,6 +467,48 @@ describe("Backend Architecture & Complete Functionalities", () => {
       );
       expect(mateAfterGroupDelete?.projectGroupId).toBeUndefined();
     }, 30000);
+
+    it("returns scoped teacher activity logs and forbids students (403)", async () => {
+      // Teacher receives scoped activity logs from prior operations in this institution
+      const teacherActRes = createMockResponse();
+      await teacherController.getActivity(
+        { user: teacherUser, query: { limit: "20" }, body: {} },
+        teacherActRes,
+      );
+      expect(teacherActRes.statusCode).toBe(200);
+      const logs = (
+        teacherActRes.data as {
+          data: Array<{
+            id: string;
+            institutionId: string;
+            action: string;
+            description: string;
+            type: string;
+            timestamp: string;
+          }>;
+        }
+      ).data;
+      expect(Array.isArray(logs)).toBe(true);
+      expect(logs.length).toBeGreaterThan(0);
+      for (const log of logs) {
+        expect(log.institutionId).toBe(testInstId);
+      }
+
+      // Students are denied (403) by both service/controller and route middleware
+      const studentActRes = createMockResponse();
+      await teacherController.getActivity(
+        { user: studentUser, query: {}, body: {} },
+        studentActRes,
+      );
+      expect(studentActRes.statusCode).toBe(403);
+
+      const { apiRoutes } = await import("../../src/routes/index");
+      const activityRoute = apiRoutes.find(
+        (r) => r.method === "GET" && r.path === "/api/teacher/activity",
+      );
+      expect(activityRoute).toBeDefined();
+      expect(activityRoute?.middlewares?.length).toBe(2);
+    });
   });
 
   describe("Student Portal & Read-Only Protection", () => {

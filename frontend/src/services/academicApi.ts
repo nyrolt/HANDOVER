@@ -3,6 +3,7 @@ import { registerCacheClearer } from "./auth";
 import type { SpreadsheetRow } from "./teacher";
 import type { StudentDashboardData } from "@handover/shared";
 import type {
+  ActivityLog,
   Announcement,
   Assignment,
   GroupRequest,
@@ -53,6 +54,10 @@ export const academicApi = {
   // Teacher Dashboard & Sections
   getTeacherDashboardStats(): Promise<ApiResponse<TeacherDashboardStats>> {
     return api.get("/api/teacher/dashboard");
+  },
+
+  getTeacherActivity(limit = 30): Promise<ApiResponse<ActivityLog[]>> {
+    return api.get("/api/teacher/activity", { params: { limit: String(limit) } });
   },
 
   getSections(): Promise<ApiResponse<Section[]>> {
