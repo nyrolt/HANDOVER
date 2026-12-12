@@ -548,6 +548,18 @@ class PostgresAcademicStore {
         WHERE section_id = ${section.id} AND institution_id = ${institutionId} AND deleted_at IS NULL
       `;
 
+      await q`
+        UPDATE public.assignment_submissions
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE section_id = ${section.id} AND institution_id = ${institutionId} AND deleted_at IS NULL
+      `;
+
+      await q`
+        UPDATE public.marks_reconciliation_alerts
+        SET status = 'DISMISSED', resolved_at = NOW(), resolved_by = ${actor.id}, updated_at = NOW()
+        WHERE section_id = ${section.id} AND institution_id = ${institutionId} AND status = 'ACTIVE'
+      `;
+
       await this.logActivity(
         q,
         institutionId,
@@ -915,6 +927,24 @@ class PostgresAcademicStore {
         WHERE student_id = ${existing.id} AND institution_id = ${institutionId} AND deleted_at IS NULL
       `;
 
+      await q`
+        UPDATE public.assignment_submissions
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE student_id = ${existing.id} AND institution_id = ${institutionId} AND deleted_at IS NULL
+      `;
+
+      await q`
+        UPDATE public.group_requests
+        SET deleted_at = NOW(), updated_at = NOW()
+        WHERE student_id = ${existing.id} AND institution_id = ${institutionId} AND deleted_at IS NULL
+      `;
+
+      await q`
+        UPDATE public.marks_reconciliation_alerts
+        SET status = 'DISMISSED', resolved_at = NOW(), resolved_by = ${actor.id}, updated_at = NOW()
+        WHERE student_id = ${existing.id} AND institution_id = ${institutionId} AND status = 'ACTIVE'
+      `;
+
       // Scrub deleted student from any project groups in that section
       const groupRows = (await q<ProjectGroupRow[]>`
         SELECT id, members FROM public.project_groups
@@ -1077,13 +1107,26 @@ class PostgresAcademicStore {
         assignment_marks, total, max_total, updated_by, updated_at, deleted_at
     `) as MarksRow[];
 
-    await q`
-      UPDATE public.marks_reconciliation_alerts
-      SET status = 'RESOLVED', resolved_at = NOW(), resolved_by = ${actor.id}, updated_at = NOW()
-      WHERE student_id = ${student.id}
-        AND institution_id = ${institutionId}
-        AND status = 'ACTIVE'
-    `;
+    // Only auto-resolve legacy reconciliation alerts when assignment/gradebook marks are positive
+    // and the underlying submission has not opted into explicit per-submission grading.
+    if (
+      patch.assignmentMarks !== undefined ||
+      nextInternal + nextLab + nextPractical + nextProject + nextAssignment > 0
+    ) {
+      await q`
+        UPDATE public.marks_reconciliation_alerts a
+        SET status = 'RESOLVED', resolved_at = NOW(), resolved_by = ${actor.id}, updated_at = NOW()
+        WHERE a.student_id = ${student.id}
+          AND a.institution_id = ${institutionId}
+          AND a.status = 'ACTIVE'
+          AND EXISTS (
+            SELECT 1 FROM public.assignment_submissions s
+            WHERE s.id = a.submission_id
+              AND s.graded_marks IS NULL
+              AND s.deleted_at IS NULL
+          )
+      `;
+    }
 
     await this.logActivity(
       q,

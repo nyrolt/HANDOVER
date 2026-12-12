@@ -158,6 +158,9 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
     afterEach(async () => {
       const { sql } = await import("../../src/config/database");
       for (const subId of createdSubmissionIds.splice(0)) {
+        await sql`DELETE FROM public.marks_reconciliation_alerts WHERE submission_id = ${subId}`.catch(
+          () => {},
+        );
         await sql`DELETE FROM public.notifications WHERE related_submission_id = ${subId}`.catch(
           () => {},
         );
@@ -232,15 +235,51 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       );
       expect(queuedCount).toBe(1);
 
+      // Re-enqueuing the same PENDING submission should be skipped by ON CONFLICT and report queuedCount = 0
+      const duplicateEnqueue = await VerificationQueueService.enqueueBatch(
+        [
+          {
+            id: subId,
+            institutionId: "inst-college-1",
+            sectionId: "sec-seed-cse-a",
+            assignmentId: asgId,
+            studentId: "stud-seed-1",
+            studentName: "Seed Student",
+          },
+        ],
+        batchId,
+        { autoStart: false },
+      );
+      expect(duplicateEnqueue.queuedCount).toBe(0);
+
       const drained = await VerificationQueueService.drainQueueForTests("test-vr-worker");
       expect(drained).toBeGreaterThanOrEqual(1);
 
-      const vrRows = await sql<Array<{ submission_id: string; overall_status: string }>>`
-        SELECT submission_id, overall_status FROM public.verification_results WHERE submission_id = ${subId}
+      const vrRows = await sql<
+        Array<{
+          submission_id: string;
+          overall_status: string;
+          metadata_findings: string | Record<string, unknown> | null;
+          cached_text: string | null;
+        }>
+      >`
+        SELECT
+          submission_id,
+          overall_status,
+          metadata_findings,
+          metadata_findings->>'extractedTextCache' AS cached_text
+        FROM public.verification_results
+        WHERE submission_id = ${subId}
       `;
 
       expect(vrRows.length).toBe(1);
       expect(vrRows[0]?.submission_id).toBe(subId);
+      const parsedMeta =
+        typeof vrRows[0]?.metadata_findings === "string"
+          ? (JSON.parse(vrRows[0].metadata_findings) as Record<string, unknown>)
+          : (vrRows[0]?.metadata_findings ?? {});
+      expect(typeof parsedMeta["extractedTextCache"]).toBe("string");
+      expect(typeof vrRows[0]?.cached_text).toBe("string");
 
       const [subRow] = await sql<Array<{ status: string; verification_status: string }>>`
         SELECT status, verification_status FROM public.assignment_submissions WHERE id = ${subId}
@@ -344,6 +383,76 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       });
       expect("edit_prediction" in teaDetailData).toBe(true);
       expect("forensic_analysis" in teaDetailData).toBe(true);
+
+      // Per-submission grading: reject out-of-range gradedMarks with 400
+      const invalidGradeRes = createRes();
+      await submissionController.reviewSubmission(
+        {
+          user: seedTeacherUser,
+          params: { id: subId },
+          body: { status: "Approved", gradedMarks: 25 },
+        } as ControllerRequest,
+        invalidGradeRes.res,
+      );
+      expect(invalidGradeRes.state.statusCode).toBe(400);
+
+      // Seed an ACTIVE reconciliation alert to confirm grading resolves it
+      const alertId = `alert-grade-${runId}`;
+      await sql`
+        INSERT INTO public.marks_reconciliation_alerts (
+          id, institution_id, section_id, assignment_id, student_id, submission_id, status
+        ) VALUES (
+          ${alertId}, 'inst-college-1', 'sec-seed-cse-a', ${asgId}, 'stud-seed-1', ${subId}, 'ACTIVE'
+        )
+      `;
+
+      // Valid gradedMarks persists graded_marks, graded_at, graded_by and resolves the alert
+      const validGradeRes = createRes();
+      await submissionController.reviewSubmission(
+        {
+          user: seedTeacherUser,
+          params: { id: subId },
+          body: { status: "Approved", reviewNotes: "Solid submission", gradedMarks: 17.5 },
+        } as ControllerRequest,
+        validGradeRes.res,
+      );
+      expect(validGradeRes.state.statusCode).toBe(200);
+      const gradedData = (validGradeRes.state.body as { data: Record<string, unknown> }).data;
+      expect(Number(gradedData["graded_marks"])).toBe(17.5);
+      expect(gradedData["graded_at"]).toBeTruthy();
+      expect(gradedData["graded_by"]).toBe(seedTeacherUser.id);
+
+      const [resolvedAlert] = await sql<Array<{ status: string }>>`
+        SELECT status FROM public.marks_reconciliation_alerts WHERE id = ${alertId}
+      `;
+      expect(resolvedAlert?.status).toBe("RESOLVED");
+
+      // Explicit 0 is also accepted as a valid grade (distinct from ungraded NULL)
+      const zeroGradeRes = createRes();
+      await submissionController.reviewSubmission(
+        {
+          user: seedTeacherUser,
+          params: { id: subId },
+          body: { status: "Rejected", gradedMarks: 0 },
+        } as ControllerRequest,
+        zeroGradeRes.res,
+      );
+      expect(zeroGradeRes.state.statusCode).toBe(200);
+      const zeroData = (zeroGradeRes.state.body as { data: Record<string, unknown> }).data;
+      expect(Number(zeroData["graded_marks"])).toBe(0);
+      expect(zeroData["graded_at"]).toBeTruthy();
+
+      // Student DTO reflects persisted graded_marks / graded_at / graded_by
+      const stuGradedDetail = createRes();
+      await submissionController.getSubmissionDetails(
+        { user: seedStudentUser, params: { id: subId }, body: {} } as ControllerRequest,
+        stuGradedDetail.res,
+      );
+      expect(stuGradedDetail.state.statusCode).toBe(200);
+      const stuGradedData = (stuGradedDetail.state.body as { data: Record<string, unknown> }).data;
+      expect(Number(stuGradedData["graded_marks"])).toBe(0);
+      expect(stuGradedData["graded_at"]).toBeTruthy();
+      expect(stuGradedData["graded_by"]).toBe(seedTeacherUser.id);
     }, 15000);
   });
 });

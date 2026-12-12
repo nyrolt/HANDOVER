@@ -66,7 +66,8 @@ export class MarketplaceService {
 
     const safeLimit = Math.min(Math.max(1, Math.trunc(filters.limit ?? 20)), 50);
     const safeOffset = Math.max(0, Math.trunc(filters.offset ?? 0));
-    const searchLike = filters.search ? `%${filters.search.trim()}%` : null;
+    const escapedSearch = filters.search ? filters.search.trim().replace(/[\\%_]/g, "\\$&") : "";
+    const searchLike = escapedSearch ? `%${escapedSearch}%` : null;
 
     const rows = await sql<
       Array<{
@@ -108,7 +109,7 @@ export class MarketplaceService {
         AND m.status != 'CLOSED'
         ${filters.listingType ? sql`AND m.listing_type = ${filters.listingType}` : sql``}
         ${filters.category ? sql`AND m.category = ${filters.category}` : sql``}
-        ${searchLike ? sql`AND (m.title ILIKE ${searchLike} OR m.description ILIKE ${searchLike})` : sql``}
+        ${searchLike ? sql`AND (m.title ILIKE ${searchLike} ESCAPE '\\' OR m.description ILIKE ${searchLike} ESCAPE '\\')` : sql``}
       ORDER BY m.created_at DESC
       LIMIT ${safeLimit}
       OFFSET ${safeOffset}
@@ -165,33 +166,58 @@ export class MarketplaceService {
     }
 
     const id = `mkt_${crypto.randomUUID()}`;
-    const [created] = await sql<
-      Array<{
-        id: string;
-        institution_id: string;
-        seller_user_id: string;
-        listing_type: "FOR_SALE" | "FOR_RENT" | "WANTED";
-        title: string;
-        description: string;
-        price_cents: number;
-        category: string;
-        condition: string;
-        status: "ACTIVE" | "RESERVED" | "CLOSED";
-        created_at: string;
-        updated_at: string;
-      }>
-    >`
-      INSERT INTO public.marketplace_listings (
-        id, institution_id, seller_user_id, listing_type, title, description,
-        price_cents, category, condition, status, image_storage_path
-      ) VALUES (
-        ${id}, ${user.institutionId}, ${user.id}, ${input.listingType}, ${input.title},
-        ${input.description}, ${input.priceCents}, ${input.category}, ${input.condition},
-        'ACTIVE', ${imageStoragePath}
-      )
-      RETURNING id, institution_id, seller_user_id, listing_type, title, description,
-        price_cents, category, condition, status, created_at, updated_at
-    `;
+    let created:
+      | {
+          id: string;
+          institution_id: string;
+          seller_user_id: string;
+          listing_type: "FOR_SALE" | "FOR_RENT" | "WANTED";
+          title: string;
+          description: string;
+          price_cents: number;
+          category: string;
+          condition: string;
+          status: "ACTIVE" | "RESERVED" | "CLOSED";
+          created_at: string;
+          updated_at: string;
+        }
+      | undefined;
+
+    try {
+      const rows = await sql<
+        Array<{
+          id: string;
+          institution_id: string;
+          seller_user_id: string;
+          listing_type: "FOR_SALE" | "FOR_RENT" | "WANTED";
+          title: string;
+          description: string;
+          price_cents: number;
+          category: string;
+          condition: string;
+          status: "ACTIVE" | "RESERVED" | "CLOSED";
+          created_at: string;
+          updated_at: string;
+        }>
+      >`
+        INSERT INTO public.marketplace_listings (
+          id, institution_id, seller_user_id, listing_type, title, description,
+          price_cents, category, condition, status, image_storage_path
+        ) VALUES (
+          ${id}, ${user.institutionId}, ${user.id}, ${input.listingType}, ${input.title},
+          ${input.description}, ${input.priceCents}, ${input.category}, ${input.condition},
+          'ACTIVE', ${imageStoragePath}
+        )
+        RETURNING id, institution_id, seller_user_id, listing_type, title, description,
+          price_cents, category, condition, status, created_at, updated_at
+      `;
+      created = rows[0];
+    } catch (err) {
+      if (imageStoragePath) {
+        await FileStorageService.deleteFile(imageStoragePath).catch(() => {});
+      }
+      throw err;
+    }
 
     void AuditLogService.record({
       institutionId: user.institutionId,
