@@ -62,9 +62,8 @@ handover/
 ├── forensics/                  # Python FastAPI & CLI document forensics engine (port 8000)
 │   ├── app.py                  # OOXML & PDF deep metadata inspector + edit prediction engine
 │   ├── index.html              # Standalone forensics inspector UI
-│   ├── requirements.txt        # Pinned Python dependencies
-│   └── Dockerfile              # Container image definition
-├── infrastructure/             # Dockerfiles, docker-compose.yml, NGINX TLS 1.3 gateway & build scripts
+│   └── requirements.txt        # Pinned Python dependencies
+├── infrastructure/             # NGINX TLS 1.3 gateway & Node/Vercel build scripts
 └── docs/                       # System architecture, security threat model, runbooks, ADRs & archive/
 ```
 
