@@ -179,11 +179,13 @@ export function can(
         return true;
 
       case "read:submission":
-        // A student can read submissions if scoped to them
-        if (context?.targetStudentId && context?.studentId) {
-          return context.targetStudentId === context.studentId;
+        if (context?.targetStudentId) {
+          return Boolean(context.studentId && context.targetStudentId === context.studentId);
         }
-        return true;
+        if (context?.targetUserId) {
+          return context.targetUserId === user.id;
+        }
+        return Boolean(context?.institutionId && context?.studentId);
 
       case "read:notification":
       case "update:notification":

@@ -299,7 +299,7 @@ export function useAuth() {
   return {
     user: snapshot.user,
     isAuthenticated: snapshot.user !== null,
-    isTeacher: snapshot.user?.role === "teacher" || snapshot.user?.role === "admin",
+    isTeacher: snapshot.user?.role === "teacher",
     isStudent: snapshot.user?.role === "student",
     isAdmin: snapshot.user?.role === "admin",
     studentProfile: snapshot.studentProfile,

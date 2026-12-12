@@ -377,31 +377,31 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "GET",
     path: "/api/student/dashboard",
-    middlewares: [authenticate],
+    middlewares: [authenticate, requireRole("student")],
     handler: (req, res) => studentController.getDashboard(req, res),
   },
   {
     method: "GET",
     path: "/api/student/assignments",
-    middlewares: [authenticate],
+    middlewares: [authenticate, requireRole("student")],
     handler: (req, res) => studentController.getAssignments(req, res),
   },
   {
     method: "GET",
     path: "/api/student/marks",
-    middlewares: [authenticate],
+    middlewares: [authenticate, requireRole("student")],
     handler: (req, res) => studentController.getMarks(req, res),
   },
   {
     method: "GET",
     path: "/api/student/project-group",
-    middlewares: [authenticate],
+    middlewares: [authenticate, requireRole("student")],
     handler: (req, res) => studentController.getProjectGroup(req, res),
   },
   {
     method: "POST",
     path: "/api/student/propose-group",
-    middlewares: [authenticate, csrfProtection],
+    middlewares: [authenticate, requireRole("student"), csrfProtection],
     handler: (req, res) =>
       studentController.proposeProjectGroup(
         req as ControllerRequest<{
@@ -415,7 +415,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "GET",
     path: "/api/student/announcements",
-    middlewares: [authenticate],
+    middlewares: [authenticate, requireRole("student")],
     handler: (req, res) => studentController.getAnnouncements(req, res),
   },
 
@@ -423,7 +423,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "POST",
     path: "/api/submissions",
-    middlewares: [authenticate, csrfProtection],
+    middlewares: [authenticate, requireRole("student"), csrfProtection, sensitiveOpsRateLimit],
     handler: (req, res) => submissionController.submitAssignment(req, res),
   },
   {
@@ -491,7 +491,7 @@ export const apiRoutes: RouteDefinition[] = [
   {
     method: "GET",
     path: "/api/verification/queue",
-    middlewares: [authenticate],
+    middlewares: [authenticate, requireRole("teacher", "admin")],
     handler: (req, res) => verificationController.getQueueProgress(req, res),
   },
 
