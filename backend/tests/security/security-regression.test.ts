@@ -356,4 +356,56 @@ describe("Security Audit Regression Suite", () => {
       expect(row?.key_val).toBeNull();
     });
   });
+
+  describe("Native NGINX Load Balancer Configs (Local & Production)", () => {
+    const repoRoot = path.resolve(__dirname, "../../..");
+
+    it("verifies nginx.local.conf upstreams, least_conn, failover, WebSocket HMR, and local debug header", () => {
+      const localConf = fs.readFileSync(
+        path.join(repoRoot, "infrastructure", "nginx", "nginx.local.conf"),
+        "utf8",
+      );
+      expect(localConf).toContain("listen 127.0.0.1:8080;");
+      expect(localConf).toContain("pid .nginx-runtime/nginx.pid;");
+      expect(localConf).toContain("upstream handover_api_pool");
+      expect(localConf).toContain("least_conn;");
+      expect(localConf).toContain("server 127.0.0.1:5001 max_fails=2 fail_timeout=10s;");
+      expect(localConf).toContain("server 127.0.0.1:5002 max_fails=2 fail_timeout=10s;");
+      expect(localConf).toContain("upstream handover_frontend_pool");
+      expect(localConf).toContain("server 127.0.0.1:5173");
+      expect(localConf).toContain("location = /healthz");
+      expect(localConf).toContain('return 200 "ok\\n";');
+      expect(localConf).toContain("client_max_body_size  30m;");
+      expect(localConf).toContain(
+        "proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;",
+      );
+      expect(localConf).toContain("proxy_set_header X-Real-IP");
+      expect(localConf).toContain("proxy_set_header X-Forwarded-For");
+      expect(localConf).toContain("proxy_set_header X-Forwarded-Proto");
+      expect(localConf).toContain("proxy_set_header Upgrade");
+      expect(localConf).toContain("add_header X-LB-Upstream $upstream_addr always;");
+      expect(localConf).not.toMatch(/add_header\s+Content-Security-Policy/i);
+
+      const gitignore = fs.readFileSync(path.join(repoRoot, ".gitignore"), "utf8");
+      expect(gitignore).toContain(".nginx-runtime/");
+    });
+
+    it("verifies production nginx.conf aligns body limits, failover, headers, and never leaks upstream IPs or static CSP", () => {
+      const prodConf = fs.readFileSync(
+        path.join(repoRoot, "infrastructure", "nginx", "nginx.conf"),
+        "utf8",
+      );
+      expect(prodConf).toContain("least_conn;");
+      expect(prodConf).toContain("client_max_body_size  30m;");
+      expect(prodConf).toContain(
+        "proxy_next_upstream error timeout invalid_header http_502 http_503 http_504;",
+      );
+      expect(prodConf).toContain("proxy_set_header X-Real-IP");
+      expect(prodConf).toContain("proxy_set_header X-Forwarded-For");
+      expect(prodConf).toContain("proxy_set_header X-Forwarded-Proto");
+      expect(prodConf).not.toMatch(/add_header\s+Content-Security-Policy/i);
+      expect(prodConf).not.toContain("X-LB-Upstream");
+      expect(prodConf).not.toContain("$upstream_addr");
+    });
+  });
 });

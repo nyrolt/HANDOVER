@@ -11,6 +11,8 @@
   ],
   "scripts": {
     "dev": "concurrently -n \"backend,frontend,forensics\" -c \"blue,green,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:forensics\"",
+    "dev:lb": "node infrastructure/scripts/local-lb.js start",
+    "lb:verify": "node infrastructure/scripts/local-lb.js verify",
     "dev:frontend": "npm run --workspace=@handover/frontend dev",
     "dev:backend": "npm run --workspace=@handover/backend dev",
     "dev:forensics": "node infrastructure/scripts/local-prod.js forensics",

@@ -29,6 +29,7 @@ backend/data/handover-store.json
 # Logs
 logs/
 *.log
+.nginx-runtime/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

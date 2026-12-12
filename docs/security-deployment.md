@@ -65,3 +65,31 @@ Before deploying to production, verify every variable below:
   All 429 responses emit a `Retry-After` header and record a security audit log entry.
 - **CSRF**: Origin/Referer allowlist + timing-safe double-submit `handover_csrf` / `X-CSRF-Token` validation on all state-changing endpoints.
 - **Authorization**: Centralized `can()` / `assertCan()` + Postgres Row-Level Security (RLS) + institution/section ownership checks enforced server-side.
+
+## 5. Native NGINX Load Balancer (Local & Production)
+
+### Local Native Multi-Replica Mode (`npm run dev:lb`)
+Run Handover locally behind a real native NGINX load balancer (no Docker required):
+
+1. Install native NGINX (if not already installed):
+   - Windows: `winget install nginxinc.nginx`
+   - macOS: `brew install nginx`
+   - Linux (Ubuntu/Debian): `sudo apt install nginx`
+   *(Optionally point `NGINX_BIN` to your `nginx` executable if it is not on `PATH`.)*
+2. Start the load-balanced stack:
+   ```bash
+   npm run dev:lb
+   ```
+   This starts two Express API replicas (`127.0.0.1:5001` and `127.0.0.1:5002` with `TRUST_PROXY_HOPS=1`), the Python forensics service (`127.0.0.1:8000`), the frontend (`127.0.0.1:5173` with `VITE_API_BASE_URL=http://localhost:8080`), and NGINX (`infrastructure/nginx/nginx.local.conf`) on `http://127.0.0.1:8080`.
+3. Verify distribution and automatic failover automatically:
+   ```bash
+   npm run lb:verify
+   ```
+   Runtime logs, temp files, and the PID file are written inside gitignored `.nginx-runtime/`.
+
+### Production NGINX Deployment (`infrastructure/nginx/nginx.conf`)
+- **Shared Storage Required**: Before running 2+ backend replicas, set `STORAGE_DRIVER=supabase` with a private Supabase Storage bucket so files uploaded on one replica are readable and verifiable on every replica.
+- **Upstreams**: Replace `server backend:5000` / `server frontend:3000` in `infrastructure/nginx/nginx.conf` with your private network host/IP:port replicas (each running with `max_fails=3 fail_timeout=30s` under `least_conn`).
+- **TLS & Headers**: Provision TLS 1.3 certificates at `/etc/nginx/certs/fullchain.pem` and `privkey.pem`, set `TRUST_PROXY_HOPS` to match your proxy hop count (`1` for NGINX → Express, `2` for Cloudflare → NGINX → Express), and keep `Content-Security-Policy` emitted dynamically with per-request nonces by Node (`frontend/src/server.ts` / `backend/src/middleware/firewall.middleware.ts`) rather than statically in `nginx.conf`.
+- **No Debug Headers**: Never copy `X-LB-Upstream` from `nginx.local.conf` into production `nginx.conf`.
+
