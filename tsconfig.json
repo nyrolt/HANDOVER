@@ -1,22 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": [
-    "shared/src/**/*.ts",
-    "backend/src/**/*.ts",
-    "backend/tests/**/*.ts",
-    "frontend/src/**/*.ts",
-    "frontend/src/**/*.tsx",
-    "database/**/*.ts",
-    "eslint.config.js"
-  ],
+  "files": [],
+  "include": ["eslint.config.js"],
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "vitest/globals", "node"],
-    "paths": {
-      "@/*": ["./frontend/src/*"],
-      "@handover/shared": ["./shared/src/index.ts"],
-      "@handover/shared/*": ["./shared/src/*"]
-    }
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true
   }
 }
