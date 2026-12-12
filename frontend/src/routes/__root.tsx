@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { z } from "zod";
 import {
   Outlet,
   Link,
@@ -11,6 +12,9 @@ import {
 import type { ReactNode } from "react";
 
 import appCss from "../styles/styles.css?url";
+
+// Ensure Zod v4 never probes `new Function("")` under strict CSP without 'unsafe-eval'
+z.config({ jitless: true });
 
 function NotFoundComponent() {
   return (

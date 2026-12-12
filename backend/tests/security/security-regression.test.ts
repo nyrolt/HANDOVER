@@ -15,6 +15,7 @@ import {
   applyFrontendSecurityHeaders,
   buildFrontendCsp,
   injectScriptNonces,
+  resolveConfiguredApiOrigins,
 } from "../../../frontend/src/lib/security-headers";
 
 function createMockRes() {
@@ -97,9 +98,12 @@ describe("Security Audit Regression Suite", () => {
       expect(csp1).toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com");
       expect(csp1).toContain("font-src 'self' data: https://fonts.gstatic.com");
       expect(csp1).toContain(
-        "connect-src 'self' https://*.supabase.co https://api.handover.example",
+        "connect-src 'self' https://api.handover.example https://*.supabase.co",
       );
       expect(csp1).toContain("img-src 'self' data: blob: https://api.handover.example");
+      expect(csp1).not.toContain("ws://");
+      expect(csp1).not.toContain("localhost");
+      expect(csp1).not.toContain("127.0.0.1");
       expect(csp1).toContain("frame-ancestors 'none'");
       expect(csp1).toContain("object-src 'none'");
       expect(csp1).toContain("base-uri 'self'");
@@ -127,6 +131,55 @@ describe("Security Audit Regression Suite", () => {
       expect(injectScriptNonces('<script nonce="existing"></script>', "new")).toBe(
         '<script nonce="existing"></script>',
       );
+    });
+
+    it("permits loopback dev API and Vite HMR WebSocket origins in development without weakening script-src", async () => {
+      const devReq = new Request("http://localhost:5173/dashboard");
+      const devRes = await applyFrontendSecurityHeaders(
+        new Response("<!doctype html><html><head><script>window.__DEV__=1</script></head></html>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+        devReq,
+        { NODE_ENV: "development" },
+      );
+
+      const devCsp = devRes.headers.get("content-security-policy") || "";
+      const scriptSrc = devCsp
+        .split(";")
+        .map((d) => d.trim())
+        .find((d) => d.startsWith("script-src "));
+      expect(scriptSrc).toMatch(/^script-src 'self' 'nonce-[A-Za-z0-9+/=]+'$/);
+      expect(scriptSrc).not.toContain("'unsafe-inline'");
+      expect(scriptSrc).not.toContain("'unsafe-eval'");
+
+      expect(devCsp).toContain(
+        "connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 ws://localhost:5173 ws://127.0.0.1:5173 https://*.supabase.co",
+      );
+      expect(devCsp).toContain(
+        "img-src 'self' data: blob: http://localhost:5000 http://127.0.0.1:5000",
+      );
+      expect(devRes.headers.get("strict-transport-security")).toBeNull();
+
+      // Custom configured dev API port expands only its loopback twin and excludes default 5000
+      const customDevOrigins = resolveConfiguredApiOrigins(
+        { NODE_ENV: "development", VITE_API_BASE_URL: "http://127.0.0.1:5050/api" },
+        { isDev: true },
+      );
+      expect(customDevOrigins).toEqual(["http://127.0.0.1:5050", "http://localhost:5050"]);
+
+      // Production with no explicit API URL never leaks localhost or ws:// into connect-src
+      const prodSameOriginRes = await applyFrontendSecurityHeaders(
+        new Response("<!doctype html><html><body></body></html>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+        new Request("https://handover.example/dashboard"),
+        { NODE_ENV: "production" },
+      );
+      const prodCsp = prodSameOriginRes.headers.get("content-security-policy") || "";
+      expect(prodCsp).toContain("connect-src 'self' https://*.supabase.co");
+      expect(prodCsp).not.toContain("localhost");
+      expect(prodCsp).not.toContain("127.0.0.1");
+      expect(prodCsp).not.toContain("ws://");
     });
 
     it("verifies static hosting configs (_headers, vercel.json) and vite.config.ts security posture", () => {
@@ -161,6 +214,14 @@ describe("Security Audit Regression Suite", () => {
       expect(viteCfg).toContain("sourcemap: false");
       expect(viteCfg).toContain("X-Frame-Options");
       expect(viteCfg).toContain(".env");
+      expect(viteCfg).not.toContain("'unsafe-eval'");
+
+      // Ensure frontend/shared disable Zod v4 JIT eval probe under strict CSP
+      const rootRoute = fs.readFileSync(
+        path.join(repoRoot, "frontend", "src", "routes", "__root.tsx"),
+        "utf8",
+      );
+      expect(rootRoute).toContain("z.config({ jitless: true })");
     });
   });
 

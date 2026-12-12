@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Disable Zod v4 JIT codegen (`new Function`) so strict CSP without 'unsafe-eval' produces zero violations
+z.config({ jitless: true });
+
 export const RegisterSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
   email: z.string().trim().toLowerCase().email("Please enter a valid email address").max(255),

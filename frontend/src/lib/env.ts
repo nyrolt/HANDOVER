@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Prevent Zod v4's JIT feature-detection (`new Function("")`) from triggering a CSP eval violation
+z.config({ jitless: true });
+
 const EnvSchema = z.object({
   VITE_APP_ENV: z.enum(["development", "staging", "production"]).default("development"),
   VITE_APP_URL: z.string().url().default("http://localhost:5173"),
