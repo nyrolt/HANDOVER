@@ -7,6 +7,7 @@ import {
   parseAndImportCSV,
 } from "../services/teacher";
 import { AuthorizationError, assertCan } from "../services/permissions";
+import { logger } from "../services/logger";
 import {
   CreateAnnouncementSchema,
   CreateAssignmentSchema,
@@ -31,8 +32,18 @@ function sendControllerError(res: ControllerResponse, err: unknown, fallbackMess
   if (err instanceof DomainError) {
     return res.status(err.status).json({ success: false, error: err.message });
   }
-  const msg = err instanceof Error ? err.message : fallbackMessage;
-  return res.status(400).json({ success: false, error: msg });
+  if (err instanceof Error && err.name === "ZodError") {
+    return res.status(400).json({ success: false, error: "Invalid request payload" });
+  }
+  const pgCode = (err as { code?: string })?.code;
+  if (pgCode === "23505") {
+    return res.status(409).json({ success: false, error: "A conflicting record already exists." });
+  }
+  if (pgCode === "23503") {
+    return res.status(400).json({ success: false, error: "Referenced record does not exist." });
+  }
+  logger.error(fallbackMessage, err instanceof Error ? err : new Error(String(err)));
+  return res.status(500).json({ success: false, error: "Internal server error" });
 }
 
 export class TeacherController {
@@ -798,6 +809,7 @@ export class TeacherController {
           AND s.institution_id = u.institution_id
         WHERE u.institution_id = ${user.institutionId}
           AND u.role = 'student'
+          AND u.deleted_at IS NULL
         GROUP BY u.id
         ORDER BY u.created_at DESC
         LIMIT 100
@@ -847,13 +859,20 @@ export class TeacherController {
       });
 
       const [stuUser] = await sql<
-        Array<{ id: string; name: string; email: string; roll_number: string | null }>
+        Array<{
+          id: string;
+          name: string;
+          email: string;
+          roll_number: string | null;
+          email_verified_at: string | Date | null;
+        }>
       >`
-        SELECT id, name, email, roll_number
+        SELECT id, name, email, roll_number, email_verified_at
         FROM public.users
         WHERE id = ${parsed.data.userId}
           AND institution_id = ${user.institutionId}
           AND role = 'student'
+          AND deleted_at IS NULL
         LIMIT 1
       `;
       if (!stuUser) {
@@ -874,6 +893,19 @@ export class TeacherController {
         },
         user,
       );
+
+      // Immediately link user_id if the student's email is already verified
+      if (stuUser.email_verified_at) {
+        await sql`
+          UPDATE public.students
+          SET user_id = ${stuUser.id}, updated_at = NOW()
+          WHERE id = ${student.id}
+            AND institution_id = ${user.institutionId}
+            AND user_id IS NULL
+            AND deleted_at IS NULL
+        `;
+        student.userId = stuUser.id;
+      }
 
       return res.status(201).json({ success: true, data: student });
     } catch (err: unknown) {

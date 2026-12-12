@@ -1,5 +1,6 @@
 import { db, DomainError } from "../db/database";
 import { AuthorizationError, assertCan } from "../services/permissions";
+import { logger } from "../services/logger";
 import { UpdateStudentMarksSchema } from "../services/validators";
 import { User, StudentMarks } from "../models/types";
 import { ControllerRequest, ControllerResponse } from "./authController";
@@ -11,8 +12,18 @@ function sendMarksError(res: ControllerResponse, err: unknown, fallbackMessage: 
   if (err instanceof DomainError) {
     return res.status(err.status).json({ success: false, error: err.message });
   }
-  const msg = err instanceof Error ? err.message : fallbackMessage;
-  return res.status(400).json({ success: false, error: msg });
+  if (err instanceof Error && err.name === "ZodError") {
+    return res.status(400).json({ success: false, error: "Invalid request payload" });
+  }
+  const pgCode = (err as { code?: string })?.code;
+  if (pgCode === "23505") {
+    return res.status(409).json({ success: false, error: "A conflicting record already exists." });
+  }
+  if (pgCode === "23503") {
+    return res.status(400).json({ success: false, error: "Referenced record does not exist." });
+  }
+  logger.error(fallbackMessage, err instanceof Error ? err : new Error(String(err)));
+  return res.status(500).json({ success: false, error: "Internal server error" });
 }
 
 export class MarksController {

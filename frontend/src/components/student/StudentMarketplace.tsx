@@ -171,45 +171,42 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   };
 
   const handleStatusChange = async (id: string, status: "ACTIVE" | "RESERVED" | "CLOSED") => {
-    try {
-      const res = await api.patch(`/api/student/marketplace/${id}`, { status });
-      if (res.success) {
-        notifyDataChanged();
-        await fetchListings();
-      }
-    } catch {
-      // Ignore transient errors
+    setError(null);
+    const res = await api.patch(`/api/student/marketplace/${id}`, { status });
+    if (!res.success) {
+      setError(res.error || "Failed to update listing status.");
+      return;
     }
+    notifyDataChanged();
+    await fetchListings();
   };
 
   const handleDelete = async (id: string) => {
-    try {
-      const res = await api.delete(`/api/student/marketplace/${id}`);
-      if (res.success) {
-        notifyDataChanged();
-        await fetchListings();
-      }
-    } catch {
-      // Ignore transient errors
+    setError(null);
+    const res = await api.delete(`/api/student/marketplace/${id}`);
+    if (!res.success) {
+      setError(res.error || "Failed to delete listing.");
+      return;
     }
+    notifyDataChanged();
+    await fetchListings();
   };
 
   const handleInquire = async (e: React.FormEvent, id: string) => {
     e.preventDefault();
-    try {
-      const res = await api.post(`/api/student/marketplace/${id}/inquire`, {
-        message: inquiryMessage,
-        contactInfo: inquiryContact,
-      });
-      if (res.success) {
-        setInquireId(null);
-        setInquiryMessage("");
-        setInquiryContact("");
-        setInquirySent(id);
-      }
-    } catch {
-      // Ignore transient errors
+    setError(null);
+    const res = await api.post(`/api/student/marketplace/${id}/inquire`, {
+      message: inquiryMessage,
+      contactInfo: inquiryContact,
+    });
+    if (!res.success) {
+      setError(res.error || "Failed to send inquiry.");
+      return;
     }
+    setInquireId(null);
+    setInquiryMessage("");
+    setInquiryContact("");
+    setInquirySent(id);
   };
 
   return (

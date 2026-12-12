@@ -14,6 +14,48 @@ export interface PersistentRateLimitResult {
  * in-memory fallback if Postgres is transiently unreachable.
  */
 export class PersistentRateLimiter {
+  private static pruneTimer: ReturnType<typeof setInterval> | null = null;
+
+  public static async pruneExpiredBuckets(): Promise<number> {
+    try {
+      const deletedBuckets = await sql<Array<{ bucket_key: string }>>`
+        DELETE FROM public.rate_limit_buckets
+        WHERE expires_at <= NOW()
+        RETURNING bucket_key
+      `;
+      // Also clean up sessions expired/revoked more than 30 days ago
+      await sql`
+        DELETE FROM public.user_sessions
+        WHERE expires_at < NOW() - INTERVAL '30 days'
+           OR (revoked_at IS NOT NULL AND revoked_at < NOW() - INTERVAL '30 days')
+      `;
+      return deletedBuckets.length;
+    } catch (err) {
+      logger.warn("PersistentRateLimiter prune skipped", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      return 0;
+    }
+  }
+
+  public static startScheduledPruning(intervalMs = 30 * 60 * 1000): void {
+    this.stopScheduledPruning();
+    const safeInterval = Math.max(60_000, intervalMs);
+    this.pruneTimer = setInterval(() => {
+      void this.pruneExpiredBuckets();
+    }, safeInterval);
+    if (typeof this.pruneTimer.unref === "function") {
+      this.pruneTimer.unref();
+    }
+  }
+
+  public static stopScheduledPruning(): void {
+    if (this.pruneTimer) {
+      clearInterval(this.pruneTimer);
+      this.pruneTimer = null;
+    }
+  }
+
   private readonly maxHits: number;
   private readonly windowSeconds: number;
   private readonly fallback: RateLimiter;

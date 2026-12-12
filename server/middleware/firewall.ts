@@ -52,16 +52,46 @@ export function assertAllowedEgressUrl(rawUrl: string): URL {
   return parsed;
 }
 
+function applyResponseSecurityHeaders(res: Response): void {
+  const nonce = crypto.randomBytes(16).toString("base64");
+  res.locals["cspNonce"] = nonce;
+  const connectSources = Array.from(
+    new Set(["'self'", "https://*.supabase.co", ...serverConfig.corsOrigins]),
+  ).join(" ");
+
+  res.setHeader(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      `script-src 'self' 'nonce-${nonce}'`,
+      `style-src 'self' 'nonce-${nonce}'`,
+      "img-src 'self' data: blob:",
+      `connect-src ${connectSources}`,
+      "font-src 'self' data:",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      ...(process.env["NODE_ENV"] !== "development" ? ["upgrade-insecure-requests"] : []),
+    ].join("; "),
+  );
+
+  // Emit HSTS in production (and test assertions), never poison local HTTP development
+  if (process.env["NODE_ENV"] !== "development") {
+    res.setHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  }
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+}
+
 /**
- * 5-Phase Defense-in-Depth Application Firewall Middleware:
- * - Phase 1: Edge/payload safety (paired with NGINX DDoS & Express timeouts/limits)
- * - Phase 2: Network & IP allowlist/denylist filtering
- * - Phase 3: Web Application Firewall (OWASP Top 10 URL/query/header inspection)
- * - Phase 4: Deep Request Inspection & Anomaly Detection (bad bots, prototype pollution)
- * - Phase 5: Response Hardening & Per-Request Cryptographic Nonce CSP
+ * Runs BEFORE body parsers so blocked IPs, WAF patterns, and scanners never consume JSON RAM.
  */
-export function fivePhaseFirewall(req: Request, res: Response, next: NextFunction): void {
+export function preParseFirewall(req: Request, res: Response, next: NextFunction): void {
   const clientIp = getClientIp(req);
+  applyResponseSecurityHeaders(res);
 
   // Phase 2: IP Filtering
   const denyIps = (process.env["FIREWALL_DENY_IPS"] || "")
@@ -94,7 +124,7 @@ export function fivePhaseFirewall(req: Request, res: Response, next: NextFunctio
     return;
   }
 
-  // Phase 4: Deep Inspection — Bad Bot / Automated Scanner & Prototype Pollution guard
+  // Phase 4 (Pre-Parse): Bad Bot / Automated Scanner guard
   const ua = String(req.headers["user-agent"] || "");
   if (BAD_BOT_PATTERN.test(ua)) {
     void AuditLogService.record({
@@ -108,43 +138,32 @@ export function fivePhaseFirewall(req: Request, res: Response, next: NextFunctio
     return;
   }
 
+  next();
+}
+
+/**
+ * Runs AFTER JSON/urlencoded parsers to block prototype pollution payloads.
+ */
+export function postParseFirewall(req: Request, res: Response, next: NextFunction): void {
   if (req.body && hasPrototypePollution(req.body)) {
     void AuditLogService.record({
       action: "firewall.phase4.proto_pollution_blocked",
       resourceType: "request",
       outcome: "DENIED",
-      ipAddress: clientIp,
+      ipAddress: getClientIp(req),
       metadata: { path: req.path },
     });
     res.status(400).json({ success: false, error: "Malformed payload rejected" });
     return;
   }
-
-  // Phase 5: Per-request Cryptographic Nonce CSP & Companion Security Headers
-  const nonce = crypto.randomBytes(16).toString("base64");
-  res.locals["cspNonce"] = nonce;
-  const connectSources = Array.from(new Set(["'self'", ...serverConfig.corsOrigins])).join(" ");
-  res.setHeader(
-    "Content-Security-Policy",
-    [
-      "default-src 'self'",
-      `script-src 'self' 'nonce-${nonce}'`,
-      `style-src 'self' 'nonce-${nonce}'`,
-      "img-src 'self' data: blob:",
-      `connect-src ${connectSources}`,
-      "font-src 'self'",
-      "frame-ancestors 'none'",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "upgrade-insecure-requests",
-    ].join("; "),
-  );
-  res.setHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "DENY");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-
   next();
+}
+
+/**
+ * Combined 5-Phase Firewall (retained for unit tests and single-middleware consumers).
+ */
+export function fivePhaseFirewall(req: Request, res: Response, next: NextFunction): void {
+  preParseFirewall(req, res, () => {
+    postParseFirewall(req, res, next);
+  });
 }

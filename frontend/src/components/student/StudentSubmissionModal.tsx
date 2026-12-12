@@ -149,8 +149,17 @@ export function StudentSubmissionModal({
   const handleAttachConvertedToSubmission = () => {
     if (!convertedResult) return;
     setFileBase64(convertedResult.convertedBase64);
-    // Create synthetic File
-    setSelectedFile(new File([""], convertedResult.convertedFilename, { type: "application/pdf" }));
+    const rawBase64 = convertedResult.convertedBase64.replace(/^data:[^;]+;base64,/, "");
+    const binary = atob(rawBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    setSelectedFile(
+      new File([bytes], convertedResult.convertedFilename, {
+        type: "application/pdf",
+      }),
+    );
     setActiveTab("submit");
     setSuccessMsg("Attached converted PDF to your submission form!");
   };

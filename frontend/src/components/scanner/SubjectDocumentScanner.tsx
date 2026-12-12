@@ -1,13 +1,16 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { Link } from "@tanstack/react-router";
 import {
+  ShieldCheck,
   FolderLock,
   Upload,
   FileText,
   Plus,
   Lock,
-  ScanText,
+  Sparkles,
   CheckCircle2,
   AlertTriangle,
+  ArrowLeft,
 } from "lucide-react";
 import { api } from "@/services/api";
 import "@/styles/executive-theme.css";
@@ -147,7 +150,7 @@ export function SubjectDocumentScanner() {
     }
     setSelectedFile(null);
     setStatusMessage(
-      `Scanned "${res.data.originalFilename}" — verdict ${res.data.forensicsVerdict}, encrypted at rest with AES-256-GCM.`,
+      `Scanned "${res.data.originalFilename}" — Verdict: ${res.data.forensicsVerdict} (Encrypted at rest with AES-256-GCM).`,
     );
     await fetchDocuments(activeSubjectId);
     await fetchSubjects();
@@ -157,36 +160,55 @@ export function SubjectDocumentScanner() {
 
   return (
     <div className="exec-canvas min-h-screen flex flex-col">
-      <header className="exec-header px-6 h-14 flex items-center">
-        <div className="mx-auto w-full max-w-[1440px] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <ScanText className="h-4 w-4 text-[#525252]" strokeWidth={1.5} />
-            <h1 className="text-sm font-medium text-[#171717]">Subject document scanner</h1>
+      <header className="exec-header px-6 py-4">
+        <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="h-6 w-6 exec-icon-gold" />
+            <div>
+              <h1 className="text-lg font-bold tracking-tight">
+                AI Subject Document Scanning Agent
+              </h1>
+              <p className="text-xs opacity-80">
+                5-Phase Firewall · AES-256-GCM At-Rest Vault · Strict Subject Isolation
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-4 text-xs text-[#737373] font-mono tabular-nums">
-            <span>AES-256-GCM</span>
-            <span>{subjects.length} subjects</span>
+          <div className="flex items-center gap-2 text-xs">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-white/30 text-white hover:bg-white/10 font-semibold transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Dashboard
+            </Link>
+            <span className="exec-badge-plum px-2.5 py-1 rounded font-semibold">RLS Enforced</span>
+            <span className="exec-badge-gold px-2.5 py-1 rounded font-semibold">
+              {subjects.length} Workspaces
+            </span>
           </div>
         </div>
       </header>
+      <div className="exec-accent-bar" />
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Subject Isolation Rail */}
         <aside className="lg:col-span-4 space-y-6">
-          <section className="exec-card p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <FolderLock className="h-4 w-4 text-[#737373]" strokeWidth={1.5} />
-              <h2 className="text-sm font-medium text-[#171717]">Isolated subjects</h2>
+          <section className="exec-card rounded-lg p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+                <FolderLock className="h-4 w-4 exec-icon-plum" />
+                Isolated Subjects
+              </h2>
             </div>
 
             {loadingSubjects ? (
-              <p className="text-xs text-[#737373]">Loading workspaces</p>
+              <p className="text-xs opacity-70">Loading workspaces...</p>
             ) : subjects.length === 0 ? (
-              <p className="text-xs text-[#737373]">
-                Create a subject workspace below to isolate scanned documents.
+              <p className="text-xs opacity-70">
+                Create your first subject workspace below to isolate scanned documents.
               </p>
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-2">
                 {subjects.map((subj) => {
                   const isActive = subj.id === activeSubjectId;
                   return (
@@ -194,14 +216,18 @@ export function SubjectDocumentScanner() {
                       key={subj.id}
                       type="button"
                       onClick={() => setActiveSubjectId(subj.id)}
-                      className={`w-full h-9 text-left px-3 rounded-lg transition-colors flex items-center justify-between text-sm ${
+                      className={`w-full text-left px-3.5 py-2.5 rounded-md border transition-all flex items-center justify-between ${
                         isActive
-                          ? "exec-nav-active"
-                          : "bg-transparent text-[#525252] hover:text-[#171717] hover:bg-[#fafafa]"
+                          ? "exec-nav-active border-transparent"
+                          : "bg-transparent border-black/20 hover:border-black"
                       }`}
                     >
-                      <span className="truncate">{subj.name}</span>
-                      <span className="text-xs font-mono text-[#737373] tabular-nums">
+                      <span className="text-sm font-semibold truncate">{subj.name}</span>
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded font-semibold ${
+                          isActive ? "exec-badge-gold" : "border border-black/30"
+                        }`}
+                      >
                         {subj.documentCount}
                       </span>
                     </button>
@@ -211,18 +237,18 @@ export function SubjectDocumentScanner() {
             )}
           </section>
 
-          <form onSubmit={handleCreateSubject} className="exec-card p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <Plus className="h-4 w-4 text-[#737373]" strokeWidth={1.5} />
-              <h3 className="text-sm font-medium text-[#171717]">New subject</h3>
-            </div>
+          <form onSubmit={handleCreateSubject} className="exec-card rounded-lg p-5 space-y-3">
+            <h3 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+              <Plus className="h-4 w-4 exec-icon-plum" />
+              Create Subject Workspace
+            </h3>
             <div className="flex flex-wrap gap-1.5">
               {PRESET_SUBJECTS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setNewSubjectName(preset)}
-                  className="exec-btn-ghost text-xs px-2 py-1"
+                  className="exec-btn-ghost text-xs px-2 py-0.5 rounded hover:opacity-80"
                 >
                   {preset}
                 </button>
@@ -232,8 +258,8 @@ export function SubjectDocumentScanner() {
               type="text"
               value={newSubjectName}
               onChange={(e) => setNewSubjectName(e.target.value)}
-              placeholder="Subject name"
-              className="exec-input w-full h-9 px-3 text-sm"
+              placeholder="Subject name (e.g., Legal, Physics)"
+              className="exec-input w-full rounded px-3 py-2 text-sm"
               required
               minLength={2}
             />
@@ -241,15 +267,15 @@ export function SubjectDocumentScanner() {
               type="text"
               value={newSubjectDesc}
               onChange={(e) => setNewSubjectDesc(e.target.value)}
-              placeholder="Notes (optional)"
-              className="exec-input w-full h-9 px-3 text-sm"
+              placeholder="Scope / notes (optional)"
+              className="exec-input w-full rounded px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={creatingSubject}
-              className="exec-btn-secondary w-full h-9 px-4 text-sm disabled:opacity-50"
+              className="exec-btn-secondary w-full rounded px-4 py-2 text-sm disabled:opacity-50"
             >
-              {creatingSubject ? "Creating" : "Create subject"}
+              {creatingSubject ? "Creating Workspace..." : "Create Isolated Subject"}
             </button>
           </form>
         </aside>
@@ -257,33 +283,39 @@ export function SubjectDocumentScanner() {
         {/* Right Processing Pipeline & Results */}
         <section className="lg:col-span-8 space-y-6">
           {error && (
-            <div className="exec-card p-4 text-sm text-[#dc2626] flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.5} />
-              <span>{error}</span>
+            <div className="rounded-lg border-2 border-black bg-white p-4 text-sm flex items-start gap-2.5">
+              <AlertTriangle className="h-5 w-5 shrink-0 exec-icon-plum" />
+              <span className="font-medium">{error}</span>
             </div>
           )}
 
           {statusMessage && (
-            <div className="exec-card p-4 text-sm text-[#171717] flex items-start gap-2.5">
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#6f3f75]" strokeWidth={1.5} />
-              <span>{statusMessage}</span>
+            <div className="exec-badge-gold rounded-lg border-2 border-black p-4 text-sm flex items-start gap-2.5">
+              <CheckCircle2 className="h-5 w-5 shrink-0" />
+              <span className="font-semibold">{statusMessage}</span>
             </div>
           )}
 
-          <form onSubmit={handleScanUpload} className="exec-card p-6 space-y-4">
-            <div>
-              <h2 className="text-base font-medium text-[#171717]">
-                {activeSubject ? `Scan into ${activeSubject.name}` : "Select or create a subject"}
-              </h2>
-              <p className="text-xs text-[#737373] mt-1">
-                Magic-byte validated PDF, DOCX, PNG, JPEG, or TXT up to 10 MB.
-              </p>
+          <form onSubmit={handleScanUpload} className="exec-card rounded-lg p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 exec-icon-plum" />
+                  {activeSubject
+                    ? `Scan into: ${activeSubject.name}`
+                    : "Select or Create a Subject First"}
+                </h2>
+                <p className="text-xs opacity-75 mt-0.5">
+                  Magic-byte validated (PDF, DOCX, PNG, JPEG, TXT · max 10 MB). HTML/SVG & spoofed
+                  MIME types are automatically rejected.
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-lg border border-dashed border-[#171717]/20 p-5 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#fafafa]">
-              <label className="flex items-center gap-2.5 cursor-pointer text-sm text-[#525252] hover:text-[#171717]">
-                <Upload className="h-4 w-4 text-[#737373]" strokeWidth={1.5} />
-                <span>{selectedFile ? selectedFile.name : "Choose document"}</span>
+            <div className="rounded-md border-2 border-dashed border-black p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <label className="flex items-center gap-3 cursor-pointer text-sm font-medium">
+                <Upload className="h-5 w-5 exec-icon-plum" />
+                <span>{selectedFile ? selectedFile.name : "Choose document to scan..."}</span>
                 <input
                   type="file"
                   accept=".pdf,.docx,.png,.jpg,.jpeg,.txt"
@@ -294,57 +326,59 @@ export function SubjectDocumentScanner() {
               <button
                 type="submit"
                 disabled={!activeSubjectId || !selectedFile || scanning}
-                className="exec-btn-primary h-9 px-4 text-sm disabled:opacity-40"
+                className="exec-btn-primary rounded px-5 py-2 text-sm disabled:opacity-40"
               >
-                {scanning ? "Scanning" : "Scan document"}
+                {scanning ? "Scanning & Encrypting..." : "Scan & Analyze Document"}
               </button>
             </div>
           </form>
 
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#737373]" strokeWidth={1.5} />
-              <h3 className="text-sm font-medium text-[#171717]">
-                Indexed documents{activeSubject ? ` · ${activeSubject.name}` : ""}
-              </h3>
-            </div>
+            <h3 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+              <FileText className="h-4 w-4 exec-icon-plum" />
+              Indexed Documents {activeSubject ? `— ${activeSubject.name}` : ""}
+            </h3>
 
             {loadingDocs ? (
-              <p className="text-sm text-[#737373]">Loading documents</p>
+              <p className="text-sm opacity-70">Decrypting subject documents...</p>
             ) : documents.length === 0 ? (
-              <div className="exec-card p-8 text-center text-sm text-[#737373]">
-                No documents scanned into this subject yet.
+              <div className="exec-card rounded-lg p-8 text-center text-sm opacity-75">
+                No documents scanned into this subject workspace yet.
               </div>
             ) : (
               documents.map((doc) => (
-                <article key={doc.id} className="exec-card p-5 space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#171717]/8 pb-3">
+                <article key={doc.id} className="exec-card rounded-lg p-5 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-black/15 pb-3">
                     <div>
-                      <h4 className="font-medium text-sm text-[#171717]">{doc.originalFilename}</h4>
-                      <p className="text-xs text-[#737373] font-mono tabular-nums mt-0.5">
-                        {doc.detectedMime} · {(doc.fileSize / 1024).toFixed(1)} KB ·{" "}
-                        {doc.checksumSha256.slice(0, 12)}
+                      <h4 className="font-bold text-base">{doc.originalFilename}</h4>
+                      <p className="text-xs opacity-70">
+                        {doc.detectedMime} · {(doc.fileSize / 1024).toFixed(1)} KB · SHA-256:{" "}
+                        {doc.checksumSha256.slice(0, 14)}…
                       </p>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="exec-badge-plum px-2 py-0.5 rounded font-medium inline-flex items-center gap-1">
-                        <Lock className="h-3 w-3" strokeWidth={1.5} /> Encrypted
+                      <span className="exec-badge-plum px-2 py-0.5 rounded font-semibold inline-flex items-center gap-1">
+                        <Lock className="h-3 w-3" /> AES-256-GCM
                       </span>
-                      <span className="exec-badge-gold px-2 py-0.5 rounded font-mono font-medium">
+                      <span className="exec-badge-gold px-2 py-0.5 rounded font-semibold">
                         {doc.forensicsVerdict}
                       </span>
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <p className="text-xs text-[#737373]">Summary</p>
-                    <p className="text-sm text-[#171717] leading-6">{doc.summary}</p>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider opacity-70 mb-1">
+                      Executive Summary
+                    </p>
+                    <p className="text-sm leading-relaxed">{doc.summary}</p>
                   </div>
 
                   {doc.keyPoints.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-xs text-[#737373]">Key points</p>
-                      <ul className="list-disc pl-5 text-sm text-[#525252] space-y-1">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider opacity-70 mb-1">
+                        Key Points
+                      </p>
+                      <ul className="list-disc pl-5 text-sm space-y-1">
                         {doc.keyPoints.map((pt, i) => (
                           <li key={i}>{pt}</li>
                         ))}
@@ -356,9 +390,9 @@ export function SubjectDocumentScanner() {
                     {doc.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="text-xs font-mono text-[#525252] px-2 py-0.5 rounded border border-[#171717]/10 bg-[#fafafa]"
+                        className="text-xs font-semibold px-2.5 py-0.5 rounded border border-black"
                       >
-                        {tag}
+                        #{tag}
                       </span>
                     ))}
                   </div>

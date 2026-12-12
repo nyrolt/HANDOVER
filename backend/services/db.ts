@@ -1518,6 +1518,13 @@ class PostgresAcademicStore {
         institutionId,
         data.memberStudentIds ?? [],
       );
+      const conflict = memberStudents.find((st) => Boolean(st.project_group_id));
+      if (conflict) {
+        throw new DomainError(
+          `Student "${conflict.name}" is already assigned to another project group`,
+          409,
+        );
+      }
 
       const members: ProjectGroupMember[] = memberStudents.map((st, idx) => ({
         studentId: st.id,
@@ -2185,6 +2192,13 @@ class PostgresAcademicStore {
           institutionId,
           proposedIds,
         );
+        const conflict = memberStudents.find((st) => Boolean(st.project_group_id));
+        if (conflict) {
+          throw new DomainError(
+            `Student "${conflict.name}" is already assigned to another project group`,
+            409,
+          );
+        }
         const members: ProjectGroupMember[] = memberStudents.map((st) => ({
           studentId: st.id,
           studentName: st.name,
