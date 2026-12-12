@@ -8,11 +8,10 @@ import { marketplaceController } from "../modules/marketplace/marketplace.contro
 import { adminController } from "../modules/admin/admin.controller";
 import { subjectScannerController } from "../modules/scanner/subjectScanner.controller";
 import { authenticate, requireRole, NextFunction } from "../middleware/auth.middleware";
-import { RateLimiter } from "../modules/security/rateLimiter";
 import { PersistentRateLimiter } from "../modules/security/persistentRateLimiter";
 import { csrfProtection } from "../middleware/csrf.middleware";
 
-const heavyOpsLimiter = new RateLimiter(20, 60);
+const heavyOpsLimiter = new PersistentRateLimiter(20, 60);
 const persistentSensitiveLimiter = new PersistentRateLimiter(25, 60);
 
 const sensitiveOpsRateLimit = async (
@@ -31,9 +30,13 @@ const sensitiveOpsRateLimit = async (
   }
   next();
 };
-const heavyOpsRateLimit = (req: ControllerRequest, res: ControllerResponse, next: NextFunction) => {
-  const key = req.user?.id || req.ip || "anonymous";
-  const result = heavyOpsLimiter.check(key);
+const heavyOpsRateLimit = async (
+  req: ControllerRequest,
+  res: ControllerResponse,
+  next: NextFunction,
+) => {
+  const key = `heavy:${req.user?.id || req.ip || "anonymous"}`;
+  const result = await heavyOpsLimiter.check(key);
   if (!result.allowed) {
     res.status(429).json({
       success: false,

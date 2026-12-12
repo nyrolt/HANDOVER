@@ -365,9 +365,52 @@ export class SubmissionController {
             ? (JSON.parse(row.text_similarity_findings) as Record<string, unknown>)
             : ((row.text_similarity_findings || {}) as Record<string, unknown>);
         const isFaculty = user.role === "teacher" || user.role === "admin";
+        const verificationChecks = Array.isArray(meta["checks"]) ? meta["checks"] : undefined;
+
+        if (!isFaculty) {
+          return {
+            id: row.id,
+            institution_id: row.institution_id,
+            section_id: row.section_id,
+            assignment_id: row.assignment_id,
+            student_id: row.student_id,
+            student_name: row.student_name,
+            roll_number: row.roll_number,
+            status: row.status,
+            verification_status: row.verification_status,
+            teacher_review_status: row.teacher_review_status,
+            teacher_review_notes: row.teacher_review_notes,
+            reviewed_by: row.reviewed_by,
+            reviewed_at: row.reviewed_at,
+            submission_version: row.submission_version,
+            is_latest: row.is_latest,
+            converted_from_format: row.converted_from_format,
+            original_filename: row.original_filename,
+            file_mime_type: row.file_mime_type,
+            file_size: row.file_size,
+            checksum_sha256: row.checksum_sha256,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            result_id: row.result_id,
+            verified_status: row.verified_status,
+            verification_score: row.verification_score,
+            warnings: row.warnings,
+            verification_summary: row.verification_summary,
+            verification_checks: verificationChecks,
+            similarity_metrics:
+              sim["maxSimilarityScore"] !== undefined
+                ? {
+                    maxSimilarity: Number(sim["maxSimilarityScore"] || 0),
+                    flagged: Boolean(sim["isFlagged"]),
+                  }
+                : undefined,
+          };
+        }
+
+        const { storage_path: _omittedStoragePath, ...facultyRow } = row as Record<string, unknown>;
         return {
-          ...row,
-          verification_checks: Array.isArray(meta["checks"]) ? meta["checks"] : undefined,
+          ...facultyRow,
+          verification_checks: verificationChecks,
           similarity_metrics:
             sim["maxSimilarityScore"] !== undefined
               ? {
@@ -377,12 +420,8 @@ export class SubmissionController {
                   flagged: Boolean(sim["isFlagged"]),
                 }
               : undefined,
-          ...(isFaculty
-            ? {
-                edit_prediction: meta["editPrediction"] || undefined,
-                forensic_analysis: meta["forensics"] || undefined,
-              }
-            : {}),
+          edit_prediction: meta["editPrediction"] || undefined,
+          forensic_analysis: meta["forensics"] || undefined,
         };
       });
 
@@ -481,12 +520,67 @@ export class SubmissionController {
           ? (JSON.parse(latest.text_similarity_findings) as Record<string, unknown>)
           : ((latest?.text_similarity_findings || {}) as Record<string, unknown>);
       const isFaculty = user.role === "teacher" || user.role === "admin";
+      const safeFiles = files.map((f) => {
+        const fileRec = f as Record<string, unknown>;
+        const {
+          storage_path: _omittedFilePath,
+          stored_filename: storedFilename,
+          ...restFile
+        } = fileRec;
+        return isFaculty ? { ...restFile, stored_filename: storedFilename } : restFile;
+      });
 
+      if (!isFaculty) {
+        return res.status(200).json({
+          success: true,
+          data: {
+            id: submission.id,
+            institution_id: submission.institution_id,
+            section_id: submission.section_id,
+            assignment_id: submission.assignment_id,
+            student_id: submission.student_id,
+            student_name: submission.student_name,
+            roll_number: submission.roll_number,
+            status: submission.status,
+            verification_status: submission.verification_status,
+            teacher_review_status: submission.teacher_review_status,
+            teacher_review_notes: submission.teacher_review_notes,
+            reviewed_by: submission.reviewed_by,
+            reviewed_at: submission.reviewed_at,
+            submission_version: submission.submission_version,
+            is_latest: submission.is_latest,
+            converted_from_format: submission.converted_from_format,
+            original_filename: submission.original_filename,
+            file_mime_type: submission.file_mime_type,
+            file_size: submission.file_size,
+            checksum_sha256: submission.checksum_sha256,
+            created_at: submission.created_at,
+            updated_at: submission.updated_at,
+            files: safeFiles,
+            result_id: latest?.id,
+            result_status: latest?.overall_status,
+            verification_score:
+              latest?.confidence_score !== undefined ? Number(latest.confidence_score) : undefined,
+            verification_summary: latest?.recommendation,
+            verification_checks: Array.isArray(meta["checks"]) ? meta["checks"] : [],
+            similarity_metrics:
+              sim["maxSimilarityScore"] !== undefined
+                ? {
+                    maxSimilarity: Number(sim["maxSimilarityScore"] || 0),
+                    flagged: Boolean(sim["isFlagged"]),
+                  }
+                : undefined,
+          },
+        });
+      }
+
+      const { storage_path: _omittedSubPath, ...facultySubmission } =
+        submission as unknown as Record<string, unknown>;
       return res.status(200).json({
         success: true,
         data: {
-          ...submission,
-          files,
+          ...facultySubmission,
+          files: safeFiles,
           result_id: latest?.id,
           result_status: latest?.overall_status,
           verification_score:
@@ -502,12 +596,8 @@ export class SubmissionController {
                   flagged: Boolean(sim["isFlagged"]),
                 }
               : undefined,
-          ...(isFaculty
-            ? {
-                edit_prediction: meta["editPrediction"] || null,
-                forensic_analysis: meta["forensics"] || null,
-              }
-            : {}),
+          edit_prediction: meta["editPrediction"] || null,
+          forensic_analysis: meta["forensics"] || null,
         },
       });
     } catch (err: unknown) {
@@ -791,6 +881,14 @@ export class SubmissionController {
       const buffer = Buffer.from(cleanBase64, "base64");
       const maxAllowedSize = 25 * 1024 * 1024;
       const fileSize = buffer.length;
+
+      if (fileSize === 0 || fileSize > maxAllowedSize) {
+        return res.status(400).json({
+          success: false,
+          error: "File must be between 1 byte and 25 MB.",
+        });
+      }
+
       const fileFingerprint = crypto.createHash("sha256").update(buffer).digest("hex");
       const ext = body.filename.split(".").pop()?.toLowerCase() || "";
 
@@ -876,6 +974,31 @@ export class SubmissionController {
       }
 
       const readyToSubmit = status === "Scan Passed";
+      const isFaculty = user.role === "teacher" || user.role === "admin";
+      const forensicsPassed =
+        !forensicsResult?.editPrediction?.authorMismatch && (forensicsResult?.riskScore ?? 0) < 50;
+
+      const forensicsCheck = isFaculty
+        ? {
+            passed: forensicsPassed,
+            label: "Teacher Scan Edit Prediction",
+            message:
+              forensicsResult?.editPrediction?.summary ||
+              "Document parsed via Teacher Scan engine.",
+            prediction: forensicsResult?.editPrediction?.prediction || "ORIGINAL",
+            isEdited: forensicsResult?.editPrediction?.isEdited ?? false,
+            confidence: forensicsResult?.editPrediction?.confidence ?? 90,
+            author: forensicsResult?.editPrediction?.author || "Unknown",
+            lastModifiedBy: forensicsResult?.editPrediction?.lastModifiedBy || "Unknown",
+            authorMismatch: forensicsResult?.editPrediction?.authorMismatch ?? false,
+            riskScore: forensicsResult?.riskScore ?? 0,
+            editIndicators: forensicsResult?.editPrediction?.editIndicators || [],
+          }
+        : {
+            passed: forensicsPassed,
+            label: "Document Integrity Check",
+            message: "Preliminary document check completed.",
+          };
 
       return res.status(200).json({
         success: true,
@@ -920,23 +1043,7 @@ export class SubmissionController {
                   : parsingError || "Unable to extract readable content from document.",
                 extractedWordCount,
               },
-              forensics: {
-                passed:
-                  !forensicsResult?.editPrediction?.authorMismatch &&
-                  (forensicsResult?.riskScore ?? 0) < 50,
-                label: "Teacher Scan Edit Prediction",
-                message:
-                  forensicsResult?.editPrediction?.summary ||
-                  "Document parsed via Teacher Scan engine.",
-                prediction: forensicsResult?.editPrediction?.prediction || "ORIGINAL",
-                isEdited: forensicsResult?.editPrediction?.isEdited ?? false,
-                confidence: forensicsResult?.editPrediction?.confidence ?? 90,
-                author: forensicsResult?.editPrediction?.author || "Unknown",
-                lastModifiedBy: forensicsResult?.editPrediction?.lastModifiedBy || "Unknown",
-                authorMismatch: forensicsResult?.editPrediction?.authorMismatch ?? false,
-                riskScore: forensicsResult?.riskScore ?? 0,
-                editIndicators: forensicsResult?.editPrediction?.editIndicators || [],
-              },
+              forensics: forensicsCheck,
               requirements: {
                 passed: isRequirementsPassed,
                 label: "Submission Requirements",
@@ -945,7 +1052,7 @@ export class SubmissionController {
                   : "Does not meet basic submission guidelines.",
               },
             },
-            editPrediction: forensicsResult?.editPrediction,
+            ...(isFaculty ? { editPrediction: forensicsResult?.editPrediction } : {}),
             summary: readyToSubmit
               ? "Ready to Submit. All preliminary file guidelines and integrity checks passed."
               : `Preliminary issues detected: ${recommendations[0] || "Please review the file guidelines."}`,
@@ -958,10 +1065,10 @@ export class SubmissionController {
       if (err instanceof AuthorizationError) {
         return res.status(err.status).json({ success: false, error: err.message });
       }
-      const errMsg = err instanceof Error ? err.message : String(err);
+      logger.error("Preflight scan failed", err instanceof Error ? err : new Error(String(err)));
       return res.status(500).json({
         success: false,
-        error: `Preflight scan failed: ${errMsg}`,
+        error: "Preflight scan failed. Please try again.",
       });
     }
   }

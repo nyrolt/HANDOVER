@@ -34,9 +34,15 @@ const REDACTED_KEYS = new Set([
   "password",
   "token",
   "secret",
-  "sessionToken",
-  "csrfToken",
+  "authorization",
   "cookie",
+  "apikey",
+  "hash",
+  "creditcard",
+  "sessiontoken",
+  "csrftoken",
+  "accesstoken",
+  "refreshtoken",
 ]);
 
 function sanitizeMetadata(meta?: Record<string, unknown>): Record<string, unknown> {

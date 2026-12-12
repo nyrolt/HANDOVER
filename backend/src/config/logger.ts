@@ -15,9 +15,13 @@ const REDACTED_KEYS = new Set([
   "secret",
   "authorization",
   "cookie",
-  "apiKey",
+  "apikey",
   "hash",
-  "creditCard",
+  "creditcard",
+  "sessiontoken",
+  "csrftoken",
+  "accesstoken",
+  "refreshtoken",
 ]);
 
 function redactSensitive(obj: unknown): unknown {

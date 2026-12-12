@@ -91,38 +91,69 @@ export class DocumentVerificationService {
       const ext = filename.split(".").pop()?.toLowerCase() || "";
 
       if (ext === "txt") {
-        return buffer.toString("utf-8");
+        return buffer.toString("utf-8").slice(0, 200_000);
       }
       if (ext === "docx" || ext === "doc") {
+        if (
+          buffer.length >= 4 &&
+          buffer[0] === 0x50 &&
+          buffer[1] === 0x4b &&
+          buffer[2] === 0x03 &&
+          buffer[3] === 0x04
+        ) {
+          FileStorageService.assertSafeZipArchive(buffer);
+        }
         const res = await mammoth.extractRawText({ buffer });
-        return res.value || "";
+        return (res.value || "").slice(0, 200_000);
       }
       if (ext === "pdf") {
+        const MAX_EXTRACTED_CHARS = 200_000;
+        const MAX_INFLATE_BYTES = 5 * 1024 * 1024;
         const textParts: string[] = [];
+        let totalChars = 0;
         const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
         const binaryContent = buffer.toString("binary");
         let streamMatch;
 
-        while ((streamMatch = streamRegex.exec(binaryContent)) !== null) {
+        while (
+          totalChars < MAX_EXTRACTED_CHARS &&
+          (streamMatch = streamRegex.exec(binaryContent)) !== null
+        ) {
           const rawStream = Buffer.from(streamMatch[1] || "", "binary");
           try {
-            const decompressed = zlib.inflateSync(rawStream).toString("utf-8");
+            const decompressed = zlib
+              .inflateSync(rawStream, { maxOutputLength: MAX_INFLATE_BYTES })
+              .toString("utf-8");
             const textRegex = /\(([^)]+)\)/g;
             let m;
-            while ((m = textRegex.exec(decompressed)) !== null) {
-              if (m[1] && m[1].trim().length > 0) textParts.push(m[1].trim());
+            while (
+              totalChars < MAX_EXTRACTED_CHARS &&
+              (m = textRegex.exec(decompressed)) !== null
+            ) {
+              if (m[1] && m[1].trim().length > 0) {
+                const piece = m[1].trim();
+                textParts.push(piece);
+                totalChars += piece.length + 1;
+              }
             }
           } catch {
             const textRegex = /\(([^)]+)\)/g;
             let m;
-            while ((m = textRegex.exec(streamMatch[1] || "")) !== null) {
-              if (m[1] && m[1].trim().length > 0) textParts.push(m[1].trim());
+            while (
+              totalChars < MAX_EXTRACTED_CHARS &&
+              (m = textRegex.exec(streamMatch[1] || "")) !== null
+            ) {
+              if (m[1] && m[1].trim().length > 0) {
+                const piece = m[1].trim();
+                textParts.push(piece);
+                totalChars += piece.length + 1;
+              }
             }
           }
         }
 
         if (textParts.length > 0) {
-          return textParts.join(" ");
+          return textParts.join(" ").slice(0, MAX_EXTRACTED_CHARS);
         }
 
         const asciiWords = buffer
@@ -130,7 +161,7 @@ export class DocumentVerificationService {
           .replace(/[^a-zA-Z0-9\s]/g, " ")
           .split(/\s+/)
           .filter((w) => w.length > 3);
-        return asciiWords.slice(0, 100).join(" ");
+        return asciiWords.slice(0, 100).join(" ").slice(0, MAX_EXTRACTED_CHARS);
       }
     } catch {
       // Text extraction fallback
