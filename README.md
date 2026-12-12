@@ -35,35 +35,37 @@ A clean, modular SaaS platform for college faculty and students to replace fragm
 
 ```text
 handover/
-├── frontend/                   # React 19 + TanStack Start/Router + Tailwind v4 UI (port 5173)
-│   ├── public/                 # Static icons, logo, standalone assets
+├── .github/workflows/          # CI (typecheck, lint, build, tests, py_compile) & Security Scan
+├── frontend/                   # @handover/frontend — React 19 + TanStack Start SSR + Tailwind v4
+│   ├── public/                 # _headers, robots.txt, icons & logo
 │   └── src/
-│       ├── components/         # Teacher, student, layout, common (PreflightScanControl), UI primitives
-│       ├── routes/             # TanStack file-based routes (/, /auth, /dashboard)
-│       ├── services/           # Frontend API clients, local state sync, auth & RBAC helpers
-│       └── types/              # Shared frontend TypeScript types
-├── backend/                    # Pure TypeScript domain core, controllers, RBAC & Vitest suite
-│   ├── controllers/            # Auth, teacher, student, marks, submission & verification handlers
-│   ├── data/                   # JSON store persistence (handover-store.json)
-│   ├── db/                     # Database bridge
-│   ├── middleware/             # Auth & RBAC enforcement middleware
-│   ├── models/                 # Canonical TypeScript data models
-│   ├── services/               # Permissions (can()), validators (Zod), auth, rate limiter, db
-│   └── test/                   # Automated unit & integration tests (Vitest)
-├── server/                     # Node.js + Express REST API server (port 5000)
-│   ├── api/                    # Centralized API route definitions (/api/*)
-│   ├── db/                     # Supabase / PostgreSQL client & SQL migrations
-│   ├── middleware/             # CSRF protection & error handler
-│   ├── services/               # File storage, DOCX->PDF converter, verification queue,
-│   │                           # marks reconciliation, notifications & Python forensics bridge
-│   └── uploads/                # Uploaded originals, converted PDFs & temp files (gitignored)
-├── Teacher Scan/               # Python FastAPI & CLI document forensics engine (port 8000)
+│       ├── routes/             # TanStack file-based routes (/, /auth, /dashboard, /admin, /scanner)
+│       ├── components/         # Shared UI primitives (ui/), layout/, and common/
+│       ├── features/           # Domain slices (auth, dashboard, roster, marks, submissions, projects, announcements, marketplace, scanner, profile)
+│       ├── services/           # API client, auth, academicApi, submissionsApi, browser CSV export
+│       ├── styles/             # styles.css & executive-theme.css
+│       └── types/              # Re-exports @handover/shared
+├── backend/                    # @handover/backend — Unified Express 5 REST API & test suites
+│   ├── src/
+│   │   ├── config/             # env.ts, paths.ts, database.ts, logger.ts
+│   │   ├── middleware/         # firewall, csrf, auth, errorHandler
+│   │   ├── modules/            # auth, admin, academic, submissions, marketplace, scanner, security
+│   │   ├── queues/             # verification.queue.ts
+│   │   ├── jobs/               # reconciliation.job.ts
+│   │   ├── integrations/       # fileStorage, fileConverter, pythonForensics
+│   │   ├── routes/             # Centralized API route table (/api/*)
+│   │   ├── app.ts              # Express app factory
+│   │   └── server.ts           # Boot validation, listener & graceful shutdown
+│   └── tests/                  # unit/, integration/, security/, and e2e/ suites (Vitest + tsx)
+├── shared/                     # @handover/shared — Canonical types, Zod validators, RBAC can(), grading/CSV helpers
+├── database/                   # PostgreSQL / Supabase schemas, migrations (0002–0011), migrate.ts & seeds
+├── forensics/                  # Python FastAPI & CLI document forensics engine (port 8000)
 │   ├── app.py                  # OOXML & PDF deep metadata inspector + edit prediction engine
-│   ├── index.html              # Standalone Teacher Scan web UI (served at http://127.0.0.1:8000)
+│   ├── index.html              # Standalone forensics inspector UI
 │   ├── requirements.txt        # Pinned Python dependencies
-│   └── .venv/                  # Local Python virtual environment (gitignored)
-├── docs/                       # System architecture, security threat model, runbooks & ADRs
-└── scripts/                    # Deployment helpers (Vercel build output preparation)
+│   └── Dockerfile              # Container image definition
+├── infrastructure/             # Dockerfiles, docker-compose.yml, NGINX TLS 1.3 gateway & build scripts
+└── docs/                       # System architecture, security threat model, runbooks, ADRs & archive/
 ```
 
 ---
@@ -88,13 +90,13 @@ This runs all three tiers concurrently:
 
 ```powershell
 # Backend API server (port 5000)
-npm run dev:server
+npm run dev:backend
 
 # Frontend React app (port 5173)
 npm run dev:frontend
 
-# Teacher Scan Python forensics server (port 8000)
-npm run dev:scan
+# Python forensics service (port 8000)
+npm run dev:forensics
 ```
 
 ### 3. Production Mode Locally
@@ -109,23 +111,28 @@ npm start
 Or run each production service individually:
 
 ```powershell
-npm run start:server     # Express API (NODE_ENV=production, port 5000)
+npm run start:backend    # Express API (NODE_ENV=production, port 5000)
 npm run start:frontend   # Built Nitro Node SSR frontend (port 5173)
-npm run start:scan       # Teacher Scan FastAPI + Uvicorn (port 8000)
+npm run start:forensics  # Forensics FastAPI + Uvicorn (port 8000)
 ```
 
-### 4. Testing, Linting & Cloud Production Build
+### 4. Testing, Linting, Database & Cloud Production Build
 
 ```powershell
-# Run backend Vitest suite
-npm test
+# Typecheck shared, backend, and frontend workspaces
+npm run typecheck
 
 # Lint entire workspace
 npm run lint
 
-# Typecheck server and frontend
-npm --prefix server run typecheck
-npm --prefix frontend run typecheck
+# Run Vitest unit, integration & security suites
+npm test
+
+# Run live E2E HTTP verification
+npm run test:e2e
+
+# Apply pending database migrations
+npm run db:migrate
 
 # Production build (Vite + Nitro + Vercel output prep)
 npm run build
@@ -147,6 +154,7 @@ Quick-fill buttons are available on `/auth`:
 ## Tech Stack
 
 - **Frontend**: React 19, TypeScript, TanStack Start & Router, Tailwind CSS v4, Radix UI / Shadcn, Lucide Icons
-- **Backend & Server**: Node.js, Express 5, TypeScript, Zod, Centralized RBAC (`can()`), Supabase PostgreSQL + JSON Store
-- **Forensics Engine (`Teacher Scan`)**: Python 3, FastAPI, Uvicorn, `pypdf`, Pillow, PyMuPDF
+- **Backend**: Node.js, Express 5, TypeScript, Zod, Centralized RBAC (`can()`), Supabase PostgreSQL
+- **Shared Package (`@handover/shared`)**: Canonical TypeScript domain types, Zod schemas, RBAC permissions, and grading/CSV helpers
+- **Forensics Engine (`forensics/`)**: Python 3, FastAPI, Uvicorn, `pypdf`, Pillow, PyMuPDF, RapidOCR
 - **Testing**: Vitest, Supertest/E2E HTTP verification

@@ -7,14 +7,38 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["dist", ".output", ".vinxi", ".agents", ".vercel", "frontend/.vercel", "**/.venv/**"],
+    ignores: [
+      "dist",
+      ".output",
+      "frontend/.output",
+      ".vinxi",
+      ".agents",
+      ".vercel",
+      "frontend/.vercel",
+      "frontend/.tanstack",
+      "frontend/.wrangler",
+      "**/.venv/**",
+      "uploads/**",
+      "node_modules/**",
+    ],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ["**/*.{ts,tsx}"],
+    files: [
+      "frontend/src/**/*.{ts,tsx}",
+      "frontend/vite.config.ts",
+      "backend/src/**/*.ts",
+      "backend/tests/**/*.ts",
+      "backend/vitest.config.ts",
+      "shared/src/**/*.ts",
+      "database/**/*.ts",
+    ],
     languageOptions: {
-      ecmaVersion: 2020,
-      globals: globals.browser,
+      ecmaVersion: 2022,
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
     },
     plugins: {
       "react-hooks": reactHooks,
@@ -36,6 +60,13 @@ export default tseslint.config(
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
+    },
+  },
+  {
+    files: ["infrastructure/scripts/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: globals.node,
     },
   },
   eslintPluginPrettier,

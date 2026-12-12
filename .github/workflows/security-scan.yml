@@ -1,0 +1,50 @@
+name: Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: Dependency Audit & Secret Hygiene
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify no .env* secrets or uploads/ files are tracked in Git
+        run: |
+          TRACKED_ENV=$(git ls-files '.env*' | grep -vx '.env.example' || true)
+          if [ -n "$TRACKED_ENV" ]; then
+            echo "ERROR: Environment file(s) tracked in Git:"
+            echo "$TRACKED_ENV"
+            exit 1
+          fi
+          TRACKED_UPLOADS=$(git ls-files 'uploads/' '*/uploads/' || true)
+          if [ -n "$TRACKED_UPLOADS" ]; then
+            echo "ERROR: Upload file(s) tracked in Git:"
+            echo "$TRACKED_UPLOADS"
+            exit 1
+          fi
+          echo "OK: No secret .env* or uploads/ files are tracked in Git."
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Run production dependency audit (high severity threshold)
+        run: npm audit --omit=dev --audit-level=high

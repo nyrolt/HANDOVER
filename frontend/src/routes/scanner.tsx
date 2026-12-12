@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
 import { useAuth } from "@/services/auth";
-import { SubjectDocumentScanner } from "@/components/scanner/SubjectDocumentScanner";
+import { SubjectDocumentScanner } from "@/features/scanner/SubjectDocumentScanner";
 import "@/styles/executive-theme.css";
 
 export const Route = createFileRoute("/scanner")({

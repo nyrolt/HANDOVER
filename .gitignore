@@ -1,35 +1,23 @@
 # Environment variables and secrets
 .env
-.env*.local
-.env.local
+.env.*
+!.env.example
 
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# Dependencies
+node_modules/
 
-node_modules
-dist
-dist-ssr
-# Nitro / Vinxi / TanStack / Vercel
-.output
-.vinxi
-.tanstack/**
-.nitro
-.vercel
+# Build & Framework Outputs
+dist/
+dist-ssr/
+.output/
+.vinxi/
+.tanstack/
+.nitro/
 .vercel/
-frontend/.vercel/
-*.local
-
-# Wrangler / Cloudflare
 .wrangler/
 .dev.vars
 
-# Uploads & Archives & Retired JSON Store
+# Uploads & Archives
 uploads/
 **/uploads/
 backend/data/handover-store.json
@@ -38,19 +26,28 @@ backend/data/handover-store.json
 *.rar
 *.7z
 
-# Editor directories and files
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Python Environments & Bytecode
+.venv/
+**/.venv/
+__pycache__/
+*.py[cod]
+
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-# Python environments
-.venv/
-**/.venv/
-__pycache__/
-*.py[cod]
