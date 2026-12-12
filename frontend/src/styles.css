@@ -13,7 +13,6 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
-@import "./styles/executive-theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -87,73 +86,73 @@
   /* Corner radius base (8px) */
   --radius: 0.5rem;
 
-  /* Quiet Graphite Ledger Ramp (unslop) */
-  --background: #fafafa;
-  --foreground: #171717;
+  /* Surface Ramp (Quiet Academic Slate / Graphite) */
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #171717;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #171717;
+  --popover-foreground: #0f172a;
 
-  /* Primary Action: Carbon Ink on light canvas */
-  --primary: #171717;
+  /* Restrained Institutional Accent: Deep Indigo (contrast >= 5.1:1 on white) */
+  --primary: #3b49df;
   --primary-foreground: #ffffff;
 
   /* Raised Secondary Surface */
-  --secondary: #f4f4f5;
-  --secondary-foreground: #171717;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
 
-  /* Muted Surface & Secondary/Muted Text Roles */
-  --muted: #f4f4f5;
-  --muted-foreground: #737373;
+  /* Muted Surface & Subtle Text Roles */
+  --muted: #f8fafc;
+  --muted-foreground: #64748b;
 
-  /* Single Restrained Accent: Deep Plum (>= 6.4:1 contrast on white) */
-  --accent: rgba(111, 63, 117, 0.08);
-  --accent-foreground: #171717;
+  /* Selection / Quiet Accent (non-glowing) */
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
 
-  /* Toned Semantic Error */
+  /* Semantic Alerts */
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
 
-  /* Quiet 8% Hairlines */
-  --border: rgba(23, 23, 23, 0.08);
-  --input: rgba(23, 23, 23, 0.14);
-  --ring: #6f3f75;
+  /* Hairline Borders & Inputs (Subtle 8-10% opacity) */
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #0f172a;
 
-  /* Sidebar Palette: Quiet unified chrome */
+  /* Sidebar Palette: Unified with chrome */
   --sidebar: #ffffff;
-  --sidebar-foreground: #171717;
-  --sidebar-primary: #6f3f75;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #3b49df;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f4f4f5;
-  --sidebar-accent-foreground: #171717;
-  --sidebar-border: rgba(23, 23, 23, 0.08);
-  --sidebar-ring: #6f3f75;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #0f172a;
 
-  /* Chart Hierarchy: One Accent + Neutral Steps */
-  --chart-1: #6f3f75;
-  --chart-2: #525252;
-  --chart-3: #737373;
-  --chart-4: #a3a3a3;
-  --chart-5: #d4d4d4;
+  /* Data Visualization Hierarchy: One Accent + Neutral Steps */
+  --chart-1: #3b49df;
+  --chart-2: #475569;
+  --chart-3: #64748b;
+  --chart-4: #94a3b8;
+  --chart-5: #cbd5e1;
 
-  /* Soft Neutral Shadows */
-  --shadow-paper: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-action: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --glass-shadow: 0 8px 24px 0 rgba(0, 0, 0, 0.06);
+  /* Neutral Soft Shadows (No colored purple/pink glows) */
+  --shadow-paper: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-action: 0 1px 2px 0 rgba(15, 23, 42, 0.06);
+  --glass-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
 
   /* Backward Compatibility Aliases */
-  --navy: #171717;
+  --navy: #0f172a;
   --paper: #ffffff;
-  --paper-ink: #171717;
-  --peach: #b45309;
-  --lavender: #6f3f75;
-  --electric: #6f3f75;
+  --paper-ink: #0f172a;
+  --peach: #d97706;
+  --lavender: #64748b;
+  --electric: #3b49df;
   --rose: #dc2626;
   --glass: #ffffff;
-  --glass-border: rgba(23, 23, 23, 0.08);
-  --gradient-dusk: #fafafa;
-  --gradient-action: #171717;
+  --glass-border: #e2e8f0;
+  --gradient-dusk: #f8fafc;
+  --gradient-action: #3b49df;
 }
 
 .dark {
