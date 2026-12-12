@@ -96,7 +96,7 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
       await admin.auth.admin.deleteUser(authUserId).catch(() => {});
     }
 
-    await sql`DELETE FROM public.rate_limit_buckets WHERE bucket_key LIKE 'register-ip:%' OR bucket_key LIKE 'register:%' OR bucket_key LIKE 'failed-login:acct:ratelimit-%'`.catch(
+    await sql`DELETE FROM public.rate_limit_buckets WHERE bucket_key LIKE 'register-ip:%' OR bucket_key LIKE 'register:%' OR bucket_key LIKE 'failed-login:%ratelimit-%'`.catch(
       () => {},
     );
 

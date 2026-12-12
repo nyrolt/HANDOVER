@@ -65,21 +65,26 @@ if (mode === "build") {
   buildLocalFrontend();
 } else if (mode === "frontend") {
   ensureNodeFrontendBuild();
+  const host = process.env["NITRO_HOST"] || "127.0.0.1";
   const port = process.env["FRONTEND_PORT"] || "5173";
-  console.log(`[handover] Starting production frontend SSR server on http://localhost:${port}`);
+  console.log(`[handover] Starting production frontend SSR server on http://${host}:${port}`);
   runChild("node", [frontendEntry], {
     ...process.env,
     NODE_ENV: "production",
+    HOST: host,
+    NITRO_HOST: host,
     PORT: port,
     NITRO_PORT: port,
   });
 } else if (mode === "server") {
+  const host = process.env["HOST"] || "127.0.0.1";
   const port = process.env["SERVER_PORT"] || "5000";
-  console.log(`[handover] Starting production API server on http://localhost:${port}`);
+  console.log(`[handover] Starting production API server on http://${host}:${port}`);
   const { cmd, args } = spawnNpmArgs(["run", "--workspace", "@handover/backend", "start"]);
   runChild(cmd, args, {
     ...process.env,
     NODE_ENV: "production",
+    HOST: host,
     PORT: port,
   });
 } else if (mode === "forensics") {

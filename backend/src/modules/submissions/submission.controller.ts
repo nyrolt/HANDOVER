@@ -489,7 +489,7 @@ export class SubmissionController {
   async getSubmissionDetails(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
@@ -692,12 +692,25 @@ export class SubmissionController {
         setHeader: (name: string, value: string) => void;
         status: (code: number) => { send: (chunk: Buffer) => void };
       };
+      const SAFE_DOWNLOAD_MIMES = new Set([
+        "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/msword",
+        "text/plain",
+        "image/png",
+        "image/jpeg",
+      ]);
+      const rawMime = String(fileRecord.file_mime_type || "").toLowerCase();
+      const safeContentType = SAFE_DOWNLOAD_MIMES.has(rawMime)
+        ? rawMime
+        : "application/octet-stream";
       const safeDownloadName =
         path
           .basename(String(fileRecord.original_filename || "download"))
           .replace(/[\r\n"\\]/g, "_") || "download";
       streamRes.setHeader("X-Content-Type-Options", "nosniff");
-      streamRes.setHeader("Content-Type", fileRecord.file_mime_type);
+      streamRes.setHeader("Cache-Control", "private, no-store");
+      streamRes.setHeader("Content-Type", safeContentType);
       streamRes.setHeader("Content-Disposition", `attachment; filename="${safeDownloadName}"`);
       return streamRes.status(200).send(buffer);
     } catch (err: unknown) {
@@ -1136,9 +1149,10 @@ export class SubmissionController {
   async inspectForensics(req: ControllerRequest, res: ControllerResponse) {
     try {
       const user = req.user as User;
-      if (!user) {
+      if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
+      assertCan(user, "verify:submission", "verification", { institutionId: user.institutionId });
 
       const { id } = req.params as { id: string };
       if (!id) {

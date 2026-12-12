@@ -43,7 +43,18 @@ export class VerificationController {
       const teacherFilter = user.role === "admin" ? sql`` : sql`AND sec.teacher_id = ${user.id}`;
       let submissionsToQueue: SubQueueItem[] = [];
 
-      if (submissionIds && submissionIds.length > 0) {
+      if (submissionIds !== undefined) {
+        if (
+          !Array.isArray(submissionIds) ||
+          submissionIds.length === 0 ||
+          submissionIds.length > 100 ||
+          !submissionIds.every((id) => typeof id === "string" && id.trim().length > 0)
+        ) {
+          return res.status(400).json({
+            success: false,
+            error: "submissionIds must be an array of 1 to 100 non-empty submission IDs.",
+          });
+        }
         submissionsToQueue = (await sql<SubQueueItem[]>`
           SELECT
             sub.id,

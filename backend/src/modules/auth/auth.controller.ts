@@ -10,12 +10,17 @@ const LOGIN_LOCKOUT_WINDOW_SECONDS = parseInt(
   process.env["LOGIN_LOCKOUT_WINDOW_SECONDS"] || String(15 * 60),
   10,
 );
-const failedAccountLoginLimiter = new PersistentRateLimiter(
+const failedAccountIpLoginLimiter = new PersistentRateLimiter(
   parseInt(
     process.env["LOGIN_MAX_FAILED_ACCOUNT_ATTEMPTS"] ||
       (process.env["NODE_ENV"] === "test" ? "5" : "8"),
     10,
   ),
+  LOGIN_LOCKOUT_WINDOW_SECONDS,
+);
+// Higher distributed brute-force ceiling per account across distinct IPs (prevents targeted single-IP DoS lockout)
+const failedGlobalAccountLoginLimiter = new PersistentRateLimiter(
+  parseInt(process.env["LOGIN_MAX_GLOBAL_ACCOUNT_ATTEMPTS"] || "25", 10),
   LOGIN_LOCKOUT_WINDOW_SECONDS,
 );
 const failedIpLoginLimiter = new PersistentRateLimiter(
@@ -105,17 +110,23 @@ export class AuthController {
       const clientIp = getClientIp(req);
       const rawEmail =
         typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-      const accountKey = `failed-login:acct:${rawEmail || "anonymous"}`;
+      const accountIpKey = `failed-login:acct-ip:${clientIp}:${rawEmail || "anonymous"}`;
+      const globalAccountKey = `failed-login:acct:${rawEmail || "anonymous"}`;
       const ipKey = `failed-login:ip:${clientIp}`;
 
       // 1. Check existing lockouts without penalizing successful logins
-      const [acctStatus, ipStatus] = await Promise.all([
-        failedAccountLoginLimiter.peek(accountKey),
+      const [acctIpStatus, globalAcctStatus, ipStatus] = await Promise.all([
+        failedAccountIpLoginLimiter.peek(accountIpKey),
+        failedGlobalAccountLoginLimiter.peek(globalAccountKey),
         failedIpLoginLimiter.peek(ipKey),
       ]);
 
-      if (!acctStatus.allowed || !ipStatus.allowed) {
-        const retryAfter = Math.max(acctStatus.resetSeconds, ipStatus.resetSeconds);
+      if (!acctIpStatus.allowed || !globalAcctStatus.allowed || !ipStatus.allowed) {
+        const retryAfter = Math.max(
+          acctIpStatus.resetSeconds,
+          globalAcctStatus.resetSeconds,
+          ipStatus.resetSeconds,
+        );
         res.setHeader?.("Retry-After", String(retryAfter));
         void AuditLogService.record({
           action: "auth.login.lockout",
@@ -134,7 +145,8 @@ export class AuthController {
       if (!result.success || !result.data) {
         // 2. Increment brute-force counters ONLY on failed authentication
         await Promise.all([
-          failedAccountLoginLimiter.check(accountKey),
+          failedAccountIpLoginLimiter.check(accountIpKey),
+          failedGlobalAccountLoginLimiter.check(globalAccountKey),
           failedIpLoginLimiter.check(ipKey),
         ]);
         void AuditLogService.record({
@@ -150,8 +162,8 @@ export class AuthController {
         });
       }
 
-      // 3. Reset failed-attempt counter on successful login
-      await failedAccountLoginLimiter.reset(accountKey);
+      // 3. Reset failed-attempt counter for this IP+account pair on successful login
+      await failedAccountIpLoginLimiter.reset(accountIpKey);
       void AuditLogService.record({
         institutionId: result.data.user.institutionId,
         actorUserId: result.data.user.id,
@@ -212,7 +224,16 @@ export class AuthController {
         registerAccountLimiter.check(accountKey),
       ]);
       if (!ipCheck.allowed || !accountCheck.allowed) {
+        const retryAfter = Math.max(ipCheck.resetSeconds, accountCheck.resetSeconds);
+        res.setHeader?.("Retry-After", String(retryAfter));
         logger.warn("Auth registration rate limit exceeded", { clientIp });
+        void AuditLogService.record({
+          action: "auth.register.rate_limited",
+          resourceType: "user",
+          outcome: "DENIED",
+          ipAddress: clientIp,
+          metadata: { retryAfterSeconds: retryAfter },
+        });
         return res.status(429).json({
           success: false,
           error: "Too many registration attempts. Please wait and try again.",

@@ -66,7 +66,7 @@ export class AuditLogService {
     try {
       const id = `aud_${crypto.randomUUID()}`;
       const outcome = input.outcome || "SUCCESS";
-      const safeMeta = JSON.stringify(sanitizeMetadata(input.metadata));
+      const safeMeta = sanitizeMetadata(input.metadata);
       await sql`
         INSERT INTO public.security_audit_logs (
           id, institution_id, actor_user_id, actor_role, action,
@@ -82,7 +82,7 @@ export class AuditLogService {
           ${input.resourceId ?? null},
           ${outcome},
           ${input.ipAddress ?? null},
-          ${safeMeta}::jsonb
+          ${sql.json(safeMeta as unknown as Parameters<typeof sql.json>[0])}
         )
       `;
     } catch (err) {

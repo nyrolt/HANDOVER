@@ -40,6 +40,7 @@ export async function authenticate(
 
   const limit = globalLimiter.check(verified.user.id);
   if (!limit.allowed) {
+    res.setHeader?.("Retry-After", String(limit.resetSeconds));
     return res
       .status(429)
       .json({ success: false, error: "Too many requests. Please wait a moment." });

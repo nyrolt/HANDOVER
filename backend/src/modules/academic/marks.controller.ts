@@ -106,6 +106,12 @@ export class MarksController {
       if (!Array.isArray(updates) || updates.length === 0) {
         return res.status(400).json({ success: false, error: "Non-empty updates array required" });
       }
+      if (updates.length > 500) {
+        return res.status(400).json({
+          success: false,
+          error: "Bulk marks update cannot exceed 500 records per request",
+        });
+      }
 
       for (const item of updates) {
         if (!item?.studentId || !item?.marks) {
