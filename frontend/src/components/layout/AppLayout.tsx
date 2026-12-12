@@ -6,23 +6,23 @@ import { academicApi, subscribeData } from "@/services/academicApi";
 import { AddStudentModal } from "@/components/common/AddStudentModal";
 
 // Teacher Views
-import { TeacherOverview } from "@/components/teacher/TeacherOverview";
-import { StudentSpreadsheet } from "@/components/teacher/StudentSpreadsheet";
-import { SectionManager } from "@/components/teacher/SectionManager";
-import { MarksManager } from "@/components/teacher/MarksManager";
-import { GroupProjectsManager } from "@/components/teacher/GroupProjectsManager";
-import { AssignmentManager } from "@/components/teacher/AssignmentManager";
-import { TeacherReports } from "@/components/teacher/TeacherReports";
-import { TeacherAnnouncements } from "@/components/teacher/TeacherAnnouncements";
+import { TeacherOverview } from "@/features/dashboard/TeacherOverview";
+import { StudentSpreadsheet } from "@/features/roster/StudentSpreadsheet";
+import { SectionManager } from "@/features/roster/SectionManager";
+import { MarksManager } from "@/features/marks/MarksManager";
+import { GroupProjectsManager } from "@/features/projects/GroupProjectsManager";
+import { AssignmentManager } from "@/features/submissions/AssignmentManager";
+import { TeacherReports } from "@/features/marks/TeacherReports";
+import { TeacherAnnouncements } from "@/features/announcements/TeacherAnnouncements";
 
 // Student Views
-import { StudentOverview } from "@/components/student/StudentOverview";
-import { StudentAssignments } from "@/components/student/StudentAssignments";
-import { StudentGroupProject } from "@/components/student/StudentGroupProject";
-import { StudentMarks } from "@/components/student/StudentMarks";
-import { StudentAnnouncements } from "@/components/student/StudentAnnouncements";
-import { StudentProfile } from "@/components/student/StudentProfile";
-import { StudentMarketplace } from "@/components/student/StudentMarketplace";
+import { StudentOverview } from "@/features/dashboard/StudentOverview";
+import { StudentAssignments } from "@/features/submissions/StudentAssignments";
+import { StudentGroupProject } from "@/features/projects/StudentGroupProject";
+import { StudentMarks } from "@/features/marks/StudentMarks";
+import { StudentAnnouncements } from "@/features/announcements/StudentAnnouncements";
+import { StudentProfile } from "@/features/profile/StudentProfile";
+import { StudentMarketplace } from "@/features/marketplace/StudentMarketplace";
 
 export function AppLayout() {
   const { user, isTeacher, isStudent, studentProfile } = useAuth();

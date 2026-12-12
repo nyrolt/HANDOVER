@@ -1,0 +1,570 @@
+import crypto from "crypto";
+import { sql } from "../config/database";
+import {
+  DocumentVerificationService,
+  ExistingSubmissionText,
+} from "../modules/submissions/documentVerification.service";
+import { NotificationService } from "../modules/submissions/notification.service";
+import type { VerificationJob, VerificationResult } from "@handover/shared";
+
+export interface QueueProgress {
+  batchId: string;
+  total: number;
+  processed: number;
+  pending: number;
+  processing: number;
+  verified: number;
+  needsReview: number;
+  failed: number;
+  percent: number;
+  isComplete: boolean;
+}
+
+export class VerificationQueueService {
+  private static concurrencyLimit = 5;
+  private static activeWorkers = 0;
+  private static isLoopRunning = false;
+
+  /**
+   * Enqueues a batch of submissions for verification.
+   */
+  public static async enqueueBatch(
+    submissions: Array<{
+      id: string;
+      institutionId: string;
+      sectionId: string;
+      assignmentId: string;
+      studentId: string;
+      studentName: string;
+    }>,
+    batchId = `batch_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+    options: { autoStart?: boolean } = {},
+  ): Promise<{ batchId: string; queuedCount: number }> {
+    let position = 1;
+    for (const sub of submissions) {
+      const jobId = `job_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+      const job: VerificationJob = {
+        id: jobId,
+        institutionId: sub.institutionId,
+        sectionId: sub.sectionId,
+        assignmentId: sub.assignmentId,
+        submissionId: sub.id,
+        studentId: sub.studentId,
+        batchId: batchId,
+        status: "PENDING",
+        attemptCount: 0,
+        maxAttempts: 3,
+        queuePosition: position++,
+        priority: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await sql.begin(async (tx) => {
+        const q = tx as unknown as typeof sql;
+        const inserted = await q<Array<{ id: string }>>`
+          INSERT INTO verification_jobs (
+            id, institution_id, section_id, assignment_id, submission_id, student_id,
+            batch_id, status, attempt_count, max_attempts, queue_position, priority, created_at, updated_at
+          ) VALUES (
+            ${job.id}, ${job.institutionId}, ${job.sectionId}, ${job.assignmentId}, ${job.submissionId},
+            ${job.studentId}, ${job.batchId}, ${job.status}, ${job.attemptCount}, ${job.maxAttempts},
+            ${job.queuePosition}, ${job.priority}, ${job.createdAt}, ${job.updatedAt}
+          )
+          ON CONFLICT (submission_id) WHERE status IN ('PENDING', 'QUEUED', 'PROCESSING') DO NOTHING
+          RETURNING id
+        `;
+
+        if (inserted.length > 0) {
+          await q`
+            UPDATE assignment_submissions
+            SET status = 'Queued for Verification', verification_status = 'Queued', updated_at = NOW()
+            WHERE id = ${sub.id} AND deleted_at IS NULL
+          `;
+        }
+      });
+    }
+
+    // Trigger queue worker processing in background (unless disabled in tests)
+    if (options.autoStart !== false) {
+      this.startWorkerPool();
+    }
+
+    return { batchId, queuedCount: submissions.length };
+  }
+
+  /**
+   * Deterministically processes all currently PENDING jobs in-process for tests.
+   */
+  public static async drainQueueForTests(_workerId = "test-worker"): Promise<number> {
+    let processed = 0;
+    while (true) {
+      const job = await this.claimNextPendingJob();
+      if (!job) break;
+      await this.executeJob(job);
+      processed++;
+    }
+    return processed;
+  }
+
+  /**
+   * Recovers jobs that were left in 'PROCESSING' state due to server restart or process crash.
+   */
+  public static async recoverStaleJobs(): Promise<number> {
+    try {
+      const recovered = await sql`
+        UPDATE verification_jobs
+        SET status = 'PENDING', started_at = NULL, worker_id = NULL, updated_at = NOW()
+        WHERE status = 'PROCESSING'
+          AND (started_at IS NULL OR started_at < NOW() - INTERVAL '5 minutes')
+        RETURNING id
+      `;
+      return recovered ? recovered.length : 0;
+    } catch (err) {
+      console.error("[VerificationQueueService] Failed to recover orphaned jobs:", err);
+      throw err;
+    }
+    return 0;
+  }
+
+  /**
+   * Starts worker pool to process pending jobs up to concurrency limit.
+   */
+  public static startWorkerPool(): void {
+    if (this.isLoopRunning) return;
+    this.isLoopRunning = true;
+    this.recoverStaleJobs()
+      .catch(() => {})
+      .finally(() => {
+        this.processNextJobs().catch(() => {});
+      });
+  }
+
+  private static async processNextJobs(): Promise<void> {
+    try {
+      while (this.activeWorkers < this.concurrencyLimit) {
+        // Find next pending job from DB or memory
+        const nextJob = await this.claimNextPendingJob();
+        if (!nextJob) break;
+
+        this.activeWorkers++;
+        this.executeJob(nextJob)
+          .catch((err) => {
+            console.error(`[VerificationQueue] Job ${nextJob.id} failed:`, err);
+          })
+          .finally(() => {
+            this.activeWorkers--;
+            // Recursively process remaining queue
+            this.processNextJobs().catch(() => {});
+          });
+      }
+    } finally {
+      this.isLoopRunning = false;
+    }
+  }
+
+  /**
+   * Atomically claims the next pending job from the queue.
+   */
+  private static async claimNextPendingJob(): Promise<VerificationJob | null> {
+    const workerId = `worker_${process.pid}_${Math.random().toString(36).substring(2, 7)}`;
+
+    try {
+      const rows = await sql<VerificationJob[]>`
+        UPDATE verification_jobs
+        SET status = 'PROCESSING', started_at = NOW(), worker_id = ${workerId}, updated_at = NOW(), attempt_count = attempt_count + 1
+        WHERE id = (
+          SELECT id FROM verification_jobs
+          WHERE status = 'PENDING'
+          ORDER BY priority DESC, queue_position ASC, created_at ASC
+          LIMIT 1
+          FOR UPDATE SKIP LOCKED
+        )
+        RETURNING
+          id,
+          institution_id AS "institutionId",
+          section_id AS "sectionId",
+          assignment_id AS "assignmentId",
+          submission_id AS "submissionId",
+          student_id AS "studentId",
+          batch_id AS "batchId",
+          status,
+          attempt_count AS "attemptCount",
+          max_attempts AS "maxAttempts",
+          queue_position AS "queuePosition",
+          priority,
+          worker_id AS "workerId",
+          started_at AS "startedAt",
+          completed_at AS "completedAt",
+          error_message AS "errorMessage",
+          created_at AS "createdAt",
+          updated_at AS "updatedAt"
+      `;
+      return rows && rows.length > 0 && rows[0] ? rows[0] : null;
+    } catch (err) {
+      console.error("[VerificationQueueService] Failed to dequeue next job:", err);
+      throw err;
+    }
+
+    return null;
+  }
+
+  /**
+   * Executes verification on a single claimed job.
+   */
+  private static async executeJob(job: VerificationJob): Promise<void> {
+    try {
+      // 1. Fetch submission details
+      interface DbSubmissionRow {
+        id: string;
+        student_id: string;
+        student_name: string;
+        storage_path: string;
+        original_filename: string;
+        file_mime_type: string;
+        file_size: number | string;
+        checksum_sha256: string;
+        created_at: string;
+      }
+      let submission: DbSubmissionRow | null = null;
+      try {
+        const subRows = await sql<
+          DbSubmissionRow[]
+        >`SELECT id, student_id, student_name, storage_path, original_filename, file_mime_type, file_size, checksum_sha256, created_at FROM assignment_submissions WHERE id = ${job.submissionId}`;
+        if (subRows && subRows.length > 0 && subRows[0]) submission = subRows[0];
+      } catch {
+        // Query fallback
+      }
+
+      if (!submission) {
+        // Mark failed
+        await this.finalizeJob(job, "FAILED", "Submission not found");
+        return;
+      }
+
+      // 2. Fetch assignment constraints (real schema columns only)
+      interface DbAssignmentRow {
+        id: string;
+        title: string;
+        deadline?: string;
+      }
+      let assignment: DbAssignmentRow = {
+        id: job.assignmentId,
+        title: "Course Assignment",
+      };
+      try {
+        const assignRows = await sql<DbAssignmentRow[]>`
+          SELECT id, title, deadline
+          FROM public.assignments
+          WHERE id = ${job.assignmentId}
+            AND deleted_at IS NULL
+          LIMIT 1
+        `;
+        if (assignRows && assignRows.length > 0 && assignRows[0]) {
+          assignment = assignRows[0];
+        }
+      } catch {
+        // Fallback to default assignment constraints
+      }
+
+      // 3. Fetch peer submissions for plagiarism / text similarity comparison
+      const peerList: ExistingSubmissionText[] = [];
+      try {
+        interface PeerRow {
+          id: string;
+          student_id: string;
+          student_name: string;
+          storage_path: string;
+          original_filename: string;
+        }
+        const peerRows = await sql<PeerRow[]>`
+          SELECT id, student_id, student_name, storage_path, original_filename
+          FROM assignment_submissions
+          WHERE institution_id = ${job.institutionId}
+            AND section_id = ${job.sectionId}
+            AND assignment_id = ${job.assignmentId}
+            AND id != ${job.submissionId}
+            AND deleted_at IS NULL
+          LIMIT 50
+        `;
+        for (const peer of peerRows) {
+          const text = await DocumentVerificationService.extractTextFromFile(
+            peer.storage_path,
+            peer.original_filename,
+          );
+          if (text) {
+            peerList.push({
+              submissionId: peer.id,
+              studentId: peer.student_id,
+              studentName: peer.student_name,
+              text,
+            });
+          }
+        }
+      } catch {
+        // Peer fetch fallback
+      }
+
+      // 4. Run modular document verification pipeline
+      const evaluation = await DocumentVerificationService.evaluateSubmission(
+        {
+          id: submission.id,
+          studentId: submission.student_id,
+          studentName: submission.student_name,
+          storagePath: submission.storage_path,
+          originalFilename: submission.original_filename,
+          fileMimeType: submission.file_mime_type,
+          fileSize: Number(submission.file_size),
+          checksumSha256: submission.checksum_sha256,
+          submittedAt: submission.created_at,
+        },
+        {
+          title: assignment.title,
+          deadline: assignment.deadline,
+          allowedFormats: ["pdf", "docx", "doc", "txt", "png", "jpg", "jpeg"],
+        },
+        peerList,
+      );
+
+      // 5. Store Verification Result
+      const resultId = `res_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+      const overallStatus =
+        evaluation.status === "Verified"
+          ? "Verified"
+          : evaluation.status === "Needs Review"
+            ? "Needs Teacher Review"
+            : evaluation.status === "Invalid File"
+              ? "Invalid File"
+              : "Processing Failed";
+
+      const metadataFindingsPayload = {
+        wordCount: evaluation.extractedWordCount,
+        author: evaluation.editPrediction?.author,
+        lastModifiedBy: evaluation.editPrediction?.lastModifiedBy,
+        suspiciousFlags: evaluation.editPrediction?.editIndicators || [],
+        checks: evaluation.checks,
+        editPrediction: evaluation.editPrediction || null,
+        forensics: evaluation.forensics
+          ? {
+              success: evaluation.forensics.success,
+              riskScore: evaluation.forensics.riskScore,
+              badgeLevel: evaluation.forensics.badgeLevel,
+              verdict: evaluation.forensics.verdict,
+              signals: evaluation.forensics.signals,
+              warnings: evaluation.forensics.warnings,
+              metadata: evaluation.forensics.metadata,
+              inspectedAt: evaluation.forensics.inspectedAt,
+            }
+          : null,
+      };
+
+      const result: VerificationResult = {
+        id: resultId,
+        jobId: job.id,
+        submissionId: job.submissionId,
+        overallStatus,
+        integrityStatus: evaluation.status,
+        formatValid: evaluation.status !== "Invalid File",
+        metadataFindings: metadataFindingsPayload as VerificationResult["metadataFindings"],
+        textSimilarityFindings: {
+          maxSimilarityScore: evaluation.similarityMetrics.maxSimilarity,
+          matchedSubmissionId: evaluation.similarityMetrics.matchedSubmissionId,
+          matchedStudentName: evaluation.similarityMetrics.matchedStudentName,
+          isFlagged: evaluation.similarityMetrics.flagged,
+        },
+        imageSimilarityFindings: {
+          maxVisualSimilarity: 0,
+          isFlagged: false,
+        },
+        warnings: evaluation.checks.filter((c) => !c.passed).map((c) => c.details),
+        recommendation: evaluation.summary,
+        confidenceScore: evaluation.score,
+        createdAt: new Date().toISOString(),
+      };
+
+      const newSubStatus =
+        evaluation.status === "Verified"
+          ? "Verified"
+          : evaluation.status === "Needs Review"
+            ? "Needs Teacher Review"
+            : "Rejected";
+
+      await sql.begin(async (tx) => {
+        const q = tx as unknown as typeof sql;
+        await q`
+          INSERT INTO verification_results (
+            id, job_id, submission_id, overall_status, integrity_status, format_valid,
+            metadata_findings, text_similarity_findings, image_similarity_findings,
+            warnings, recommendation, confidence_score, created_at
+          ) VALUES (
+            ${result.id},
+            ${result.jobId || null},
+            ${result.submissionId},
+            ${result.overallStatus},
+            ${result.integrityStatus},
+            ${result.formatValid},
+            ${JSON.stringify(result.metadataFindings)}::jsonb,
+            ${JSON.stringify(result.textSimilarityFindings)}::jsonb,
+            ${JSON.stringify(result.imageSimilarityFindings)}::jsonb,
+            ${JSON.stringify(result.warnings)}::jsonb,
+            ${result.recommendation},
+            ${result.confidenceScore},
+            ${result.createdAt}::timestamptz
+          )
+        `;
+
+        await q`
+          UPDATE assignment_submissions
+          SET status = ${newSubStatus}, verification_status = ${evaluation.status}, updated_at = NOW()
+          WHERE id = ${job.submissionId} AND deleted_at IS NULL
+        `;
+      });
+
+      // 6. Notify Student (linked users.id, not students.id)
+      if (!job.institutionId) {
+        throw new Error(`Missing institutionId on verification job ${job.id}`);
+      }
+      const studentUserRows = await sql<Array<{ user_id: string | null }>>`
+        SELECT user_id FROM public.students WHERE id = ${job.studentId} AND deleted_at IS NULL LIMIT 1
+      `;
+      const recipientUserId = studentUserRows[0]?.user_id;
+      if (recipientUserId) {
+        await NotificationService.createNotification({
+          institutionId: job.institutionId,
+          userId: recipientUserId,
+          role: "student",
+          title:
+            evaluation.status === "Verified"
+              ? "Submission Verified"
+              : "Submission Flagged for Review",
+          message:
+            evaluation.status === "Verified"
+              ? `Your submission for "${assignment.title || "Assignment"}" has successfully passed automated verification.`
+              : `Your submission for "${assignment.title || "Assignment"}" requires teacher review: ${evaluation.summary}`,
+          type: evaluation.status === "Verified" ? "verification_completed" : "needs_review",
+        });
+      }
+
+      // 7. Finalize Job Status
+      const finalJobStatus = evaluation.status === "Needs Review" ? "NEEDS_REVIEW" : "COMPLETED";
+      await this.finalizeJob(job, finalJobStatus);
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      if (job.attemptCount < job.maxAttempts) {
+        // Re-queue
+        job.status = "PENDING";
+        job.errorMessage = errMsg;
+        try {
+          await sql`
+            UPDATE verification_jobs
+            SET status = 'PENDING', error_message = ${errMsg}, updated_at = NOW()
+            WHERE id = ${job.id}
+          `;
+        } catch {
+          // Re-queue error fallback
+        }
+      } else {
+        await this.finalizeJob(job, "FAILED", errMsg);
+      }
+    }
+  }
+
+  private static async finalizeJob(
+    job: VerificationJob,
+    status: "COMPLETED" | "NEEDS_REVIEW" | "FAILED",
+    errorMsg?: string,
+  ): Promise<void> {
+    job.status = status;
+    job.completedAt = new Date().toISOString();
+    if (errorMsg) job.errorMessage = errorMsg;
+
+    try {
+      await sql`
+        UPDATE verification_jobs
+        SET status = ${status}, completed_at = NOW(), error_message = ${errorMsg || null}, updated_at = NOW()
+        WHERE id = ${job.id}
+      `;
+      if (status === "FAILED") {
+        await sql`
+          UPDATE assignment_submissions
+          SET status = 'Processing Failed', verification_status = 'Failed', updated_at = NOW()
+          WHERE id = ${job.submissionId} AND deleted_at IS NULL
+        `;
+      }
+    } catch {
+      // Memory state already preserved
+    }
+  }
+
+  /**
+   * Returns current progress of a verification batch or overall queue,
+   * scoped by institution and (for non-admin teachers) section ownership.
+   */
+  public static async getBatchProgress(
+    batchId?: string,
+    scope?: { institutionId: string; teacherId?: string },
+  ): Promise<QueueProgress> {
+    try {
+      const batchFilter = batchId ? sql`AND vj.batch_id = ${batchId}` : sql``;
+      const instFilter = scope ? sql`AND sub.institution_id = ${scope.institutionId}` : sql``;
+      const teacherFilter = scope?.teacherId ? sql`AND sec.teacher_id = ${scope.teacherId}` : sql``;
+      const rows = await sql`
+        SELECT 
+          COUNT(*)::int as total,
+          COUNT(*) FILTER (WHERE vj.status = 'PENDING')::int as pending,
+          COUNT(*) FILTER (WHERE vj.status = 'PROCESSING')::int as processing,
+          COUNT(*) FILTER (WHERE vj.status = 'COMPLETED')::int as completed,
+          COUNT(*) FILTER (WHERE vj.status = 'NEEDS_REVIEW')::int as needs_review,
+          COUNT(*) FILTER (WHERE vj.status = 'FAILED')::int as failed
+        FROM verification_jobs vj
+        JOIN public.assignment_submissions sub ON sub.id = vj.submission_id
+        JOIN public.sections sec ON sec.id = sub.section_id
+        WHERE sub.deleted_at IS NULL
+          AND sec.deleted_at IS NULL
+          ${batchFilter}
+          ${instFilter}
+          ${teacherFilter}
+      `;
+
+      if (rows && rows.length > 0) {
+        const r = rows[0];
+        const total = Number(r.total || 0);
+        const pending = Number(r.pending || 0);
+        const processing = Number(r.processing || 0);
+        const completed = Number(r.completed || 0);
+        const needsReview = Number(r.needs_review || 0);
+        const failed = Number(r.failed || 0);
+        const processed = completed + needsReview + failed;
+        const percent = total > 0 ? Math.round((processed / total) * 100) : 100;
+
+        return {
+          batchId: batchId || "all",
+          total,
+          processed,
+          pending,
+          processing,
+          verified: completed,
+          needsReview,
+          failed,
+          percent,
+          isComplete: processed >= total && total > 0,
+        };
+      }
+      return {
+        batchId: batchId || "all",
+        total: 0,
+        processed: 0,
+        pending: 0,
+        processing: 0,
+        verified: 0,
+        needsReview: 0,
+        failed: 0,
+        percent: 100,
+        isComplete: false,
+      };
+    } catch (err) {
+      console.error("[VerificationQueueService] Failed to load batch progress:", err);
+      throw err;
+    }
+  }
+}

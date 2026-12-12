@@ -1,7 +1,7 @@
 import { api, type ApiResponse } from "./api";
 import { registerCacheClearer } from "./auth";
 import type { SpreadsheetRow } from "./teacher";
-import type { StudentDashboardData } from "./student";
+import type { StudentDashboardData } from "@handover/shared";
 import type {
   Announcement,
   Assignment,

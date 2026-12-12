@@ -17,7 +17,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useAuth } from "@/services/auth";
-import { DashboardMockup } from "@/components/auth/DashboardMockup";
+import { DashboardMockup } from "@/features/auth/DashboardMockup";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({

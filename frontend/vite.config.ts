@@ -10,6 +10,11 @@ export default defineConfig({
   },
   vite: {
     envDir: rootEnvDir,
+    resolve: {
+      alias: {
+        "@handover/shared": path.resolve(import.meta.dirname, "../shared/src/index.ts"),
+      },
+    },
     server: {
       host: "127.0.0.1",
       port: 5173,
