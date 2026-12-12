@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Users,
@@ -12,6 +13,7 @@ import {
   GraduationCap,
   ShieldCheck,
   ShoppingBag,
+  ScanText,
   X,
 } from "lucide-react";
 import type { UserRole } from "@/types";
@@ -28,6 +30,8 @@ export type TeacherTab =
 
 export type StudentTab =
   "overview" | "assignments" | "group" | "marks" | "announcements" | "marketplace" | "profile";
+
+export type AdminTab = "faculty" | "audit-logs";
 
 interface SidebarProps {
   role: UserRole;
@@ -109,7 +113,18 @@ export function Sidebar({
     },
   ];
 
-  const navGroups = role === "teacher" ? teacherNavGroups : studentNavGroups;
+  const adminNavGroups: Array<{ group: string; items: NavItem[] }> = [
+    {
+      group: "Administration",
+      items: [
+        { id: "faculty", label: "Faculty Accounts", icon: Users },
+        { id: "audit-logs", label: "Security Audit Logs", icon: ShieldCheck },
+      ],
+    },
+  ];
+
+  const navGroups =
+    role === "admin" ? adminNavGroups : role === "teacher" ? teacherNavGroups : studentNavGroups;
 
   const handleSelectTab = (tabId: string) => {
     onTabChange(tabId);
@@ -125,7 +140,9 @@ export function Sidebar({
         <div className="flex items-center justify-between p-2.5 rounded-md bg-slate-50 border border-slate-200/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-md bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-              {role === "teacher" ? (
+              {role === "admin" ? (
+                <ShieldCheck className="w-4 h-4 text-slate-800" />
+              ) : role === "teacher" ? (
                 <GraduationCap className="w-4 h-4 text-slate-800" />
               ) : (
                 <Users className="w-4 h-4 text-slate-800" />
@@ -133,12 +150,20 @@ export function Sidebar({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-slate-900 truncate">
-                {role === "teacher" ? "Faculty Workspace" : "Student Portal"}
+                {role === "admin"
+                  ? "Admin Console"
+                  : role === "teacher"
+                    ? "Faculty Workspace"
+                    : "Student Portal"}
               </div>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                 <span className="text-[11px] text-slate-500 truncate">
-                  {role === "teacher" ? "Dept. of CS" : "Verified Student"}
+                  {role === "admin"
+                    ? "Institution Admin"
+                    : role === "teacher"
+                      ? "Dept. of CS"
+                      : "Verified Student"}
                 </span>
               </div>
             </div>
@@ -202,6 +227,25 @@ export function Sidebar({
             })}
           </div>
         ))}
+
+        {/* AI Document Scanner Direct Workspace Link */}
+        <div className="space-y-0.5 pt-1 border-t border-slate-100">
+          <div className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-slate-400 tracking-normal">
+            Tools
+          </div>
+          <Link
+            to="/scanner"
+            onClick={() => {
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-normal transition-colors group"
+          >
+            <div className="flex items-center gap-2.5">
+              <ScanText className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-slate-600 transition-colors" />
+              <span>AI Document Scanner</span>
+            </div>
+          </Link>
+        </div>
       </nav>
 
       {/* Grounded Institutional Context Footer */}

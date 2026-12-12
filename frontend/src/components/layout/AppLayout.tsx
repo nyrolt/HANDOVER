@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Sidebar, type TeacherTab, type StudentTab } from "./Sidebar";
+import { Sidebar, type TeacherTab, type StudentTab, type AdminTab } from "./Sidebar";
 import { Header } from "./Header";
 import { useAuth } from "@/services/auth";
 import { academicApi, subscribeData } from "@/services/academicApi";
 import { AddStudentModal } from "@/components/common/AddStudentModal";
+
+// Admin Views
+import { AdminPortal } from "@/features/admin/AdminPortal";
 
 // Teacher Views
 import { TeacherOverview } from "@/features/dashboard/TeacherOverview";
@@ -25,11 +28,12 @@ import { StudentProfile } from "@/features/profile/StudentProfile";
 import { StudentMarketplace } from "@/features/marketplace/StudentMarketplace";
 
 export function AppLayout() {
-  const { user, isTeacher, isStudent, studentProfile } = useAuth();
+  const { user, isTeacher, isStudent, isAdmin, studentProfile } = useAuth();
 
   // Tab State
   const [teacherTab, setTeacherTab] = useState<TeacherTab>("overview");
   const [studentTab, setStudentTab] = useState<StudentTab>("overview");
+  const [adminTab, setAdminTab] = useState<AdminTab>("faculty");
   const [targetSpreadsheetSectionId, setTargetSpreadsheetSectionId] = useState<string | undefined>(
     undefined,
   );
@@ -122,7 +126,20 @@ export function AppLayout() {
     }
   };
 
-  const pageTitle = isTeacher ? getTeacherTitle(teacherTab) : getStudentTitle(studentTab);
+  const getAdminTitle = (tab: AdminTab) => {
+    switch (tab) {
+      case "faculty":
+        return "Institution Faculty Provisioning";
+      case "audit-logs":
+        return "Security Audit Logs";
+    }
+  };
+
+  const pageTitle = isAdmin
+    ? getAdminTitle(adminTab)
+    : isTeacher
+      ? getTeacherTitle(teacherTab)
+      : getStudentTitle(studentTab);
 
   const handleTeacherNavigate = (tab: string, sectionId?: string) => {
     setTeacherTab(tab as TeacherTab);
@@ -136,7 +153,7 @@ export function AppLayout() {
       {/* Top Header */}
       <Header
         currentTitle={pageTitle}
-        onSearch={teacherTab === "students" ? (q) => setSearchQuery(q) : undefined}
+        onSearch={isTeacher && teacherTab === "students" ? (q) => setSearchQuery(q) : undefined}
         searchQuery={searchQuery}
         onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
         isMobileMenuOpen={mobileMenuOpen}
@@ -147,9 +164,10 @@ export function AppLayout() {
         {/* Sidebar */}
         <Sidebar
           role={user.role}
-          activeTab={isTeacher ? teacherTab : studentTab}
+          activeTab={isAdmin ? adminTab : isTeacher ? teacherTab : studentTab}
           onTabChange={(tab) => {
-            if (isTeacher) setTeacherTab(tab as TeacherTab);
+            if (isAdmin) setAdminTab(tab as AdminTab);
+            else if (isTeacher) setTeacherTab(tab as TeacherTab);
             else setStudentTab(tab as StudentTab);
             setMobileMenuOpen(false);
           }}
@@ -161,7 +179,9 @@ export function AppLayout() {
 
         {/* Dynamic Content Pane */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 min-w-0 max-w-7xl mx-auto w-full space-y-6">
-          {isTeacher ? (
+          {isAdmin ? (
+            <AdminPortal activeTab={adminTab} />
+          ) : isTeacher ? (
             <>
               {teacherTab === "overview" && (
                 <TeacherOverview

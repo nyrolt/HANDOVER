@@ -24,8 +24,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { academicApi, subscribeData } from "@/services/academicApi";
+import { submissionsApi, type SubmissionDetailsResponse } from "@/services/submissionsApi";
 import type { SpreadsheetRow } from "@/services/teacher";
-import type { Assignment, GroupRequest, ProjectGroup, Section } from "@/types";
+import type { ActivityLog, Assignment, GroupRequest, ProjectGroup, Section } from "@/types";
 import { AsciiGlitchRipple } from "@/components/ui/ascii-glitch-ripple";
 
 interface TeacherOverviewProps {
@@ -94,13 +95,17 @@ export function TeacherOverview({
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [groups, setGroups] = useState<ProjectGroup[]>([]);
   const [pendingRequests, setPendingRequests] = useState<GroupRequest[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionDetailsResponse[]>([]);
 
   const loadOverviewData = React.useCallback(async () => {
-    const [secRes, asgRes, grpRes, reqRes] = await Promise.all([
+    const [secRes, asgRes, grpRes, reqRes, actRes, subRes] = await Promise.all([
       academicApi.getSections(),
       academicApi.getTeacherAssignments(),
       academicApi.getTeacherProjectGroups(),
       academicApi.getTeacherGroupRequests(),
+      academicApi.getTeacherActivity(30),
+      submissionsApi.getSubmissions(),
     ]);
     if (secRes.success && secRes.data) {
       setSections(secRes.data);
@@ -117,6 +122,8 @@ export function TeacherOverview({
     if (reqRes.success && reqRes.data) {
       setPendingRequests(reqRes.data.filter((r) => r.status === "Pending"));
     }
+    if (actRes.success && actRes.data) setActivityLogs(actRes.data);
+    if (subRes.success && subRes.data) setSubmissions(subRes.data);
   }, []);
 
   useEffect(() => {
@@ -152,23 +159,104 @@ export function TeacherOverview({
       ? (allRows.reduce((acc, r) => acc + (r.total || 0), 0) / totalStudents).toFixed(1)
       : "0";
 
-  // Weekly submission velocity data (Mon - Sun)
-  const weeklyVelocity = [
-    { day: "MON", count: 28, pct: 65, label: "Theory Unit Submissions" },
-    { day: "TUE", count: 42, pct: 90, label: "Lab Journals & Benchmarks" },
-    { day: "WED", count: 35, pct: 75, label: "Practical Execution Viva" },
-    { day: "THU", count: 50, pct: 100, label: "Peak Marks Entry Day" },
-    { day: "FRI", count: 38, pct: 82, label: "Project Milestone Reviews" },
-    { day: "SAT", count: 18, pct: 40, label: "Weekend Capstone Git PRs" },
-    { day: "SUN", count: 12, pct: 28, label: "Offline Record Sync" },
-  ];
+  // Live cohort grade distribution computed from enrolled student rows
+  const cohortDistribution = React.useMemo(() => {
+    if (allRows.length === 0) {
+      return {
+        oCount: 0,
+        aPlusCount: 0,
+        aCount: 0,
+        otherCount: 0,
+        oPct: 0,
+        aPlusPct: 0,
+        aPct: 0,
+        otherPct: 0,
+      };
+    }
+    let oCount = 0;
+    let aPlusCount = 0;
+    let aCount = 0;
+    let otherCount = 0;
+    for (const row of allRows) {
+      const pct = row.maxTotal > 0 ? (row.total / row.maxTotal) * 100 : 0;
+      if (pct >= 90) oCount++;
+      else if (pct >= 80) aPlusCount++;
+      else if (pct >= 70) aCount++;
+      else otherCount++;
+    }
+    const n = allRows.length;
+    return {
+      oCount,
+      aPlusCount,
+      aCount,
+      otherCount,
+      oPct: Math.round((oCount / n) * 100),
+      aPlusPct: Math.round((aPlusCount / n) * 100),
+      aPct: Math.round((aCount / n) * 100),
+      otherPct: Math.round((otherCount / n) * 100),
+    };
+  }, [allRows]);
 
-  const filteredLogs: Array<{
-    id: string;
-    action: string;
-    description: string;
-    timestamp: string;
-  }> = [];
+  // Live 7-day submission velocity computed from fetched submissions
+  const { weeklyVelocity, totalLast7Days, peakVelocityDay } = React.useMemo(() => {
+    const shortDays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    const fullDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const toDateKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    const buckets = Array.from({ length: 7 }, (_, idx) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() - (6 - idx));
+      return {
+        dateKey: toDateKey(d),
+        day: shortDays[d.getDay()]!,
+        fullDay: fullDays[d.getDay()]!,
+        label: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+        count: 0,
+      };
+    });
+
+    const bucketByKey = new Map(buckets.map((b) => [b.dateKey, b]));
+    for (const sub of submissions) {
+      const rawTs = sub.created_at || sub.createdAt;
+      if (!rawTs) continue;
+      const parsed = new Date(rawTs);
+      if (Number.isNaN(parsed.getTime())) continue;
+      const target = bucketByKey.get(toDateKey(parsed));
+      if (target) target.count += 1;
+    }
+
+    const total = buckets.reduce((sum, b) => sum + b.count, 0);
+    const maxCount = Math.max(...buckets.map((b) => b.count), 0);
+    let peak = buckets[0]!;
+    for (const b of buckets) {
+      if (b.count > peak.count) peak = b;
+    }
+
+    const series = buckets.map((b) => ({
+      day: b.day,
+      fullDay: b.fullDay,
+      count: b.count,
+      pct:
+        maxCount > 0 ? (b.count > 0 ? Math.max(12, Math.round((b.count / maxCount) * 100)) : 0) : 0,
+      label: b.label,
+    }));
+
+    return {
+      weeklyVelocity: series,
+      totalLast7Days: total,
+      peakVelocityDay: peak,
+    };
+  }, [submissions]);
+
+  const filteredLogs = activityLogs.filter((log) => {
+    if (activityFilter === "all") return true;
+    if (activityFilter === "mark") return log.type === "marks";
+    return log.type === activityFilter;
+  });
 
   const stats = [
     {
@@ -498,10 +586,30 @@ export function TeacherOverview({
                 </span>
               </div>
               <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden flex border border-slate-200/40">
-                <div className="bg-emerald-500 h-full w-[45%]" title="Outstanding (O)" />
-                <div className="bg-blue-500 h-full w-[30%]" title="Excellent (A+)" />
-                <div className="bg-indigo-500 h-full w-[15%]" title="Very Good (A)" />
-                <div className="bg-amber-400 h-full w-[10%]" title="Passing Average" />
+                {allRows.length > 0 && (
+                  <>
+                    <div
+                      className="bg-emerald-500 h-full transition-all duration-300"
+                      style={{ width: `${cohortDistribution.oPct}%` }}
+                      title={`Outstanding (O): ${cohortDistribution.oCount} (${cohortDistribution.oPct}%)`}
+                    />
+                    <div
+                      className="bg-blue-500 h-full transition-all duration-300"
+                      style={{ width: `${cohortDistribution.aPlusPct}%` }}
+                      title={`Excellent (A+): ${cohortDistribution.aPlusCount} (${cohortDistribution.aPlusPct}%)`}
+                    />
+                    <div
+                      className="bg-indigo-500 h-full transition-all duration-300"
+                      style={{ width: `${cohortDistribution.aPct}%` }}
+                      title={`Very Good (A): ${cohortDistribution.aCount} (${cohortDistribution.aPct}%)`}
+                    />
+                    <div
+                      className="bg-amber-400 h-full transition-all duration-300"
+                      style={{ width: `${cohortDistribution.otherPct}%` }}
+                      title={`B/C & Below: ${cohortDistribution.otherCount} (${cohortDistribution.otherPct}%)`}
+                    />
+                  </>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-slate-500 font-mono">
                 <span className="flex items-center gap-1.5">
@@ -536,7 +644,9 @@ export function TeacherOverview({
               </div>
 
               <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
-                Peak: Thursday (50 Evaluations)
+                {totalLast7Days > 0
+                  ? `Peak: ${peakVelocityDay.fullDay} (${peakVelocityDay.count} Submission${peakVelocityDay.count === 1 ? "" : "s"})`
+                  : "No submissions in last 7 days"}
               </span>
             </div>
 
@@ -575,9 +685,9 @@ export function TeacherOverview({
 
               {hoveredDay !== null && (
                 <div className="mt-3 text-xs text-center text-slate-600 font-mono bg-slate-50 p-2 rounded-lg border border-slate-100 animate-in fade-in">
-                  <strong>{weeklyVelocity[hoveredDay]?.day}</strong>:{" "}
-                  {weeklyVelocity[hoveredDay]?.count} evaluated —{" "}
-                  {weeklyVelocity[hoveredDay]?.label}
+                  <strong>{weeklyVelocity[hoveredDay]?.fullDay}</strong> (
+                  {weeklyVelocity[hoveredDay]?.label}): {weeklyVelocity[hoveredDay]?.count}{" "}
+                  submission{weeklyVelocity[hoveredDay]?.count === 1 ? "" : "s"}
                 </div>
               )}
             </div>

@@ -516,10 +516,11 @@ export function GroupProjectsManager() {
                 </div>
               </div>
 
-              {/* Deliverables Stats Summary */}
+              {/* Deliverables Stats Summary (only shown when deliverables exist) */}
               {(() => {
                 const deliverables = group.deliverables || [];
                 const deliverablesCount = deliverables.length;
+                if (deliverablesCount === 0) return null;
                 const pendingScanCount = deliverables.filter(
                   (d) =>
                     d.verificationStatus === "unverified" || d.verificationStatus === "pending",
