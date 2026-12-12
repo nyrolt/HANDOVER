@@ -1,11 +1,7 @@
 import { db } from "./db";
-import {
-  computeGrade,
-  escapeCsvCell,
-  type Section,
-  type SpreadsheetRow,
-  type User,
-} from "@handover/shared";
+import { computeGrade, escapeCsvCell, type SpreadsheetRow, type User } from "@handover/shared";
+
+export const MAX_CSV_IMPORT_ROWS = 500;
 
 export { computeGrade, escapeCsvCell, type SpreadsheetRow };
 
@@ -125,69 +121,6 @@ export async function generateSectionMarksCSV(sectionId: string, actor: User): P
   return csvRows.join("\n");
 }
 
-interface BrowserDocument {
-  createElement(tagName: string): {
-    setAttribute(name: string, value: string): void;
-    click(): void;
-  };
-  body: {
-    appendChild(child: unknown): unknown;
-    removeChild(child: unknown): unknown;
-  };
-}
-
-export function exportToCSV(section: Section | undefined, rows: SpreadsheetRow[]): void {
-  const headers = [
-    "Roll No",
-    "Student Name",
-    "Email",
-    "Section",
-    "Project Group",
-    "Internal (/20)",
-    "Lab (/20)",
-    "Practical (/20)",
-    "Project (/20)",
-    "Total (/80)",
-    "Grade",
-  ];
-
-  const csvRows = [headers.join(",")];
-
-  rows.forEach((r) => {
-    const line = [
-      escapeCsvCell(r.rollNumber),
-      escapeCsvCell(r.name),
-      escapeCsvCell(r.email),
-      escapeCsvCell(r.sectionName),
-      escapeCsvCell(r.projectGroupName),
-      r.internalMarks,
-      r.labRecordMarks,
-      r.practicalMarks,
-      r.projectMarks,
-      r.total,
-      escapeCsvCell(r.grade),
-    ];
-    csvRows.push(line.join(","));
-  });
-
-  const globalObj = globalThis as unknown as { document?: BrowserDocument };
-  if (typeof globalObj.document !== "undefined") {
-    const doc = globalObj.document;
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = doc.createElement("a");
-    link.setAttribute("href", url);
-    const filename = section?.sectionName
-      ? `${section.sectionName.replace(/\s+/g, "_")}_Marksheet.csv`
-      : "Section_Marksheet.csv";
-    link.setAttribute("download", filename);
-    doc.body.appendChild(link);
-    link.click();
-    doc.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  }
-}
-
 export async function parseAndImportCSV(
   csvText: string,
   sectionId: string,
@@ -200,11 +133,18 @@ export async function parseAndImportCSV(
     return { addedCount: 0, errors: ["CSV file is empty or missing data rows."] };
   }
 
+  const dataLines = lines.slice(1);
+  if (dataLines.length > MAX_CSV_IMPORT_ROWS) {
+    return {
+      addedCount: 0,
+      errors: [`CSV import exceeds the maximum limit of ${MAX_CSV_IMPORT_ROWS} rows per upload.`],
+    };
+  }
+
   const existingStudents = await db.getStudents(sectionId, actor);
   const existingRolls = new Set(existingStudents.map((s) => s.rollNumber.toLowerCase()));
   const existingEmails = new Set(existingStudents.map((s) => s.email.toLowerCase()));
 
-  const dataLines = lines.slice(1);
   let addedCount = 0;
   const errors: string[] = [];
 

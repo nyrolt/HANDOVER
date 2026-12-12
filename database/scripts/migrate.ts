@@ -16,6 +16,10 @@ function isForwardMigration(filename: string): boolean {
   return lower.endsWith(".sql") && !lower.includes("rollback");
 }
 
+function hasExplicitTransaction(sqlText: string): boolean {
+  return /(?:^|\n)\s*BEGIN\s*;/i.test(sqlText) && /(?:^|\n)\s*COMMIT\s*;/i.test(sqlText);
+}
+
 async function runMigrations() {
   const directUrl = process.env["DIRECT_URL"] || process.env["DATABASE_URL"];
   if (!directUrl) {
@@ -69,12 +73,24 @@ async function runMigrations() {
         const fullPath = path.join(migrationsDir, file);
         const content = fs.readFileSync(fullPath, "utf-8");
         console.log(`Executing migration: ${file}...`);
-        await sql.unsafe(content);
-        await sql`
-          INSERT INTO public.schema_migrations (filename)
-          VALUES (${file})
-          ON CONFLICT (filename) DO NOTHING
-        `;
+        if (hasExplicitTransaction(content)) {
+          await sql.unsafe(content);
+          await sql`
+            INSERT INTO public.schema_migrations (filename)
+            VALUES (${file})
+            ON CONFLICT (filename) DO NOTHING
+          `;
+        } else {
+          await sql.begin(async (tx) => {
+            const q = tx as unknown as typeof sql;
+            await q.unsafe(content);
+            await q`
+              INSERT INTO public.schema_migrations (filename)
+              VALUES (${file})
+              ON CONFLICT (filename) DO NOTHING
+            `;
+          });
+        }
         applied.add(file);
       }
     }

@@ -24,6 +24,7 @@ export class VerificationQueueService {
   private static concurrencyLimit = 5;
   private static activeWorkers = 0;
   private static isLoopRunning = false;
+  private static recoveryTimer: ReturnType<typeof setInterval> | null = null;
 
   /**
    * Enqueues a batch of submissions for verification.
@@ -41,6 +42,7 @@ export class VerificationQueueService {
     options: { autoStart?: boolean } = {},
   ): Promise<{ batchId: string; queuedCount: number }> {
     let position = 1;
+    let actualQueuedCount = 0;
     for (const sub of submissions) {
       const jobId = `job_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
       const job: VerificationJob = {
@@ -76,6 +78,7 @@ export class VerificationQueueService {
         `;
 
         if (inserted.length > 0) {
+          actualQueuedCount++;
           await q`
             UPDATE assignment_submissions
             SET status = 'Queued for Verification', verification_status = 'Queued', updated_at = NOW()
@@ -86,11 +89,11 @@ export class VerificationQueueService {
     }
 
     // Trigger queue worker processing in background (unless disabled in tests)
-    if (options.autoStart !== false) {
+    if (options.autoStart !== false && actualQueuedCount > 0) {
       this.startWorkerPool();
     }
 
-    return { batchId, queuedCount: submissions.length };
+    return { batchId, queuedCount: actualQueuedCount };
   }
 
   /**
@@ -99,12 +102,39 @@ export class VerificationQueueService {
   public static async drainQueueForTests(_workerId = "test-worker"): Promise<number> {
     let processed = 0;
     while (true) {
-      const job = await this.claimNextPendingJob();
+      const job = await this.claimNextPendingJob({ ignoreBackoff: true });
       if (!job) break;
       await this.executeJob(job);
       processed++;
     }
     return processed;
+  }
+
+  /**
+   * Periodically recovers stale PROCESSING jobs and restarts the worker pool if any are recovered.
+   */
+  public static startScheduledRecovery(intervalMs = 5 * 60 * 1000): void {
+    this.stopScheduledRecovery();
+    const safeInterval = Math.max(30_000, intervalMs);
+    this.recoveryTimer = setInterval(() => {
+      void this.recoverStaleJobs()
+        .then((recovered) => {
+          if (recovered > 0) {
+            this.startWorkerPool();
+          }
+        })
+        .catch(() => {});
+    }, safeInterval);
+    if (typeof this.recoveryTimer.unref === "function") {
+      this.recoveryTimer.unref();
+    }
+  }
+
+  public static stopScheduledRecovery(): void {
+    if (this.recoveryTimer) {
+      clearInterval(this.recoveryTimer);
+      this.recoveryTimer = null;
+    }
   }
 
   /**
@@ -164,10 +194,15 @@ export class VerificationQueueService {
   }
 
   /**
-   * Atomically claims the next pending job from the queue.
+   * Atomically claims the next pending job from the queue, respecting exponential retry backoff.
    */
-  private static async claimNextPendingJob(): Promise<VerificationJob | null> {
+  private static async claimNextPendingJob(options?: {
+    ignoreBackoff?: boolean;
+  }): Promise<VerificationJob | null> {
     const workerId = `worker_${process.pid}_${Math.random().toString(36).substring(2, 7)}`;
+    const backoffClause = options?.ignoreBackoff
+      ? sql``
+      : sql`AND (attempt_count = 0 OR updated_at <= NOW() - (POWER(2, LEAST(attempt_count, 5)) * INTERVAL '5 seconds'))`;
 
     try {
       const rows = await sql<VerificationJob[]>`
@@ -176,6 +211,7 @@ export class VerificationQueueService {
         WHERE id = (
           SELECT id FROM verification_jobs
           WHERE status = 'PENDING'
+            ${backoffClause}
           ORDER BY priority DESC, queue_position ASC, created_at ASC
           LIMIT 1
           FOR UPDATE SKIP LOCKED
@@ -267,7 +303,7 @@ export class VerificationQueueService {
         // Fallback to default assignment constraints
       }
 
-      // 3. Fetch peer submissions for plagiarism / text similarity comparison
+      // 3. Fetch peer submissions + cached extracted text in a single query (eliminates N*N storage downloads)
       const peerList: ExistingSubmissionText[] = [];
       try {
         interface PeerRow {
@@ -276,22 +312,39 @@ export class VerificationQueueService {
           student_name: string;
           storage_path: string;
           original_filename: string;
+          cached_text: string | null;
         }
         const peerRows = await sql<PeerRow[]>`
-          SELECT id, student_id, student_name, storage_path, original_filename
-          FROM assignment_submissions
-          WHERE institution_id = ${job.institutionId}
-            AND section_id = ${job.sectionId}
-            AND assignment_id = ${job.assignmentId}
-            AND id != ${job.submissionId}
-            AND deleted_at IS NULL
+          SELECT
+            s.id,
+            s.student_id,
+            s.student_name,
+            s.storage_path,
+            s.original_filename,
+            r.cached_text
+          FROM public.assignment_submissions s
+          LEFT JOIN LATERAL (
+            SELECT vr.metadata_findings->>'extractedTextCache' AS cached_text
+            FROM public.verification_results vr
+            WHERE vr.submission_id = s.id
+            ORDER BY vr.created_at DESC
+            LIMIT 1
+          ) r ON true
+          WHERE s.institution_id = ${job.institutionId}
+            AND s.section_id = ${job.sectionId}
+            AND s.assignment_id = ${job.assignmentId}
+            AND s.id != ${job.submissionId}
+            AND s.deleted_at IS NULL
           LIMIT 50
         `;
         for (const peer of peerRows) {
-          const text = await DocumentVerificationService.extractTextFromFile(
-            peer.storage_path,
-            peer.original_filename,
-          );
+          const text =
+            peer.cached_text && peer.cached_text.length > 0
+              ? peer.cached_text
+              : await DocumentVerificationService.extractTextFromFile(
+                  peer.storage_path,
+                  peer.original_filename,
+                );
           if (text) {
             peerList.push({
               submissionId: peer.id,
@@ -339,6 +392,7 @@ export class VerificationQueueService {
 
       const metadataFindingsPayload = {
         wordCount: evaluation.extractedWordCount,
+        extractedTextCache: evaluation.extractedText || "",
         author: evaluation.editPrediction?.author,
         lastModifiedBy: evaluation.editPrediction?.lastModifiedBy,
         suspiciousFlags: evaluation.editPrediction?.editIndicators || [],
@@ -403,10 +457,10 @@ export class VerificationQueueService {
             ${result.overallStatus},
             ${result.integrityStatus},
             ${result.formatValid},
-            ${JSON.stringify(result.metadataFindings)}::jsonb,
-            ${JSON.stringify(result.textSimilarityFindings)}::jsonb,
-            ${JSON.stringify(result.imageSimilarityFindings)}::jsonb,
-            ${JSON.stringify(result.warnings)}::jsonb,
+            ${sql.json(result.metadataFindings as unknown as Parameters<typeof sql.json>[0])},
+            ${sql.json(result.textSimilarityFindings as unknown as Parameters<typeof sql.json>[0])},
+            ${sql.json(result.imageSimilarityFindings as unknown as Parameters<typeof sql.json>[0])},
+            ${sql.json(result.warnings as unknown as Parameters<typeof sql.json>[0])},
             ${result.recommendation},
             ${result.confidenceScore},
             ${result.createdAt}::timestamptz
@@ -451,7 +505,7 @@ export class VerificationQueueService {
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       if (job.attemptCount < job.maxAttempts) {
-        // Re-queue
+        // Re-queue with exponential backoff trigger
         job.status = "PENDING";
         job.errorMessage = errMsg;
         try {
@@ -462,6 +516,13 @@ export class VerificationQueueService {
           `;
         } catch {
           // Re-queue error fallback
+        }
+        const backoffMs = Math.pow(2, Math.min(job.attemptCount, 5)) * 5000;
+        const retryTimer = setTimeout(() => {
+          this.startWorkerPool();
+        }, backoffMs);
+        if (typeof retryTimer.unref === "function") {
+          retryTimer.unref();
         }
       } else {
         await this.finalizeJob(job, "FAILED", errMsg);

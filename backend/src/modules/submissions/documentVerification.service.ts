@@ -35,6 +35,7 @@ export interface VerificationEvaluation {
   summary: string;
   notes: string;
   extractedWordCount: number;
+  extractedText?: string;
   forensics?: PythonForensicsResult;
   editPrediction?: EditPredictionResult;
 }
@@ -386,6 +387,7 @@ export class DocumentVerificationService {
             : "Verification failed: Corrupt binary or invalid file signature.",
       notes: `Evaluated by Handover Automated Verification Engine v2.0 (with Teacher Scan Python Engine) on ${new Date().toISOString()}`,
       extractedWordCount: wordCount,
+      extractedText: extractedText.slice(0, 50_000),
       forensics,
       editPrediction: editPred,
     };

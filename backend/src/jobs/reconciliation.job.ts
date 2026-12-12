@@ -83,6 +83,7 @@ export class MarksReconciliationService {
         s.assignment_id,
         s.student_id,
         s.student_name,
+        s.graded_marks,
         s.created_at,
         sec.teacher_id AS section_teacher_id,
         st.user_id AS student_user_id,
@@ -90,7 +91,8 @@ export class MarksReconciliationService {
         m.internal_marks,
         m.lab_record_marks,
         m.practical_marks,
-        m.project_marks
+        m.project_marks,
+        m.assignment_marks
       FROM public.assignment_submissions s
       JOIN public.sections sec ON sec.id = s.section_id
       LEFT JOIN public.students st ON st.id = s.student_id
@@ -110,13 +112,18 @@ export class MarksReconciliationService {
 
     for (const row of verifiedSubs) {
       totalVerified++;
+      // Primary check: explicit per-submission grade (s.graded_marks IS NOT NULL, including 0).
+      // Fallback: legacy gradebook marks (assignment_marks or continuous total > 0) when
+      // per-submission grading has not yet been recorded on the submission row.
+      const hasSubmissionGrade = row.graded_marks !== null && row.graded_marks !== undefined;
       const totalEntered =
         Number(row.internal_marks ?? 0) +
         Number(row.lab_record_marks ?? 0) +
         Number(row.practical_marks ?? 0) +
-        Number(row.project_marks ?? 0);
+        Number(row.project_marks ?? 0) +
+        Number(row.assignment_marks ?? 0);
 
-      const hasMarks = Boolean(row.marks_record_id) && totalEntered > 0;
+      const hasMarks = hasSubmissionGrade || (Boolean(row.marks_record_id) && totalEntered > 0);
 
       if (hasMarks) {
         totalWithMarks++;

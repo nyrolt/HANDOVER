@@ -33,7 +33,8 @@ const listener = app.listen(serverConfig.port, serverConfig.host, () => {
     })
     .catch((err) => logger.error(`Failed to recover stale verification jobs: ${err}`));
 
-  // Start background reconciliation, blacklist pruning, and rate-limit/session pruning
+  // Start background queue recovery, reconciliation, blacklist pruning, and rate-limit/session pruning
+  VerificationQueueService.startScheduledRecovery(5 * 60 * 1000);
   MarksReconciliationService.startScheduledReconciliation(3600000);
   TokenBlacklistService.startScheduledPruning(
     parseInt(process.env["TOKEN_BLACKLIST_PRUNE_INTERVAL_MS"] || "900000", 10),
@@ -53,6 +54,7 @@ listener.on("error", (err: NodeJS.ErrnoException) => {
 
 const shutdown = (signal: string) => {
   logger.info(`Received ${signal}, shutting down gracefully...`);
+  VerificationQueueService.stopScheduledRecovery();
   MarksReconciliationService.stopScheduledReconciliation();
   TokenBlacklistService.stopScheduledPruning();
   PersistentRateLimiter.stopScheduledPruning();

@@ -1,6 +1,11 @@
-import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { can } from "@handover/shared";
 import { marketplaceController } from "../../src/modules/marketplace/marketplace.controller";
+import { MarketplaceService } from "../../src/modules/marketplace/marketplace.service";
+import { FileStorageService } from "../../src/integrations/fileStorage.service";
+import { sql } from "../../src/config/database";
 import type { User } from "@handover/shared";
 
 interface ControllerRequest {
@@ -143,5 +148,97 @@ describe("Student Marketplace RBAC & Isolation", () => {
     const { res, state } = createMockRes();
     await marketplaceController.list(req, res);
     expect(state.statusCode).toBe(403);
+  });
+});
+
+describe("Student Marketplace Reliability & Search Hardening", () => {
+  const createdListingIds: string[] = [];
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const id of createdListingIds.splice(0)) {
+      await sql`DELETE FROM public.marketplace_listings WHERE id = ${id}`.catch(() => {});
+    }
+  });
+
+  const seedStudent: User = {
+    id: "usr-seed-student-1",
+    institutionId: "inst-college-1",
+    email: "a.wright@student.university.edu",
+    name: "Seed Student",
+    role: "student",
+    createdAt: new Date().toISOString(),
+  };
+
+  it("deletes an uploaded listing image when the Postgres insert fails", async () => {
+    const tinyPngBase64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    let savedPath = "";
+    const origSave = FileStorageService.saveBuffer.bind(FileStorageService);
+    vi.spyOn(FileStorageService, "saveBuffer").mockImplementation(async (...args) => {
+      const result = await origSave(...args);
+      savedPath = result.storagePath;
+      return result;
+    });
+    const deleteSpy = vi.spyOn(FileStorageService, "deleteFile");
+
+    const invalidFkStudent: User = {
+      ...seedStudent,
+      id: "usr-nonexistent-marketplace-fk",
+    };
+
+    await expect(
+      MarketplaceService.createListing(invalidFkStudent, {
+        listingType: "FOR_SALE",
+        title: "Orphan Cleanup Test Textbook",
+        description: "Should roll back and delete uploaded image on FK failure.",
+        priceCents: 1500,
+        category: "books",
+        condition: "good",
+        imageBase64: tinyPngBase64,
+        imageFilename: "orphan-test.png",
+      }),
+    ).rejects.toThrow();
+
+    expect(savedPath).toBeTruthy();
+    expect(deleteSpy).toHaveBeenCalledWith(savedPath);
+    expect(fs.existsSync(savedPath)).toBe(false);
+  });
+
+  it("escapes % and _ wildcards in listListings search queries", async () => {
+    const tag = crypto.randomUUID().slice(0, 8);
+    const plainListing = await MarketplaceService.createListing(seedStudent, {
+      listingType: "FOR_SALE",
+      title: `Ordinary Calc Book ${tag}`,
+      description: `Clean hardcover edition ${tag}`,
+      priceCents: 2000,
+      category: "books",
+      condition: "good",
+    });
+    createdListingIds.push(plainListing.id);
+
+    const literalWildcardListing = await MarketplaceService.createListing(seedStudent, {
+      listingType: "FOR_SALE",
+      title: `100% Pure_Cotton Lab Coat ${tag}`,
+      description: `Marked with literal percent and underscore ${tag}`,
+      priceCents: 1200,
+      category: "lab-gear",
+      condition: "like_new",
+    });
+    createdListingIds.push(literalWildcardListing.id);
+
+    const percentResults = await MarketplaceService.listListings(seedStudent, {
+      search: "%",
+      limit: 50,
+    });
+    expect(percentResults.some((item) => item.id === literalWildcardListing.id)).toBe(true);
+    expect(percentResults.some((item) => item.id === plainListing.id)).toBe(false);
+
+    const underscoreResults = await MarketplaceService.listListings(seedStudent, {
+      search: "Pure_Cotton",
+      limit: 50,
+    });
+    expect(underscoreResults.some((item) => item.id === literalWildcardListing.id)).toBe(true);
+    expect(underscoreResults.some((item) => item.id === plainListing.id)).toBe(false);
   });
 });

@@ -30,6 +30,9 @@ interface SubmissionRow {
   teacher_review_notes: string | null;
   reviewed_by: string | null;
   reviewed_at: string | Date | null;
+  graded_marks?: number | string | null;
+  graded_at?: string | Date | null;
+  graded_by?: string | null;
   submission_version: number;
   is_latest: boolean;
   converted_from_format: string | null;
@@ -382,6 +385,9 @@ export class SubmissionController {
             teacher_review_notes: row.teacher_review_notes,
             reviewed_by: row.reviewed_by,
             reviewed_at: row.reviewed_at,
+            graded_marks: row.graded_marks ?? null,
+            graded_at: row.graded_at ?? null,
+            graded_by: row.graded_by ?? null,
             submission_version: row.submission_version,
             is_latest: row.is_latest,
             converted_from_format: row.converted_from_format,
@@ -547,6 +553,9 @@ export class SubmissionController {
             teacher_review_notes: submission.teacher_review_notes,
             reviewed_by: submission.reviewed_by,
             reviewed_at: submission.reviewed_at,
+            graded_marks: submission.graded_marks ?? null,
+            graded_at: submission.graded_at ?? null,
+            graded_by: submission.graded_by ?? null,
             submission_version: submission.submission_version,
             is_latest: submission.is_latest,
             converted_from_format: submission.converted_from_format,
@@ -781,40 +790,88 @@ export class SubmissionController {
       assertCan(user, "review:submission", "submission", { institutionId: user.institutionId });
 
       const { id } = req.params as { id: string };
-      const { status, reviewNotes } = (req.body || {}) as {
+      const { status, reviewNotes, gradedMarks } = (req.body || {}) as {
         status?: "Approved" | "Rejected" | "Resubmission Requested";
         reviewNotes?: string;
+        gradedMarks?: unknown;
       };
 
       if (!status || !["Approved", "Rejected", "Resubmission Requested"].includes(status)) {
         return res.status(400).json({ success: false, error: "Invalid review status" });
       }
 
-      const existing = await this.loadAuthorizedSubmission(id, user);
+      let validatedGradedMarks: number | undefined;
+      if (gradedMarks !== undefined) {
+        if (
+          typeof gradedMarks !== "number" ||
+          !Number.isFinite(gradedMarks) ||
+          gradedMarks < 0 ||
+          gradedMarks > 20
+        ) {
+          return res.status(400).json({
+            success: false,
+            error: "gradedMarks must be a finite number between 0 and 20",
+          });
+        }
+        validatedGradedMarks = gradedMarks;
+      }
 
-      const rows = await sql`
-        UPDATE public.assignment_submissions
-        SET
-          teacher_review_status = ${status},
-          teacher_review_notes = ${reviewNotes || null},
-          reviewed_by = ${user.id},
-          reviewed_at = NOW(),
-          status = ${
-            status === "Approved"
-              ? "Verified"
-              : status === "Rejected"
-                ? "Rejected"
-                : "Resubmission Required"
-          },
-          updated_at = NOW()
-        WHERE id = ${existing.id}
-          AND institution_id = ${user.institutionId}
-        RETURNING *
-      `;
+      const existing = await this.loadAuthorizedSubmission(id, user);
+      const nextStatus =
+        status === "Approved"
+          ? "Verified"
+          : status === "Rejected"
+            ? "Rejected"
+            : "Resubmission Required";
+
+      const rows =
+        validatedGradedMarks !== undefined
+          ? await sql`
+              UPDATE public.assignment_submissions
+              SET
+                teacher_review_status = ${status},
+                teacher_review_notes = ${reviewNotes || null},
+                reviewed_by = ${user.id},
+                reviewed_at = NOW(),
+                graded_marks = ${validatedGradedMarks},
+                graded_at = NOW(),
+                graded_by = ${user.id},
+                status = ${nextStatus},
+                updated_at = NOW()
+              WHERE id = ${existing.id}
+                AND institution_id = ${user.institutionId}
+              RETURNING *
+            `
+          : await sql`
+              UPDATE public.assignment_submissions
+              SET
+                teacher_review_status = ${status},
+                teacher_review_notes = ${reviewNotes || null},
+                reviewed_by = ${user.id},
+                reviewed_at = NOW(),
+                status = ${nextStatus},
+                updated_at = NOW()
+              WHERE id = ${existing.id}
+                AND institution_id = ${user.institutionId}
+              RETURNING *
+            `;
 
       const updated = rows[0];
       if (!updated) {
         return res.status(404).json({ success: false, error: "Submission not found" });
+      }
+
+      if (validatedGradedMarks !== undefined) {
+        await sql`
+          UPDATE public.marks_reconciliation_alerts
+          SET status = 'RESOLVED', resolved_at = NOW(), resolved_by = ${user.id}, updated_at = NOW()
+          WHERE institution_id = ${user.institutionId}
+            AND status = 'ACTIVE'
+            AND (
+              submission_id = ${existing.id}
+              OR (student_id = ${existing.student_id} AND assignment_id = ${existing.assignment_id})
+            )
+        `.catch(() => {});
       }
 
       const studentRows = await sql<Array<{ user_id: string | null }>>`
