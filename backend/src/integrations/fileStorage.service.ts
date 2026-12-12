@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { DEFAULT_UPLOADS_DIR } from "../config/paths";
+import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
 
 const UPLOAD_BASE_DIR = DEFAULT_UPLOADS_DIR;
 
@@ -119,6 +120,7 @@ export class SupabaseStorageDriver implements StorageDriver {
     if (!this.baseUrl || !this.serviceKey) {
       throw new Error("SupabaseStorageDriver requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY");
     }
+    assertAllowedEgressUrl(this.baseUrl);
   }
 
   private buildObjectKey(storedFilename: string, subfolder: string): string {
@@ -232,6 +234,105 @@ export class FileStorageService {
     return crypto.createHash("sha256").update(buffer).digest("hex");
   }
 
+  /**
+   * Inspects ZIP EOCD (0x06054b50) and Central Directory (0x02014b50) headers in memory
+   * without decompressing to block ZIP bombs, excessive entries, and suspicious ratios.
+   */
+  public static assertSafeZipArchive(
+    buffer: Buffer,
+    maxEntries = 500,
+    maxUncompressedBytes = 50 * 1024 * 1024,
+  ): void {
+    const makeZipError = (msg: string): Error => {
+      const err = new Error(msg);
+      (err as Error & { statusCode?: number }).statusCode = 400;
+      return err;
+    };
+
+    if (buffer.length < 22) {
+      throw makeZipError("Invalid or truncated ZIP archive");
+    }
+
+    // Locate End of Central Directory (EOCD) signature 0x06054b50
+    const minSearchOffset = Math.max(0, buffer.length - 65557);
+    let eocdOffset = -1;
+    for (let i = buffer.length - 22; i >= minSearchOffset; i--) {
+      if (buffer.readUInt32LE(i) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+
+    if (eocdOffset === -1) {
+      throw makeZipError("Invalid ZIP archive: missing End of Central Directory record");
+    }
+
+    const declaredEntries = buffer.readUInt16LE(eocdOffset + 10);
+    const cdSize = buffer.readUInt32LE(eocdOffset + 12);
+    const cdOffset = buffer.readUInt32LE(eocdOffset + 16);
+
+    if (declaredEntries > maxEntries) {
+      throw makeZipError(`ZIP archive exceeds ${maxEntries} entries limit`);
+    }
+
+    if (cdOffset + cdSize > eocdOffset || cdOffset > buffer.length) {
+      throw makeZipError("Malformed ZIP central directory bounds");
+    }
+
+    let pos = cdOffset;
+    const cdEnd = cdOffset + cdSize;
+    let entryCount = 0;
+    let totalUncompressed = 0;
+    let totalCompressed = 0;
+
+    while (pos + 46 <= cdEnd) {
+      const sig = buffer.readUInt32LE(pos);
+      if (sig !== 0x02014b50) {
+        throw makeZipError("Malformed ZIP central directory header");
+      }
+
+      const compressedSize = buffer.readUInt32LE(pos + 20);
+      const uncompressedSize = buffer.readUInt32LE(pos + 24);
+      const nameLen = buffer.readUInt16LE(pos + 28);
+      const extraLen = buffer.readUInt16LE(pos + 30);
+      const commentLen = buffer.readUInt16LE(pos + 32);
+
+      entryCount++;
+      if (entryCount > maxEntries) {
+        throw makeZipError(`ZIP archive exceeds ${maxEntries} entries limit`);
+      }
+
+      totalUncompressed += uncompressedSize;
+      totalCompressed += compressedSize;
+
+      if (totalUncompressed > maxUncompressedBytes) {
+        throw makeZipError(
+          `ZIP archive uncompressed size exceeds ${Math.round(maxUncompressedBytes / (1024 * 1024))} MB limit`,
+        );
+      }
+
+      if (
+        uncompressedSize > 10 * 1024 * 1024 &&
+        uncompressedSize / Math.max(1, compressedSize) > 100
+      ) {
+        throw makeZipError("ZIP archive rejected due to suspicious compression ratio");
+      }
+
+      const nextPos = pos + 46 + nameLen + extraLen + commentLen;
+      if (nextPos <= pos || nextPos > cdEnd) {
+        throw makeZipError("Malformed ZIP entry header length");
+      }
+      pos = nextPos;
+    }
+
+    if (
+      totalUncompressed > 10 * 1024 * 1024 &&
+      totalUncompressed / Math.max(1, totalCompressed) > 100
+    ) {
+      throw makeZipError("ZIP archive rejected due to suspicious aggregate compression ratio");
+    }
+  }
+
   public static validateMagicBytes(buffer: Buffer, _declaredMime?: string): MagicByteValidation {
     if (buffer.length < 4) {
       return { valid: false, detectedMime: "application/octet-stream", message: "File too small" };
@@ -254,6 +355,16 @@ export class FileStorageService {
 
     // OOXML (DOCX) ZIP signature: PK\x03\x04
     if (buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04) {
+      try {
+        this.assertSafeZipArchive(buffer);
+      } catch (zipErr) {
+        return {
+          valid: false,
+          detectedMime: "application/zip",
+          message:
+            zipErr instanceof Error ? zipErr.message : "ZIP archive failed safety validation",
+        };
+      }
       // Reject JAR/APK/arbitrary non-OOXML archives when archive is full-sized
       if (buffer.length >= 128) {
         const hasContentTypes = buffer.includes(Buffer.from("[Content_Types].xml", "ascii"));

@@ -7,6 +7,7 @@ import {
 
 describe("FileStorageService drivers", () => {
   const originalDriver = process.env.STORAGE_DRIVER;
+  const originalSupabaseUrl = process.env.SUPABASE_URL;
   const originalFetch = globalThis.fetch;
 
   afterEach(() => {
@@ -15,6 +16,11 @@ describe("FileStorageService drivers", () => {
       delete process.env.STORAGE_DRIVER;
     } else {
       process.env.STORAGE_DRIVER = originalDriver;
+    }
+    if (originalSupabaseUrl === undefined) {
+      delete process.env.SUPABASE_URL;
+    } else {
+      process.env.SUPABASE_URL = originalSupabaseUrl;
     }
     globalThis.fetch = originalFetch;
     vi.restoreAllMocks();
@@ -31,6 +37,7 @@ describe("FileStorageService drivers", () => {
   });
 
   it("uploads, reads, and deletes via SupabaseStorageDriver using mocked fetch", async () => {
+    process.env.SUPABASE_URL = "https://proj.supabase.co";
     const mockFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const target = String(url);
       if (init?.method === "POST") {
@@ -72,9 +79,17 @@ describe("FileStorageService drivers", () => {
   });
 
   it("rejects path traversal keys in SupabaseStorageDriver", async () => {
+    process.env.SUPABASE_URL = "https://proj.supabase.co";
     const driver = new SupabaseStorageDriver("https://proj.supabase.co", "service-role-key");
     await expect(driver.readObject("supabase://handover-submissions/../secret")).rejects.toThrow(
       "Invalid Supabase storage key",
+    );
+  });
+
+  it("blocks SSRF / unapproved egress hosts in SupabaseStorageDriver", async () => {
+    const driver = new SupabaseStorageDriver("http://169.254.169.254", "service-role-key");
+    await expect(driver.readObject("supabase://handover-submissions/file.txt")).rejects.toThrow(
+      /Blocked SSRF target|Blocked outbound egress host/,
     );
   });
 });

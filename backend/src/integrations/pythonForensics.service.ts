@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import { DEFAULT_TEMP_DIR, FORENSICS_SCRIPT_PATH } from "../config/paths";
+import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
 
 export interface EditPredictionResult {
   isEdited: boolean;
@@ -122,6 +123,13 @@ export class PythonForensicsService {
     };
   }
 
+  private static isCliFallbackAllowed(): boolean {
+    if (process.env["NODE_ENV"] === "production") {
+      return process.env["ALLOW_FORENSICS_CLI_FALLBACK"] === "true";
+    }
+    return true;
+  }
+
   public static async scanFile(
     filePath: string,
     originalFilename?: string,
@@ -136,7 +144,15 @@ export class PythonForensicsService {
       const httpResult = await this.tryHttpInspectBuffer(buffer, filename);
       if (httpResult) return httpResult;
     } catch {
-      // Fall back to CLI below
+      // Fall back to CLI below when permitted
+    }
+
+    if (!this.isCliFallbackAllowed()) {
+      return this.createFallbackResult(
+        filename,
+        false,
+        "Forensics HTTP service unavailable and local CLI fallback is disabled in production.",
+      );
     }
 
     return this.runCliInspect(filePath, filename);
@@ -144,7 +160,7 @@ export class PythonForensicsService {
 
   /**
    * Scans an in-memory Buffer: attempts HTTP microservice directly first (zero disk I/O),
-   * falling back to temp-file CLI execution only when HTTP is unavailable.
+   * falling back to temp-file CLI execution only when HTTP is unavailable and fallback is permitted.
    */
   public static async scanBuffer(
     buffer: Buffer,
@@ -157,7 +173,15 @@ export class PythonForensicsService {
         return httpResult;
       }
     } catch {
-      // Fallback to local CLI if available
+      // Fallback to local CLI if permitted
+    }
+
+    if (!this.isCliFallbackAllowed()) {
+      return this.createFallbackResult(
+        originalFilename,
+        false,
+        "Forensics HTTP service unavailable and local CLI fallback is disabled in production.",
+      );
     }
 
     const tempDir = this.getTempDir();
@@ -235,6 +259,15 @@ export class PythonForensicsService {
     filename: string,
   ): Promise<PythonForensicsResult | null> {
     const baseUrl = this.getServiceBaseUrl();
+    try {
+      assertAllowedEgressUrl(baseUrl);
+    } catch (egressErr) {
+      const reason =
+        egressErr instanceof Error ? egressErr.message : "Blocked forensics egress URL";
+      console.warn(`[PythonForensicsService] Blocked egress URL: ${reason}`);
+      return this.createFallbackResult(filename, false, reason);
+    }
+
     const healthController = new AbortController();
     const healthTimer = setTimeout(() => healthController.abort(), 1500);
 
@@ -276,6 +309,13 @@ export class PythonForensicsService {
           console.warn(
             `[PythonForensicsService] HTTP /api/inspect failed (${res.status}): ${errText.slice(0, 200)}`,
           );
+          if (res.status === 401 || res.status === 403 || res.status === 413) {
+            return this.createFallbackResult(
+              filename,
+              false,
+              `Forensics HTTP service rejected request (${res.status})`,
+            );
+          }
           return null;
         }
         const parsed = (await res.json()) as Partial<PythonForensicsResult> & {

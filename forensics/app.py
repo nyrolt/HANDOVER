@@ -16,6 +16,7 @@ Run:
 Then open http://127.0.0.1:8000
 """
 
+import asyncio
 import hashlib
 import io
 import math
@@ -2047,19 +2048,27 @@ def scan_ai_signatures(sections: Dict[str, Dict[str, Any]], indicators: List[str
                         seen.add(msg)
 
 
-def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
-    max_bytes = 25 * 1024 * 1024
-    if len(data) > max_bytes:
-        raise ValueError("File exceeds 25 MB size limit")
-
-    ext = Path(filename).suffix.lower()
-    if ext in {".zip", ".docx", ".xlsx", ".pptx"} and zipfile.is_zipfile(io.BytesIO(data)):
+def _validate_zip_bomb(data: bytes) -> None:
+    """Reject ZIP bombs regardless of filename extension (closes .odt / renamed archive bypass)."""
+    if not (data.startswith(b"PK\x03\x04") or zipfile.is_zipfile(io.BytesIO(data))):
+        return
+    try:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             infos = zf.infolist()
             if len(infos) > 500:
                 raise ValueError("ZIP archive exceeds 500 entries limit")
             if sum(i.file_size for i in infos) > 100 * 1024 * 1024:
                 raise ValueError("ZIP uncompressed size exceeds 100 MB limit")
+    except zipfile.BadZipFile:
+        return
+
+
+def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
+    max_bytes = 25 * 1024 * 1024
+    if len(data) > max_bytes:
+        raise ValueError("File exceeds 25 MB size limit")
+
+    _validate_zip_bomb(data)
     mime_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
     sections: Dict[str, Dict[str, Any]] = {}
@@ -2245,19 +2254,13 @@ if HAS_FASTAPI:
 
         filename = file.filename or "unnamed_file"
         try:
-            if filename.lower().endswith((".zip", ".docx", ".xlsx", ".pptx")) and zipfile.is_zipfile(io.BytesIO(data)):
-                with zipfile.ZipFile(io.BytesIO(data)) as zf:
-                    infos = zf.infolist()
-                    if len(infos) > 500:
-                        raise HTTPException(status_code=400, detail="ZIP archive exceeds 500 entries limit")
-                    if sum(i.file_size for i in infos) > 100 * 1024 * 1024:
-                        raise HTTPException(status_code=413, detail="ZIP uncompressed size exceeds 100 MB limit")
-        except HTTPException:
-            raise
-        except Exception:
-            pass
+            _validate_zip_bomb(data)
+        except ValueError as exc:
+            detail = str(exc)
+            status_code = 413 if "100 MB" in detail else 400
+            raise HTTPException(status_code=status_code, detail=detail)
 
-        result = inspect_file_data(data, filename)
+        result = await asyncio.to_thread(inspect_file_data, data, filename)
         return JSONResponse(result)
 
 

@@ -147,6 +147,9 @@ export class FileConverterService {
     docxBuffer: Buffer,
     originalFilename: string,
   ): Promise<{ pdfBuffer: Buffer; text: string }> {
+    // 0. Guard against DOCX ZIP bombs before passing buffer to mammoth
+    FileStorageService.assertSafeZipArchive(docxBuffer);
+
     // 1. Extract raw text for indexing
     const { value: rawText } = await mammoth.extractRawText({ buffer: docxBuffer });
 

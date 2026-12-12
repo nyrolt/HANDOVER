@@ -3,6 +3,8 @@ import { FileStorageService } from "../../src/integrations/fileStorage.service";
 import { FileConverterService } from "../../src/integrations/fileConverter.service";
 import { DocumentVerificationService } from "../../src/modules/submissions/documentVerification.service";
 import { VerificationQueueService } from "../../src/queues/verification.queue";
+import { submissionController } from "../../src/modules/submissions/submission.controller";
+import type { ControllerRequest, ControllerResponse } from "../../src/modules/auth/auth.controller";
 import { can } from "@handover/shared";
 import type { User } from "@handover/shared";
 
@@ -246,6 +248,102 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       expect(subRow?.status).not.toBe("Submitted");
       expect(subRow?.verification_status).not.toBe("Pending");
       expect(batchId).toBeTruthy();
+
+      // Inject a peer similarity match to verify student responses strip peer PII & internal paths
+      await sql`
+        UPDATE public.verification_results
+        SET text_similarity_findings = ${JSON.stringify({
+          maxSimilarityScore: 0.88,
+          matchedSubmissionId: "sub_peer_secret",
+          matchedStudentName: "Peer Student Secret",
+          isFlagged: true,
+        })}::jsonb
+        WHERE submission_id = ${subId}
+      `;
+
+      const createRes = () => {
+        const state: { statusCode: number; body: unknown } = { statusCode: 200, body: null };
+        const res: ControllerResponse = {
+          status(code: number) {
+            state.statusCode = code;
+            return res;
+          },
+          json(payload) {
+            state.body = payload;
+          },
+        };
+        return { res, state };
+      };
+
+      const seedStudentUser: User = {
+        id: "usr-seed-student-1",
+        institutionId: "inst-college-1",
+        email: "a.wright@student.university.edu",
+        name: "Seed Student",
+        role: "student",
+        createdAt: new Date().toISOString(),
+      };
+      const seedTeacherUser: User = {
+        id: "usr-seed-teacher-1",
+        institutionId: "inst-college-1",
+        email: "e.vance@university.edu",
+        name: "Dr. Eleanor Vance",
+        role: "teacher",
+        createdAt: new Date().toISOString(),
+      };
+
+      // Student getSubmissions: strips PII, storage_path, metadata_findings, forensics
+      const stuList = createRes();
+      await submissionController.getSubmissions(
+        { user: seedStudentUser, query: { assignmentId: asgId }, body: {} } as ControllerRequest,
+        stuList.res,
+      );
+      expect(stuList.state.statusCode).toBe(200);
+      const stuListRow = (stuList.state.body as { data: Array<Record<string, unknown>> }).data.find(
+        (r) => r["id"] === subId,
+      );
+      expect(stuListRow).toBeDefined();
+      expect(stuListRow?.["storage_path"]).toBeUndefined();
+      expect(stuListRow?.["stored_filename"]).toBeUndefined();
+      expect(stuListRow?.["metadata_findings"]).toBeUndefined();
+      expect(stuListRow?.["text_similarity_findings"]).toBeUndefined();
+      expect(stuListRow?.["edit_prediction"]).toBeUndefined();
+      expect(stuListRow?.["forensic_analysis"]).toBeUndefined();
+      expect(stuListRow?.["similarity_metrics"]).toEqual({ maxSimilarity: 0.88, flagged: true });
+
+      // Student getSubmissionDetails: strips PII, storage_path, metadata_findings, forensics
+      const stuDetail = createRes();
+      await submissionController.getSubmissionDetails(
+        { user: seedStudentUser, params: { id: subId }, body: {} } as ControllerRequest,
+        stuDetail.res,
+      );
+      expect(stuDetail.state.statusCode).toBe(200);
+      const stuDetailData = (stuDetail.state.body as { data: Record<string, unknown> }).data;
+      expect(stuDetailData["storage_path"]).toBeUndefined();
+      expect(stuDetailData["stored_filename"]).toBeUndefined();
+      expect(stuDetailData["section_teacher_id"]).toBeUndefined();
+      expect(stuDetailData["metadata_findings"]).toBeUndefined();
+      expect(stuDetailData["edit_prediction"]).toBeUndefined();
+      expect(stuDetailData["forensic_analysis"]).toBeUndefined();
+      expect(stuDetailData["similarity_metrics"]).toEqual({ maxSimilarity: 0.88, flagged: true });
+
+      // Teacher getSubmissionDetails: keeps full similarity match & forensics
+      const teaDetail = createRes();
+      await submissionController.getSubmissionDetails(
+        { user: seedTeacherUser, params: { id: subId }, body: {} } as ControllerRequest,
+        teaDetail.res,
+      );
+      expect(teaDetail.state.statusCode).toBe(200);
+      const teaDetailData = (teaDetail.state.body as { data: Record<string, unknown> }).data;
+      expect(teaDetailData["storage_path"]).toBeUndefined();
+      expect(teaDetailData["similarity_metrics"]).toEqual({
+        maxSimilarity: 0.88,
+        matchedSubmissionId: "sub_peer_secret",
+        matchedStudentName: "Peer Student Secret",
+        flagged: true,
+      });
+      expect("edit_prediction" in teaDetailData).toBe(true);
+      expect("forensic_analysis" in teaDetailData).toBe(true);
     }, 15000);
   });
 });

@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import zlib from "zlib";
 import { serverConfig } from "./config/env";
 import { apiRoutes } from "./routes/index";
 import { errorHandler } from "./middleware/error.middleware";
@@ -91,31 +90,6 @@ app.use((req, res, next) => {
 });
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
 app.use(postParseFirewall);
-app.use((req, res, next) => {
-  const acceptEncoding = req.headers["accept-encoding"] || "";
-  if (!acceptEncoding.includes("gzip")) {
-    return next();
-  }
-  const origJson = res.json.bind(res);
-  res.json = ((body: unknown) => {
-    const payload = JSON.stringify(body);
-    if (payload.length < 1024) {
-      return origJson(body);
-    }
-    zlib.gzip(Buffer.from(payload, "utf8"), (err, compressed) => {
-      if (err || res.headersSent) {
-        return origJson(body);
-      }
-      res.removeHeader("Content-Length");
-      res.setHeader("Content-Encoding", "gzip");
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.setHeader("Vary", "Accept-Encoding");
-      res.send(compressed);
-    });
-    return res;
-  }) as typeof res.json;
-  next();
-});
 app.use(cookieParser());
 app.use("/api", (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");

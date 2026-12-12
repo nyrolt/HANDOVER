@@ -4,7 +4,6 @@ import type { Student, User } from "@handover/shared";
 import { authService } from "./auth.service";
 import { AuditLogService } from "../security/auditLog.service";
 import { logger } from "../../config/logger";
-import { authRateLimiter, RateLimiter } from "../security/rateLimiter";
 import { PersistentRateLimiter } from "../security/persistentRateLimiter";
 
 const LOGIN_LOCKOUT_WINDOW_SECONDS = parseInt(
@@ -46,7 +45,8 @@ export interface ControllerResponse<T = unknown> {
   setHeader?: (name: string, value: string) => unknown;
 }
 
-const ipAuthLimiter = new RateLimiter(30, 15 * 60);
+const registerIpLimiter = new PersistentRateLimiter(30, 15 * 60);
+const registerAccountLimiter = new PersistentRateLimiter(5, 15 * 60);
 
 function getClientIp(req: ControllerRequest): string {
   const raw = req.ip || req.socket?.remoteAddress || "unknown";
@@ -207,8 +207,10 @@ export class AuthController {
       const accountKey = `register:${clientIp}:${rawEmail || "anonymous"}`;
       const ipKey = `register-ip:${clientIp}`;
 
-      const ipCheck = ipAuthLimiter.check(ipKey);
-      const accountCheck = authRateLimiter.check(accountKey);
+      const [ipCheck, accountCheck] = await Promise.all([
+        registerIpLimiter.check(ipKey),
+        registerAccountLimiter.check(accountKey),
+      ]);
       if (!ipCheck.allowed || !accountCheck.allowed) {
         logger.warn("Auth registration rate limit exceeded", { clientIp });
         return res.status(429).json({
