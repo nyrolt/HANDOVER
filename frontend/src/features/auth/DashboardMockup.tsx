@@ -47,7 +47,7 @@ export function DashboardMockup() {
           {/* Search Bar */}
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-neutral-50 border border-neutral-200/70 rounded-full w-64 lg:w-72 text-xs text-neutral-400">
             <Search className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-            <span className="truncate">Search students, marks, calls...</span>
+            <span className="truncate">Search students, marks, sections...</span>
             <kbd className="ml-auto text-[10px] font-mono bg-white border border-neutral-200 px-1.5 py-0.5 rounded text-neutral-400">
               ⌘K
             </kbd>
@@ -194,12 +194,12 @@ export function DashboardMockup() {
                   type="button"
                   className="bg-neutral-900 text-white px-3 py-1 rounded-full text-[11px] font-medium hover:bg-neutral-800 transition-colors"
                 >
-                  Post Call →
+                  Publish Update →
                 </button>
               </div>
             </div>
 
-            {/* FEED CARD 1: Continuous Marks Published Card (Devxa Style) */}
+            {/* FEED CARD 1: Continuous Marks Published Card */}
             <div className="bg-white border border-neutral-200/80 rounded-2xl p-3.5 shadow-2xs space-y-2.5 transition-all hover:shadow-xs">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">

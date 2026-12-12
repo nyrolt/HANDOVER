@@ -125,7 +125,7 @@ describe("Teacher Scan Python Forensics & Edit Prediction Integration", () => {
       let ready = false;
       for (let i = 0; i < 25; i++) {
         try {
-          const ping = await fetch(`http://127.0.0.1:${port}/docs`);
+          const ping = await fetch(`http://127.0.0.1:${port}/health`);
           if (ping.ok) {
             ready = true;
             break;
@@ -174,10 +174,138 @@ describe("Teacher Scan Python Forensics & Edit Prediction Integration", () => {
         body: fdBig,
       });
       expect(resBig.status).toBe(413);
+
+      // Verify all supported formats (PDF, TXT, PNG, JPG, DOCX, ZIP) return 200 (regression for NameError: ext)
+      const validPdf = Buffer.from(
+        "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+      );
+      const validTxt = Buffer.from("Handover forensics engine plain-text integration test.\n");
+      // 1x1 transparent PNG
+      const validPng = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      // 1x1 white JPEG
+      const validJpg = Buffer.from(
+        "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+        "base64",
+      );
+      // Minimal valid ZIP containing hello.txt ("hi")
+      const validZip = Buffer.from(
+        "UEsDBBQAAAAIAKq6YloAAAAAAAAAAAAAAAAJAAAAaGVsbG8udHh0y8gEAAoAUEsBAhQAFAAAAAgAqrpiWgAAAAAAAAAAAAAAAAkAAAAAAAAAAAAAAAAAAAAAAABoZWxsby50eHRQSwUGAAAAAAEAAQA3AAAALAAAAAAA",
+        "base64",
+      );
+
+      const formatCases: Array<{ name: string; buf: Buffer }> = [
+        { name: "sample.pdf", buf: validPdf },
+        { name: "notes.txt", buf: validTxt },
+        { name: "diagram.png", buf: validPng },
+        { name: "photo.jpg", buf: validJpg },
+        { name: "report.docx", buf: sampleBytes },
+        { name: "archive.zip", buf: validZip },
+      ];
+
+      for (const tc of formatCases) {
+        const fd = new FormData();
+        fd.append("file", new Blob([new Uint8Array(tc.buf)]), tc.name);
+        const r = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+          method: "POST",
+          headers: { "X-Teacher-Scan-Token": testToken },
+          body: fd,
+        });
+        expect(r.status, `Expected 200 for ${tc.name}`).toBe(200);
+        const body = (await r.json()) as { fileName?: string; sha256?: string };
+        expect(body.fileName).toBe(tc.name);
+        expect(body.sha256).toMatch(/^[a-f0-9]{64}$/);
+      }
+
+      // Empty file returns 400 (never 500)
+      const fdEmpty = new FormData();
+      fdEmpty.append("file", new Blob([new Uint8Array(0)]), "empty.txt");
+      const resEmpty = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+        method: "POST",
+        headers: { "X-Teacher-Scan-Token": testToken },
+        body: fdEmpty,
+      });
+      expect(resEmpty.status).toBe(400);
+
+      // Corrupt/truncated PDF never causes unhandled HTTP 500
+      const fdCorrupt = new FormData();
+      fdCorrupt.append("file", new Blob([Buffer.from("%PDF-1.4\nNOT_A_VALID_PDF")]), "broken.pdf");
+      const resCorrupt = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+        method: "POST",
+        headers: { "X-Teacher-Scan-Token": testToken },
+        body: fdCorrupt,
+      });
+      expect(resCorrupt.status).toBeLessThan(500);
     } finally {
       proc.kill("SIGKILL");
     }
-  }, 20000);
+  }, 30000);
+
+  it("disables /docs, /redoc, /openapi.json, and standalone UI / in production mode", async () => {
+    const { spawn } = await import("node:child_process");
+    const net = await import("node:net");
+    const crypto = await import("node:crypto");
+
+    const port = await new Promise<number>((resolve, reject) => {
+      const srv = net.createServer();
+      srv.listen(0, "127.0.0.1", () => {
+        const addr = srv.address();
+        const p = typeof addr === "object" && addr ? addr.port : 0;
+        srv.close(() => resolve(p));
+      });
+      srv.on("error", reject);
+    });
+
+    const testToken = crypto.randomBytes(16).toString("hex");
+    const appScript = path.resolve(__dirname, "../../../forensics/app.py");
+    const venvPy = path.resolve(__dirname, "../../../forensics/.venv/Scripts/python.exe");
+    const pyExe = fs.existsSync(venvPy) ? venvPy : "python";
+    const proc = spawn(pyExe, [appScript], {
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        TEACHER_SCAN_ENV: "production",
+        TEACHER_SCAN_PORT: String(port),
+        TEACHER_SCAN_INTERNAL_TOKEN: testToken,
+      },
+      stdio: "ignore",
+    });
+
+    try {
+      let ready = false;
+      for (let i = 0; i < 25; i++) {
+        try {
+          const ping = await fetch(`http://127.0.0.1:${port}/health`);
+          if (ping.ok) {
+            ready = true;
+            break;
+          }
+        } catch {
+          // wait for uvicorn
+        }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      expect(ready).toBe(true);
+
+      for (const blockedPath of ["/", "/docs", "/redoc", "/openapi.json"]) {
+        const r = await fetch(`http://127.0.0.1:${port}${blockedPath}`);
+        expect(r.status, `Expected 404 for ${blockedPath} in production`).toBe(404);
+      }
+
+      const fd = new FormData();
+      fd.append("file", new Blob([Buffer.from("Production inspect test\n")]), "prod.txt");
+      const inspectRes = await fetch(`http://127.0.0.1:${port}/api/inspect`, {
+        method: "POST",
+        headers: { "X-Teacher-Scan-Token": testToken },
+        body: fd,
+      });
+      expect(inspectRes.status).toBe(200);
+    } finally {
+      proc.kill("SIGKILL");
+    }
+  }, 25000);
 
   it("enforces ZIP entry limit (>500 entries) inside inspect_file_data CLI path", async () => {
     const { execFileSync } = await import("node:child_process");

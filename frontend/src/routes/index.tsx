@@ -47,10 +47,7 @@ import { useAuth } from "@/services/auth";
 import { HandoverLogo } from "@/components/common/HandoverLogo";
 import { AsciiGlitchRipple } from "@/components/ui/ascii-glitch-ripple";
 import TextAnimation from "@/components/ui/stagger-text";
-import { InteractiveParticles } from "@/components/ui/interactive-particles";
 import { NotchNavbar } from "@/components/ui/notch-navbar";
-import { KineticTextLoader } from "@/components/ui/kinetic-text-loader";
-import { AgentBentoGrid } from "@/components/ui/agent-bento-grid";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -288,7 +285,7 @@ function IndexPage() {
   const [copiedNotification, setCopiedNotification] = useState(false);
   const [activeFeedIndex, setActiveFeedIndex] = useState(0);
 
-  // Auto-rotate hero feed cards like Devxa's live carousel
+  // Auto-rotate hero activity feed cards
   useEffect(() => {
     const timer = setInterval(() => {
       setActiveFeedIndex((prev) => (prev + 1) % HERO_FEED_ITEMS.length);
@@ -373,20 +370,8 @@ function IndexPage() {
       <NotchNavbar userRole={user?.role} onLogout={logout} />
       <div className="h-16" />
 
-      {/* 2. HERO SECTION — DENSE, IMPACTFUL, WITH INTERACTIVE PARTICLES & FULL ORBIT CANVASES */}
+      {/* 2. HERO SECTION — CLEAN, FOCUSED ACADEMIC WORKSPACE INTRO */}
       <section className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 overflow-hidden flex flex-col items-center justify-center">
-        {/* Interactive Ambient Particles in Background */}
-        <div className="absolute inset-0 pointer-events-auto opacity-35 dark:opacity-20 -z-20 overflow-hidden">
-          <InteractiveParticles
-            className="w-full h-full"
-            color="#6366F1"
-            size={1.5}
-            depth={3.0}
-            randomness={1.8}
-            touchRadius={0.16}
-          />
-        </div>
-
         {/* Background Concentric Rotating Orbit Rings */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1400px] h-[1400px] pointer-events-none -z-10 flex items-center justify-center">
           {/* Subtle Radial Glow in Center */}
@@ -586,18 +571,18 @@ function IndexPage() {
               <span className="text-[10px] font-mono text-slate-500 block uppercase font-semibold">
                 INTEGRITY CHECK
               </span>
-              <span className="text-base font-bold text-slate-900">26 / 26 System Tests</span>
-              <p className="text-[11px] text-slate-500 mt-0.5">Automated RBAC verification</p>
+              <span className="text-base font-bold text-slate-900">Automated RBAC Suite</span>
+              <p className="text-[11px] text-slate-500 mt-0.5">Verified tenant & role isolation</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. DEVXA TICKER RIBBON */}
+      {/* 3. INSTITUTIONAL TICKER RIBBON */}
       <section className="border-y border-slate-200/80 bg-slate-50/50 py-5 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 mb-2">
           <p className="text-[10px] font-mono uppercase tracking-widest text-slate-400 text-center font-semibold">
-            WHERE BUILDERS PROVE IT. MADE FOR
+            BUILT FOR MODERN ACADEMIC DEPARTMENTS
           </p>
         </div>
 
@@ -866,29 +851,120 @@ function IndexPage() {
         </div>
       </section>
 
-      {/* 5.5. VENGEANCE UI RESPONSIVE BENTO GRID SECTION */}
+      {/* 5.5. HANDOVER ACADEMIC CAPABILITIES MATRIX */}
       <section
         id="capabilities"
         className="py-20 max-w-6xl mx-auto px-4 sm:px-8 space-y-8 border-t border-slate-100 scroll-mt-20"
       >
         <div className="space-y-3">
           <p className="text-xs font-mono font-semibold tracking-wider uppercase text-indigo-600">
-            <AsciiGlitchRipple as="span">BENTO CAPABILITIES MATRIX</AsciiGlitchRipple>
+            <AsciiGlitchRipple as="span">ACADEMIC CAPABILITIES MATRIX</AsciiGlitchRipple>
           </p>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             <TextAnimation divideBy="word">Engineered for Real Academic Workloads</TextAnimation>
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
-            From real-time pipeline telemetry to student grade isolation and continuous marks audit
-            logs.
+            From real-time continuous grading and document forensics to strict student grade
+            isolation and institutional audit logs.
           </p>
         </div>
 
-        {/* 5-Card Responsive Bento Grid */}
-        <AgentBentoGrid />
+        {/* 4-Card Handover Capabilities Bento Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <div className="md:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full">
+                Forensics & Plagiarism
+              </span>
+              <ShieldCheck className="w-5 h-5 text-indigo-600" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">
+              Automated Submission Verification & Document Forensics
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Every uploaded PDF, DOCX, TXT, or image submission is checked for file integrity, peer
+              text similarity, metadata authorship anomalies, and marks reconciliation alerts before
+              faculty approval.
+            </p>
+            <div className="grid grid-cols-3 gap-2 pt-2 text-[11px] font-mono">
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                <div className="text-slate-400 text-[10px]">FORMATS</div>
+                <div className="font-semibold text-slate-900">PDF · DOCX · IMG</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                <div className="text-slate-400 text-[10px]">SIMILARITY</div>
+                <div className="font-semibold text-slate-900">Peer Cross-Check</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                <div className="text-slate-400 text-[10px]">ARCHIVE GUARD</div>
+                <div className="font-semibold text-emerald-700">ZIP Bomb Safe</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-5 bg-slate-950 text-white border border-slate-800 rounded-2xl p-6 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+                Admin Governance
+              </span>
+              <Lock className="w-5 h-5 text-emerald-400" />
+            </div>
+            <h3 className="text-lg font-bold text-white">
+              Institution Admin Console & Audit Trails
+            </h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Provision verified faculty and administrator accounts centrally, enforce tenant-scoped
+              RBAC across every endpoint, and review filterable security audit logs in real time.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-2 text-[11px] font-mono text-slate-300">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+                HttpOnly JWT
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+                CSRF Guarded
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+                Nonce CSP
+              </span>
+            </div>
+          </div>
+
+          <div className="md:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-blue-600 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full">
+                Faculty Gradebook
+              </span>
+              <FileSpreadsheet className="w-5 h-5 text-blue-600" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">
+              Spreadsheet-Speed Clamped Evaluation
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Keyboard-friendly marks entry with strict 0–20 clamping, instant aggregate grading,
+              reconciliation alerts for ungraded submissions, and UTF-8 registrar CSV exports.
+            </p>
+          </div>
+
+          <div className="md:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
+                Student Portal
+              </span>
+              <GraduationCap className="w-5 h-5 text-emerald-600" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">
+              Verified Transcripts, Project Teams & Campus Marketplace
+            </h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Students track active coursework deadlines, run preflight file checks before
+              submitting, propose collaborative project groups for faculty approval, review verified
+              read-only transcripts, and trade project hardware inside a student-only marketplace.
+            </p>
+          </div>
+        </div>
       </section>
 
-      {/* 6. DEVXA COMPARISON TABLE (EXPANDED TO FULL 6XL WIDTH ELIMINATING EMPTY MARGINS) */}
+      {/* 6. HANDOVER COMPARISON TABLE */}
       <section
         id="comparison"
         className="py-20 max-w-6xl mx-auto px-4 sm:px-8 space-y-6 scroll-mt-20 relative"
@@ -1231,7 +1307,7 @@ function IndexPage() {
         </div>
       </section>
 
-      {/* 8. DEVXA 2-COLUMN BALANCED FAQ SECTION (ELIMINATES EMPTY SIDES) */}
+      {/* 8. 2-COLUMN BALANCED FAQ SECTION */}
       <section id="faq" className="py-20 max-w-6xl mx-auto px-4 sm:px-8 scroll-mt-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left Column (5 cols): Context and Help info */}
@@ -1288,8 +1364,8 @@ function IndexPage() {
                 a: "Yes. In both the Student Roster and Marks Manager views, instructors can click 'Export CSV' at any time to instantly download a formatted spreadsheet containing roll numbers, student names, internal exam, lab, practical, project scores, and auto-computed totals.",
               },
               {
-                q: "How is Handover different from LinkedIn or GitHub?",
-                a: "While GitHub hosts code repositories and LinkedIn displays self-reported resumes, Handover verifies continuous coursework execution, clamped evaluation marks, and approved group project teams in one verified record.",
+                q: "How is Handover different from spreadsheets or legacy ERPs?",
+                a: "Unlike scattered Excel files or rigid legacy ERPs, Handover combines spreadsheet-fast continuous marks entry, strict 0–20 bounds, automated submission verification, and role-isolated student transcripts in one workspace.",
               },
             ].map((faq, idx) => (
               <div
@@ -1328,15 +1404,15 @@ function IndexPage() {
 
           <div className="max-w-2xl mx-auto space-y-3 relative z-10">
             <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400 font-semibold">
-              WHERE BUILDERS PROVE IT
+              CONTINUOUS ACADEMIC INTEGRITY
             </span>
             <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
-              Your work already says a lot. <br />
-              Let it speak.
+              Leave fragmented spreadsheets behind. <br />
+              Run your department on Handover.
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-lg mx-auto">
-              Join now and be among the first educators and students to manage a verified public
-              Record.
+              Manage continuous evaluation marks, verified coursework submissions, and student
+              project groups with multi-tenant security.
             </p>
           </div>
 
@@ -1363,7 +1439,7 @@ function IndexPage() {
         </div>
       </section>
 
-      {/* 10. DEVXA 4-COLUMN FOOTER (EXPANDED TO FULL 6XL/7XL WIDTH) */}
+      {/* 10. HANDOVER 4-COLUMN FOOTER */}
       <footer className="border-t border-slate-200/80 bg-white pt-16 pb-12 text-xs text-slate-500">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 space-y-12">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
@@ -1371,15 +1447,15 @@ function IndexPage() {
             <div className="md:col-span-2 space-y-3">
               <div className="flex items-center gap-2 font-bold text-slate-900 text-base">
                 <HandoverLogo size="sm" />
-                <span>Devxa</span>
+                <span>Handover</span>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed max-w-sm">
-                The proof-based social network for developers. Make public Calls, ship real
-                projects, and build a verified track record.
+                The spreadsheet-first academic operating system for college faculty, department
+                administrators, and students.
               </p>
               <div className="pt-1">
                 <span className="text-emerald-700 font-mono text-[11px] font-semibold">
-                  Less hype. More proof.
+                  Verified continuous evaluation. Zero spreadsheet drift.
                 </span>
               </div>
             </div>
@@ -1392,7 +1468,7 @@ function IndexPage() {
               <ul className="space-y-2">
                 <li>
                   <a href="#about" className="hover:text-slate-900 transition-colors">
-                    About Devxa
+                    About Handover
                   </a>
                 </li>
                 <li>
@@ -1406,41 +1482,37 @@ function IndexPage() {
                     search={{ tab: "signin" }}
                     className="hover:text-slate-900 transition-colors"
                   >
-                    Sign In
+                    Faculty & Student Sign In
                   </Link>
                 </li>
                 <li>
-                  <Link
-                    to="/auth"
-                    search={{ tab: "signup" }}
-                    className="hover:text-slate-900 transition-colors"
-                  >
-                    Join Early Access
+                  <Link to="/admin" className="hover:text-slate-900 transition-colors">
+                    Institution Admin Console
                   </Link>
                 </li>
               </ul>
             </div>
 
-            {/* Column 2: COMPARISONS */}
+            {/* Column 2: WORKSPACES */}
             <div className="space-y-3">
               <h3 className="font-semibold text-slate-900 uppercase tracking-wider text-[11px] font-mono">
-                COMPARISONS
+                WORKSPACES
               </h3>
               <ul className="space-y-2">
                 <li>
-                  <a href="#compare" className="hover:text-slate-900 transition-colors">
-                    Devxa vs GitHub
+                  <a href="#architecture" className="hover:text-slate-900 transition-colors">
+                    Continuous Gradebook
                   </a>
                 </li>
                 <li>
-                  <a href="#compare" className="hover:text-slate-900 transition-colors">
-                    LinkedIn Alternative
+                  <a href="#capabilities" className="hover:text-slate-900 transition-colors">
+                    Document Verification
                   </a>
                 </li>
                 <li>
-                  <a href="#compare" className="hover:text-slate-900 transition-colors">
-                    X (Twitter) Alternative
-                  </a>
+                  <Link to="/scanner" className="hover:text-slate-900 transition-colors">
+                    Subject Document Scanner
+                  </Link>
                 </li>
               </ul>
             </div>
@@ -1453,39 +1525,42 @@ function IndexPage() {
               <ul className="space-y-2">
                 <li>
                   <a href="#how-it-works" className="hover:text-slate-900 transition-colors">
-                    What is a Call?
+                    How Continuous Marks Work
                   </a>
                 </li>
                 <li>
                   <a href="#how-it-works" className="hover:text-slate-900 transition-colors">
-                    What is a Ship?
+                    Multi-Tenant Sections
                   </a>
                 </li>
                 <li>
-                  <a href="#how-it-works" className="hover:text-slate-900 transition-colors">
-                    What is a Builder Record?
+                  <a href="#faq" className="hover:text-slate-900 transition-colors">
+                    Frequently Asked Questions
                   </a>
                 </li>
                 <li>
-                  <a href="#how-it-works" className="hover:text-slate-900 transition-colors">
-                    What is a Proof Card?
-                  </a>
+                  <Link
+                    to="/auth"
+                    search={{ tab: "signup", role: "student" }}
+                    className="hover:text-slate-900 transition-colors"
+                  >
+                    Student Registration
+                  </Link>
                 </li>
               </ul>
             </div>
           </div>
 
-          {/* Bottom Copyright & LLMs references */}
+          {/* Bottom Copyright */}
           <div className="border-t border-slate-100 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
-            <p>© {new Date().getFullYear()} Devxa. Where developers build their reputation.</p>
+            <p>
+              © {new Date().getFullYear()} Handover Academic Systems. Built for college faculty &
+              students.
+            </p>
             <div className="flex items-center gap-3 font-mono text-[11px]">
-              <span className="hover:text-slate-700 transition-colors cursor-pointer">
-                /llms.txt
-              </span>
+              <span>Multi-Tenant RBAC</span>
               <span>•</span>
-              <span className="hover:text-slate-700 transition-colors cursor-pointer">
-                /sitemap.xml
-              </span>
+              <span>Strict Nonce CSP</span>
             </div>
           </div>
         </div>

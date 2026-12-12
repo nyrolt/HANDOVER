@@ -1,81 +1,30 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ShieldCheck, UserPlus, Users, ArrowLeft } from "lucide-react";
+import { ShieldCheck, Loader2 } from "lucide-react";
+import { AppLayout } from "@/components/layout/AppLayout";
 import { api } from "@/services/api";
 import { useAuth } from "@/services/auth";
 
-interface FacultyMember {
-  id: string;
-  institutionId: string;
-  email: string;
-  name: string;
-  role: "teacher" | "admin";
-  emailVerifiedAt: string | null;
-  createdAt: string;
-}
-
 export const Route = createFileRoute("/admin")({
-  component: AdminFacultyPage,
+  head: () => ({
+    meta: [
+      { title: "Handover — Institution Admin Console" },
+      {
+        name: "description",
+        content:
+          "Institution administrator console for faculty provisioning and security audit logs.",
+      },
+    ],
+  }),
+  component: AdminPortalRoute,
 });
 
-function AdminFacultyPage() {
+function AdminPortalRoute() {
   const { user, isLoading, refreshSession } = useAuth();
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
-  const [faculty, setFaculty] = useState<FacultyMember[]>([]);
-  const [loadingList, setLoadingList] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"teacher" | "admin">("teacher");
-  const [submitting, setSubmitting] = useState(false);
-
-  const loadFaculty = async () => {
-    setLoadingList(true);
-    setError(null);
-    const res = await api.get<FacultyMember[]>("/api/admin/faculty");
-    if (!res.success) {
-      setError(res.error || "Failed to load faculty directory");
-    } else {
-      setFaculty(res.data || []);
-    }
-    setLoadingList(false);
-  };
-
-  useEffect(() => {
-    if (user?.role === "admin") {
-      void loadFaculty();
-    }
-  }, [user]);
-
-  const handleProvision = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    setSuccessMsg(null);
-    const res = await api.post<FacultyMember>("/api/admin/faculty", {
-      name,
-      email,
-      password,
-      role,
-    });
-    setSubmitting(false);
-    if (!res.success || !res.data) {
-      setError(res.error || "Failed to register faculty account");
-      return;
-    }
-    setSuccessMsg(`Registered ${res.data.role} account for ${res.data.email}`);
-    setName("");
-    setEmail("");
-    setPassword("");
-    setRole("teacher");
-    await loadFaculty();
-  };
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,170 +44,90 @@ function AdminFacultyPage() {
   };
 
   if (isLoading) {
-    return <div className="p-8 text-sm text-muted-foreground">Checking admin session...</div>;
+    return (
+      <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-sans">
+        <div className="flex items-center gap-2.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 px-4 py-3 rounded-xl shadow-2xs">
+          <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+          <span>Checking admin session...</span>
+        </div>
+      </main>
+    );
   }
 
   if (!user || user.role !== "admin") {
     return (
-      <div className="mx-auto max-w-md py-16 px-4 space-y-6">
-        <div className="text-center space-y-2">
-          <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
-          <h1 className="text-xl font-semibold">Administrator Sign In</h1>
-          <p className="text-sm text-muted-foreground">
-            Sign in with an institution administrator account to register and manage faculty.
-          </p>
-        </div>
-        <form onSubmit={handleAdminLogin} className="rounded-lg border bg-card p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-medium mb-1">Admin Email</label>
-            <input
-              type="email"
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="admin@institution.edu"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              required
-            />
+      <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-sans">
+        <div className="mx-auto max-w-md w-full py-10 space-y-6">
+          <div className="text-center space-y-2">
+            <ShieldCheck className="mx-auto h-10 w-10 text-slate-900" />
+            <h1 className="text-xl font-semibold text-slate-900">Administrator Sign In</h1>
+            <p className="text-sm text-slate-500">
+              Sign in with an institution administrator account to manage faculty accounts and
+              review security audit logs.
+            </p>
+            {user && user.role !== "admin" && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Currently signed in as {user.role} ({user.email}). Administrator privileges are
+                required for this console.
+              </p>
+            )}
           </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Password</label>
-            <input
-              type="password"
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              placeholder="Password"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              required
-            />
-          </div>
-          {loginError && <p className="text-sm text-destructive">{loginError}</p>}
-          <button
-            type="submit"
-            disabled={loggingIn}
-            className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          <form
+            onSubmit={handleAdminLogin}
+            className="rounded-xl border border-slate-200 bg-white p-6 space-y-4 shadow-xs"
           >
-            {loggingIn ? "Signing in..." : "Sign In to Admin Portal"}
-          </button>
-        </form>
-        <div className="text-center">
-          <Link to="/auth" className="text-xs text-muted-foreground hover:underline">
-            Back to Faculty / Student Sign In
-          </Link>
+            <div>
+              <label htmlFor="admin-email" className="block text-xs font-medium mb-1">
+                Admin Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="admin@institution.edu"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-password" className="block text-xs font-medium mb-1">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Password"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                required
+              />
+            </div>
+            {loginError && <p className="text-sm text-destructive">{loginError}</p>}
+            <button
+              type="submit"
+              disabled={loggingIn}
+              className="w-full rounded-md bg-slate-900 hover:bg-slate-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {loggingIn ? "Signing in..." : "Sign In to Admin Console"}
+            </button>
+          </form>
+          <div className="text-center space-x-4">
+            <Link to="/auth" className="text-xs text-slate-500 hover:underline">
+              Faculty / Student Sign In
+            </Link>
+            {user && (
+              <Link to="/dashboard" className="text-xs text-indigo-600 hover:underline">
+                Return to Dashboard
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
+      </main>
     );
   }
 
-  return (
-    <div className="mx-auto max-w-4xl py-8 px-4 space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6" />
-            Admin — Faculty Provisioning
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Register and assign verified faculty or admin accounts for your institution.
-          </p>
-        </div>
-        <Link
-          to="/dashboard"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
-        </Link>
-      </div>
-
-      <form onSubmit={handleProvision} className="rounded-lg border bg-card p-6 space-y-4">
-        <h2 className="text-base font-semibold flex items-center gap-2">
-          <UserPlus className="h-4 w-4" />
-          Register Faculty Account
-        </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-medium mb-1">Full Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Dr. Eleanor Vance"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              required
-              minLength={2}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Institutional Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="faculty@college.edu"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Temporary Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              required
-              minLength={8}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Assigned Role</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as "teacher" | "admin")}
-              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-            >
-              <option value="teacher">Faculty / Teacher</option>
-              <option value="admin">Institution Admin</option>
-            </select>
-          </div>
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {successMsg && <p className="text-sm text-emerald-600">{successMsg}</p>}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-        >
-          {submitting ? "Registering..." : "Register Faculty Account"}
-        </button>
-      </form>
-
-      <div className="rounded-lg border bg-card p-6 space-y-4">
-        <h2 className="text-base font-semibold flex items-center gap-2">
-          <Users className="h-4 w-4" />
-          Institution Faculty Directory
-        </h2>
-        {loadingList ? (
-          <p className="text-sm text-muted-foreground">Loading faculty...</p>
-        ) : faculty.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No faculty accounts found.</p>
-        ) : (
-          <div className="divide-y">
-            {faculty.map((member) => (
-              <div key={member.id} className="py-3 flex items-center justify-between text-sm">
-                <div>
-                  <p className="font-medium">{member.name}</p>
-                  <p className="text-xs text-muted-foreground">{member.email}</p>
-                </div>
-                <span className="rounded bg-secondary px-2 py-0.5 text-xs font-medium uppercase">
-                  {member.role}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  // Authenticated administrator: render unified AppLayout (AdminPortal with Faculty + Audit Logs)
+  return <AppLayout />;
 }

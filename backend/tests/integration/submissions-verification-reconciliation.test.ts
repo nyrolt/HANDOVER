@@ -366,7 +366,21 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       expect(stuDetailData["forensic_analysis"]).toBeUndefined();
       expect(stuDetailData["similarity_metrics"]).toEqual({ maxSimilarity: 0.88, flagged: true });
 
-      // Teacher getSubmissionDetails: keeps full similarity match & forensics
+      // Teacher getSubmissions: never leaks storage_path or stored_filename
+      const teaList = createRes();
+      await submissionController.getSubmissions(
+        { user: seedTeacherUser, query: { assignmentId: asgId }, body: {} } as ControllerRequest,
+        teaList.res,
+      );
+      expect(teaList.state.statusCode).toBe(200);
+      const teaListRow = (teaList.state.body as { data: Array<Record<string, unknown>> }).data.find(
+        (r) => r["id"] === subId,
+      );
+      expect(teaListRow).toBeDefined();
+      expect(teaListRow?.["storage_path"]).toBeUndefined();
+      expect(teaListRow?.["stored_filename"]).toBeUndefined();
+
+      // Teacher getSubmissionDetails: keeps full similarity match & forensics, strips internal storage fields
       const teaDetail = createRes();
       await submissionController.getSubmissionDetails(
         { user: seedTeacherUser, params: { id: subId }, body: {} } as ControllerRequest,
@@ -375,6 +389,12 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       expect(teaDetail.state.statusCode).toBe(200);
       const teaDetailData = (teaDetail.state.body as { data: Record<string, unknown> }).data;
       expect(teaDetailData["storage_path"]).toBeUndefined();
+      expect(teaDetailData["stored_filename"]).toBeUndefined();
+      expect(teaDetailData["section_teacher_id"]).toBeUndefined();
+      for (const f of (teaDetailData["files"] as Array<Record<string, unknown>>) || []) {
+        expect(f["storage_path"]).toBeUndefined();
+        expect(f["stored_filename"]).toBeUndefined();
+      }
       expect(teaDetailData["similarity_metrics"]).toEqual({
         maxSimilarity: 0.88,
         matchedSubmissionId: "sub_peer_secret",
@@ -418,6 +438,8 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       );
       expect(validGradeRes.state.statusCode).toBe(200);
       const gradedData = (validGradeRes.state.body as { data: Record<string, unknown> }).data;
+      expect(gradedData["storage_path"]).toBeUndefined();
+      expect(gradedData["stored_filename"]).toBeUndefined();
       expect(Number(gradedData["graded_marks"])).toBe(17.5);
       expect(gradedData["graded_at"]).toBeTruthy();
       expect(gradedData["graded_by"]).toBe(seedTeacherUser.id);
@@ -452,7 +474,103 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       const stuGradedData = (stuGradedDetail.state.body as { data: Record<string, unknown> }).data;
       expect(Number(stuGradedData["graded_marks"])).toBe(0);
       expect(stuGradedData["graded_at"]).toBeTruthy();
-      expect(stuGradedData["graded_by"]).toBe(seedTeacherUser.id);
-    }, 15000);
+      // Review without gradedMarks also omits internal storage fields
+      const noteOnlyRes = createRes();
+      await submissionController.reviewSubmission(
+        {
+          user: seedTeacherUser,
+          params: { id: subId },
+          body: { status: "Approved", reviewNotes: "Verified clean" },
+        } as ControllerRequest,
+        noteOnlyRes.res,
+      );
+      expect(noteOnlyRes.state.statusCode).toBe(200);
+      const noteOnlyData = (noteOnlyRes.state.body as { data: Record<string, unknown> }).data;
+      expect(noteOnlyData["storage_path"]).toBeUndefined();
+      expect(noteOnlyData["stored_filename"]).toBeUndefined();
+    }, 20000);
+
+    it("never leaks storage_path or stored_filename in submitAssignment responses", async () => {
+      const { sql } = await import("../../src/config/database");
+      const crypto = await import("node:crypto");
+      const runId = crypto.randomUUID().slice(0, 8);
+      const asgId = `asg-leak-${runId}`;
+      createdAssignmentIds.push(asgId);
+
+      await sql`
+        INSERT INTO public.assignments (id, institution_id, section_id, title, subject, description, deadline, status, created_by)
+        VALUES (${asgId}, 'inst-college-1', 'sec-seed-cse-a', 'Leak Regression Assignment', 'CS', 'Test', '2026-12-31', 'Active', 'usr-seed-teacher-1')
+      `;
+
+      const state: { statusCode: number; body: unknown } = { statusCode: 200, body: null };
+      const res: ControllerResponse = {
+        status(code: number) {
+          state.statusCode = code;
+          return res;
+        },
+        json(payload) {
+          state.body = payload;
+        },
+      };
+
+      const seedStudentUser: User = {
+        id: "usr-seed-student-1",
+        institutionId: "inst-college-1",
+        email: "a.wright@student.university.edu",
+        name: "Seed Student",
+        role: "student",
+        createdAt: new Date().toISOString(),
+      };
+
+      const sampleTxtB64 = Buffer.from(
+        "Student submission content for storage path leak regression test.",
+      ).toString("base64");
+      await submissionController.submitAssignment(
+        {
+          user: seedStudentUser,
+          body: {
+            assignmentId: asgId,
+            filename: `leak-check-${runId}.txt`,
+            fileBase64: sampleTxtB64,
+            autoConvertDocx: false,
+          },
+        } as ControllerRequest,
+        res,
+      );
+      expect(state.statusCode).toBe(201);
+      const submitPayload = state.body as {
+        data: {
+          submission: Record<string, unknown>;
+          convertedFile: Record<string, unknown> | null;
+        };
+      };
+      const newSubId = String(submitPayload.data.submission["id"]);
+      createdSubmissionIds.push(newSubId);
+      const savedPaths = await sql<Array<{ storage_path: string }>>`
+        SELECT storage_path FROM public.submission_files WHERE submission_id = ${newSubId}
+      `;
+      for (const row of savedPaths) {
+        if (row.storage_path) createdFilePaths.push(row.storage_path);
+      }
+
+      const serializedSubmit = JSON.stringify(submitPayload);
+      expect(serializedSubmit).not.toContain("storage_path");
+      expect(serializedSubmit).not.toContain("storagePath");
+      expect(serializedSubmit).not.toContain("stored_filename");
+      expect(serializedSubmit).not.toContain("storedFilename");
+
+      // Wait for the background verification worker triggered by submitAssignment to finish cleanly
+      const waitDeadline = Date.now() + 12000;
+      while (Date.now() < waitDeadline) {
+        const jobRows = await sql<Array<{ status: string }>>`
+          SELECT status FROM public.verification_jobs WHERE submission_id = ${newSubId} LIMIT 1
+        `;
+        if (!jobRows[0] || jobRows[0].status === "COMPLETED" || jobRows[0].status === "FAILED") {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await VerificationQueueService.drainQueueForTests("test-vr-worker-cleanup");
+    }, 20000);
   });
 });

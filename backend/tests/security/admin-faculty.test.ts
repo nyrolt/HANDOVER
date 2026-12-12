@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { can } from "@handover/shared";
 import { adminController } from "../../src/modules/admin/admin.controller";
 import type { User } from "@handover/shared";
@@ -68,12 +70,45 @@ describe("Admin Faculty Provisioning RBAC", () => {
     expect(can(studentA, "manage:faculty", "faculty", { institutionId: instA })).toBe(false);
   });
 
-  it("returns 403 when non-admin calls AdminController", async () => {
+  it("returns 403 when non-admin calls AdminController (faculty & audit logs)", async () => {
     for (const actor of [teacherA, studentA]) {
-      const req = { user: actor, body: {} } as ControllerRequest;
-      const { res, state } = createMockRes();
-      await adminController.listFaculty(req, res);
-      expect(state.statusCode).toBe(403);
+      const req = { user: actor, body: {}, query: {} } as ControllerRequest & {
+        query?: Record<string, string>;
+      };
+      const { res: resFac, state: stateFac } = createMockRes();
+      await adminController.listFaculty(req, resFac);
+      expect(stateFac.statusCode).toBe(403);
+
+      const { res: resAudit, state: stateAudit } = createMockRes();
+      await adminController.listAuditLogs(req, resAudit);
+      expect(stateAudit.statusCode).toBe(403);
     }
+  });
+
+  it("exposes unified AdminPortal (Faculty + Audit Logs) via both /dashboard and /admin routes", () => {
+    const repoRoot = path.resolve(__dirname, "../../..");
+    const dashboardSrc = fs.readFileSync(
+      path.join(repoRoot, "frontend/src/routes/dashboard.tsx"),
+      "utf8",
+    );
+    const adminRouteSrc = fs.readFileSync(
+      path.join(repoRoot, "frontend/src/routes/admin.tsx"),
+      "utf8",
+    );
+    const appLayoutSrc = fs.readFileSync(
+      path.join(repoRoot, "frontend/src/components/layout/AppLayout.tsx"),
+      "utf8",
+    );
+
+    // /dashboard must not block admins from reaching AppLayout
+    expect(dashboardSrc).not.toContain('user.role === "admin"');
+    expect(dashboardSrc).toContain("<AppLayout />");
+
+    // /admin must delegate authenticated admins to unified AppLayout (no duplicate faculty UI)
+    expect(adminRouteSrc).toContain("<AppLayout />");
+    expect(adminRouteSrc).not.toContain("interface FacultyMember");
+
+    // AppLayout must wire AdminPortal for institution admins
+    expect(appLayoutSrc).toContain("<AdminPortal activeTab={adminTab} />");
   });
 });

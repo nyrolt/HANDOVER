@@ -6,10 +6,6 @@ import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
 
 const UPLOAD_BASE_DIR = DEFAULT_UPLOADS_DIR;
 
-if (!fs.existsSync(UPLOAD_BASE_DIR)) {
-  fs.mkdirSync(UPLOAD_BASE_DIR, { recursive: true });
-}
-
 export interface StoredFileInfo {
   originalFilename: string;
   storedFilename: string;
@@ -71,9 +67,7 @@ export class LocalStorageDriver implements StorageDriver {
       throw new Error("Directory traversal attempt detected");
     }
 
-    if (!fs.existsSync(targetDir)) {
-      fs.mkdirSync(targetDir, { recursive: true });
-    }
+    await fs.promises.mkdir(targetDir, { recursive: true });
     await fs.promises.writeFile(storagePath, buffer);
     return storagePath;
   }
@@ -105,15 +99,40 @@ export class SupabaseStorageDriver implements StorageDriver {
   private readonly baseUrl: string;
   private readonly serviceKey: string;
   private readonly bucket: string;
+  private readonly timeoutMs: number;
 
   constructor(
     baseUrl = process.env["SUPABASE_URL"] || "",
     serviceKey = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "",
     bucket = process.env["SUPABASE_STORAGE_BUCKET"] || "handover-submissions",
+    timeoutMs?: number,
   ) {
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.serviceKey = serviceKey;
     this.bucket = bucket;
+    const envTimeout = Number.parseInt(process.env["SUPABASE_STORAGE_TIMEOUT_MS"] || "15000", 10);
+    const resolvedTimeout = timeoutMs ?? (Number.isFinite(envTimeout) ? envTimeout : 15000);
+    this.timeoutMs = Math.max(500, resolvedTimeout);
+  }
+
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit,
+    operation: "upload" | "read" | "delete",
+  ): Promise<Response> {
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (err: unknown) {
+      const name = err instanceof Error ? err.name : "";
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new Error(`Supabase storage ${operation} timed out after ${this.timeoutMs}ms`);
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(`Supabase storage ${operation} failed: ${message}`);
+    }
   }
 
   private assertConfigured(): void {
@@ -147,16 +166,20 @@ export class SupabaseStorageDriver implements StorageDriver {
     this.assertConfigured();
     const key = this.buildObjectKey(storedFilename, subfolder);
     const url = `${this.baseUrl}/storage/v1/object/${encodeURIComponent(this.bucket)}/${key}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.serviceKey}`,
-        apikey: this.serviceKey,
-        "Content-Type": contentType || "application/octet-stream",
-        "x-upsert": "false",
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.serviceKey}`,
+          apikey: this.serviceKey,
+          "Content-Type": contentType || "application/octet-stream",
+          "x-upsert": "false",
+        },
+        body: new Uint8Array(buffer),
       },
-      body: new Uint8Array(buffer),
-    });
+      "upload",
+    );
     if (!res.ok) {
       const detail = await res.text().catch(() => res.statusText);
       throw new Error(`Supabase storage upload failed (${res.status}): ${detail}`);
@@ -168,13 +191,17 @@ export class SupabaseStorageDriver implements StorageDriver {
     this.assertConfigured();
     const key = this.normalizeObjectKey(storagePath);
     const url = `${this.baseUrl}/storage/v1/object/${encodeURIComponent(this.bucket)}/${key}`;
-    const res = await fetch(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${this.serviceKey}`,
-        apikey: this.serviceKey,
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${this.serviceKey}`,
+          apikey: this.serviceKey,
+        },
       },
-    });
+      "read",
+    );
     if (!res.ok) {
       throw new Error(`Supabase storage read failed (${res.status})`);
     }
@@ -186,13 +213,17 @@ export class SupabaseStorageDriver implements StorageDriver {
     this.assertConfigured();
     const key = this.normalizeObjectKey(storagePath);
     const url = `${this.baseUrl}/storage/v1/object/${encodeURIComponent(this.bucket)}/${key}`;
-    const res = await fetch(url, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${this.serviceKey}`,
-        apikey: this.serviceKey,
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${this.serviceKey}`,
+          apikey: this.serviceKey,
+        },
       },
-    });
+      "delete",
+    );
     return res.ok;
   }
 }

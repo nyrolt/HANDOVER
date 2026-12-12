@@ -185,9 +185,7 @@ export class PythonForensicsService {
     }
 
     const tempDir = this.getTempDir();
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
+    await fs.promises.mkdir(tempDir, { recursive: true });
 
     const baseName = path.basename(originalFilename || "file");
     const safeExt = path.extname(baseName).replace(/[^a-zA-Z0-9.]/g, "");
@@ -204,9 +202,7 @@ export class PythonForensicsService {
       result.fileName = originalFilename;
       return result;
     } finally {
-      if (fs.existsSync(tempFilePath)) {
-        fs.promises.unlink(tempFilePath).catch(() => {});
-      }
+      await fs.promises.unlink(tempFilePath).catch(() => {});
     }
   }
 

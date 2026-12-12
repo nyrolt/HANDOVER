@@ -223,6 +223,51 @@ describe("Security Audit Regression Suite", () => {
       );
       expect(rootRoute).toContain("z.config({ jitless: true })");
     });
+
+    it("ensures 500 error recovery page has zero inline event handlers and passes strict nonce CSP", async () => {
+      const { renderErrorPage } = await import("../../../frontend/src/lib/error-page");
+      const rawHtml = renderErrorPage();
+
+      expect(rawHtml).not.toMatch(/\son[a-z]+\s*=/i);
+      expect(rawHtml).not.toMatch(/<script\b/i);
+      expect(rawHtml).toContain('href=""');
+      expect(rawHtml).toContain('href="/"');
+
+      const secured = await applyFrontendSecurityHeaders(
+        new Response(rawHtml, {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+        new Request("https://handover.example/dashboard"),
+        { NODE_ENV: "production" },
+      );
+      const csp = secured.headers.get("content-security-policy") || "";
+      expect(csp).toMatch(/script-src 'self' 'nonce-[^']+'/);
+      const scriptDirective = csp.split(";").find((d) => d.trim().startsWith("script-src")) || "";
+      expect(scriptDirective).not.toContain("'unsafe-inline'");
+      const securedBody = await secured.text();
+      expect(securedBody).not.toMatch(/\son[a-z]+\s*=/i);
+    });
+
+    it("removes all unrelated Devxa branding and third-party decorative components from Handover UI", () => {
+      const repoRoot = path.resolve(__dirname, "../../..");
+      const filesToCheck = [
+        path.join(repoRoot, "frontend", "src", "routes", "index.tsx"),
+        path.join(repoRoot, "frontend", "src", "features", "auth", "DashboardMockup.tsx"),
+        path.join(repoRoot, "frontend", "src", "features", "dashboard", "TeacherOverview.tsx"),
+      ];
+
+      for (const filePath of filesToCheck) {
+        const content = fs.readFileSync(filePath, "utf8");
+        expect(content, `${path.basename(filePath)} must not reference Devxa`).not.toMatch(
+          /devxa/i,
+        );
+        expect(content).not.toContain("Post Call");
+        expect(content).not.toContain("AgentBentoGrid");
+        expect(content).not.toContain("InteractiveParticles");
+        expect(content).not.toContain("KineticTextLoader");
+      }
+    });
   });
 
   describe("Anti-DoS Login Rate Limiting & Lockout Isolation", () => {

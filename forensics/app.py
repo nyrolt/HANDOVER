@@ -135,15 +135,34 @@ def _load_allowed_scan_origins() -> List[str]:
     return list(dict.fromkeys(combined))
 
 
+def _is_production() -> bool:
+    env_val = (
+        os.environ.get("TEACHER_SCAN_ENV")
+        or os.environ.get("NODE_ENV")
+        or os.environ.get("ENV")
+        or ""
+    ).strip().lower()
+    return env_val == "production"
+
+
 if HAS_FASTAPI:
-    app = FastAPI(title="File Metadata & Forensics Inspector", version="8.0.0")
+    _docs_enabled = (not _is_production()) or (
+        os.environ.get("ENABLE_FORENSICS_DOCS", "").strip().lower() == "true"
+    )
+    app = FastAPI(
+        title="File Metadata & Forensics Inspector",
+        version="8.0.0",
+        docs_url="/docs" if _docs_enabled else None,
+        redoc_url="/redoc" if _docs_enabled else None,
+        openapi_url="/openapi.json" if _docs_enabled else None,
+    )
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_load_allowed_scan_origins(),
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
+        allow_headers=["Content-Type", "Authorization", "X-CSRF-Token", "X-Teacher-Scan-Token"],
     )
 else:
     app = None
@@ -2065,10 +2084,13 @@ def _validate_zip_bomb(data: bytes) -> None:
 
 def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
     max_bytes = 25 * 1024 * 1024
+    if len(data) == 0:
+        raise ValueError("Uploaded file is empty")
     if len(data) > max_bytes:
         raise ValueError("File exceeds 25 MB size limit")
 
     _validate_zip_bomb(data)
+    ext = Path(filename).suffix.lower()
     mime_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
     sections: Dict[str, Dict[str, Any]] = {}
@@ -2106,20 +2128,25 @@ def inspect_file_data(data: bytes, filename: str) -> Dict[str, Any]:
     raw_artifacts["Hex Dump (First 512 Bytes)"] = make_hex_dump(data, 512)
 
     is_document_or_image = False
-    if data.startswith(b"PK\x03\x04") or ext in (".docx", ".xlsx", ".pptx", ".zip", ".odt"):
-        is_document_or_image = True
-        inspect_ooxml(data, sections, indicators, signals, warnings, raw_artifacts, authorship)
-    elif data.startswith(b"%PDF-") or ext == ".pdf":
-        is_document_or_image = True
-        inspect_pdf(data, sections, indicators, signals, warnings, raw_artifacts, authorship)
-    elif (
-        data.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a"))
-        or ext in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tiff")
-    ):
-        is_document_or_image = True
-        inspect_image(data, sections, warnings, authorship)
-    else:
-        inspect_text_file(data, sections)
+    try:
+        if data.startswith(b"PK\x03\x04") or ext in (".docx", ".xlsx", ".pptx", ".zip", ".odt"):
+            is_document_or_image = True
+            inspect_ooxml(data, sections, indicators, signals, warnings, raw_artifacts, authorship)
+        elif data.startswith(b"%PDF-") or ext == ".pdf":
+            is_document_or_image = True
+            inspect_pdf(data, sections, indicators, signals, warnings, raw_artifacts, authorship)
+        elif (
+            data.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a"))
+            or ext in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tiff")
+        ):
+            is_document_or_image = True
+            inspect_image(data, sections, warnings, authorship)
+        else:
+            inspect_text_file(data, sections)
+    except ValueError:
+        raise
+    except Exception as parse_exc:
+        warnings.append(f"Format parser handled malformed content safely: {type(parse_exc).__name__}")
 
     if is_document_or_image:
         analyze_authorship(authorship, sections, signals, warnings)
@@ -2228,6 +2255,8 @@ if HAS_FASTAPI:
 
     @app.get("/")
     async def serve_frontend():
+        if _is_production() and os.environ.get("ENABLE_FORENSICS_UI", "").strip().lower() != "true":
+            raise HTTPException(status_code=404, detail="Not found")
         if not INDEX_HTML.exists():
             raise HTTPException(status_code=404, detail="index.html not found next to app.py")
         return FileResponse(INDEX_HTML)
@@ -2249,18 +2278,23 @@ if HAS_FASTAPI:
 
         max_bytes = 25 * 1024 * 1024
         data = await file.read(max_bytes + 1)
+        if len(data) == 0:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty")
         if len(data) > max_bytes:
             raise HTTPException(status_code=413, detail="File exceeds 25 MB size limit")
 
         filename = file.filename or "unnamed_file"
         try:
-            _validate_zip_bomb(data)
+            result = await asyncio.to_thread(inspect_file_data, data, filename)
         except ValueError as exc:
             detail = str(exc)
-            status_code = 413 if "100 MB" in detail else 400
+            status_code = 413 if ("100 MB" in detail or "25 MB" in detail) else 400
             raise HTTPException(status_code=status_code, detail=detail)
-
-        result = await asyncio.to_thread(inspect_file_data, data, filename)
+        except Exception:
+            raise HTTPException(
+                status_code=422,
+                detail="Unable to inspect uploaded file: malformed or unsupported document",
+            )
         return JSONResponse(result)
 
 
@@ -2283,7 +2317,8 @@ if __name__ == "__main__":
     if HAS_FASTAPI:
         try:
             import uvicorn
-            uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("TEACHER_SCAN_PORT", "8000")))
+            bind_host = os.environ.get("TEACHER_SCAN_HOST", "127.0.0.1").strip() or "127.0.0.1"
+            uvicorn.run(app, host=bind_host, port=int(os.environ.get("TEACHER_SCAN_PORT", "8000")))
         except ImportError:
             print("Uvicorn not installed. Run: pip install uvicorn")
             sys.exit(1)

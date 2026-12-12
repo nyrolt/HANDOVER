@@ -345,7 +345,7 @@ export function TeacherOverview({
 
   return (
     <div className="space-y-6 font-sans">
-      {/* Overview Banner (Matching Devxa Aesthetic) */}
+      {/* Overview Banner */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
         <div className="relative z-10 space-y-2">
           <div className="flex items-center gap-2">

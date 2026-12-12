@@ -37,14 +37,14 @@ interface SubmissionRow {
   is_latest: boolean;
   converted_from_format: string | null;
   original_filename: string;
-  stored_filename: string;
-  storage_path: string;
+  stored_filename?: string;
+  storage_path?: string;
   file_mime_type: string;
   file_size: number;
   checksum_sha256: string;
   created_at: string | Date;
   updated_at: string | Date;
-  deleted_at: string | Date | null;
+  deleted_at?: string | Date | null;
   section_teacher_id?: string;
 }
 
@@ -193,7 +193,12 @@ export class SubmissionController {
             ${originalSaved.storagePath}, ${originalSaved.fileMimeType},
             ${originalSaved.fileSize}, ${originalSaved.checksumSha256}, NOW(), NOW()
           )
-          RETURNING *
+          RETURNING
+            id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
+            status, verification_status, teacher_review_status, teacher_review_notes,
+            reviewed_by, reviewed_at, graded_marks, graded_at, graded_by,
+            submission_version, is_latest, converted_from_format, original_filename,
+            file_mime_type, file_size, checksum_sha256, created_at, updated_at
         `) as SubmissionRow[];
 
           await q`
@@ -268,12 +273,21 @@ export class SubmissionController {
         }).catch(() => {});
       }
 
+      const safeConvertedFile = convertedInfo
+        ? {
+            originalFilename: convertedInfo.originalFilename,
+            fileMimeType: convertedInfo.fileMimeType,
+            fileSize: convertedInfo.fileSize,
+            checksumSha256: convertedInfo.checksumSha256,
+          }
+        : null;
+
       return res.status(201).json({
         success: true,
         data: {
           message: "Assignment submitted successfully and queued for verification.",
           submission: insertedSubmission,
-          convertedFile: convertedInfo,
+          convertedFile: safeConvertedFile,
         },
       });
     } catch (err: unknown) {
@@ -323,7 +337,32 @@ export class SubmissionController {
       const teacherFilter = user.role === "teacher" ? sql`AND sec.teacher_id = ${user.id}` : sql``;
 
       const rows = await sql`
-        SELECT s.*,
+        SELECT
+          s.id,
+          s.institution_id,
+          s.section_id,
+          s.assignment_id,
+          s.student_id,
+          s.student_name,
+          s.roll_number,
+          s.status,
+          s.verification_status,
+          s.teacher_review_status,
+          s.teacher_review_notes,
+          s.reviewed_by,
+          s.reviewed_at,
+          s.graded_marks,
+          s.graded_at,
+          s.graded_by,
+          s.submission_version,
+          s.is_latest,
+          s.converted_from_format,
+          s.original_filename,
+          s.file_mime_type,
+          s.file_size,
+          s.checksum_sha256,
+          s.created_at,
+          s.updated_at,
           r.id AS result_id,
           r.overall_status AS verified_status,
           r.confidence_score AS verification_score,
@@ -413,7 +452,12 @@ export class SubmissionController {
           };
         }
 
-        const { storage_path: _omittedStoragePath, ...facultyRow } = row as Record<string, unknown>;
+        const {
+          storage_path: _omittedStoragePath,
+          stored_filename: _omittedStoredFilename,
+          deleted_at: _omittedDeletedAt,
+          ...facultyRow
+        } = row as Record<string, unknown>;
         return {
           ...facultyRow,
           verification_checks: verificationChecks,
@@ -502,7 +546,7 @@ export class SubmissionController {
 
       const [files, latestResults] = await Promise.all([
         sql`
-          SELECT id, submission_id, file_role, original_filename, stored_filename, file_mime_type, file_size, checksum_sha256, created_at
+          SELECT id, submission_id, file_role, original_filename, file_mime_type, file_size, checksum_sha256, created_at
           FROM public.submission_files
           WHERE submission_id = ${id}
           ORDER BY created_at ASC
@@ -530,10 +574,10 @@ export class SubmissionController {
         const fileRec = f as Record<string, unknown>;
         const {
           storage_path: _omittedFilePath,
-          stored_filename: storedFilename,
+          stored_filename: _omittedStoredFilename,
           ...restFile
         } = fileRec;
-        return isFaculty ? { ...restFile, stored_filename: storedFilename } : restFile;
+        return restFile;
       });
 
       if (!isFaculty) {
@@ -583,8 +627,13 @@ export class SubmissionController {
         });
       }
 
-      const { storage_path: _omittedSubPath, ...facultySubmission } =
-        submission as unknown as Record<string, unknown>;
+      const {
+        storage_path: _omittedSubPath,
+        stored_filename: _omittedSubStoredName,
+        deleted_at: _omittedSubDeletedAt,
+        section_teacher_id: _omittedSectionTeacherId,
+        ...facultySubmission
+      } = submission as unknown as Record<string, unknown>;
       return res.status(200).json({
         success: true,
         data: {
@@ -853,7 +902,12 @@ export class SubmissionController {
                 updated_at = NOW()
               WHERE id = ${existing.id}
                 AND institution_id = ${user.institutionId}
-              RETURNING *
+              RETURNING
+                id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
+                status, verification_status, teacher_review_status, teacher_review_notes,
+                reviewed_by, reviewed_at, graded_marks, graded_at, graded_by,
+                submission_version, is_latest, converted_from_format, original_filename,
+                file_mime_type, file_size, checksum_sha256, created_at, updated_at
             `
           : await sql`
               UPDATE public.assignment_submissions
@@ -866,7 +920,12 @@ export class SubmissionController {
                 updated_at = NOW()
               WHERE id = ${existing.id}
                 AND institution_id = ${user.institutionId}
-              RETURNING *
+              RETURNING
+                id, institution_id, section_id, assignment_id, student_id, student_name, roll_number,
+                status, verification_status, teacher_review_status, teacher_review_notes,
+                reviewed_by, reviewed_at, graded_marks, graded_at, graded_by,
+                submission_version, is_latest, converted_from_format, original_filename,
+                file_mime_type, file_size, checksum_sha256, created_at, updated_at
             `;
 
       const updated = rows[0];

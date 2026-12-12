@@ -1,4 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import {
   FileStorageService,
   LocalStorageDriver,
@@ -7,6 +9,8 @@ import {
 
 describe("FileStorageService drivers", () => {
   const originalDriver = process.env.STORAGE_DRIVER;
+  const originalNodeEnv = process.env.NODE_ENV;
+  const originalAllowLocal = process.env.ALLOW_LOCAL_STORAGE_IN_PROD;
   const originalSupabaseUrl = process.env.SUPABASE_URL;
   const originalFetch = globalThis.fetch;
 
@@ -16,6 +20,16 @@ describe("FileStorageService drivers", () => {
       delete process.env.STORAGE_DRIVER;
     } else {
       process.env.STORAGE_DRIVER = originalDriver;
+    }
+    if (originalNodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = originalNodeEnv;
+    }
+    if (originalAllowLocal === undefined) {
+      delete process.env.ALLOW_LOCAL_STORAGE_IN_PROD;
+    } else {
+      process.env.ALLOW_LOCAL_STORAGE_IN_PROD = originalAllowLocal;
     }
     if (originalSupabaseUrl === undefined) {
       delete process.env.SUPABASE_URL;
@@ -90,6 +104,77 @@ describe("FileStorageService drivers", () => {
     const driver = new SupabaseStorageDriver("http://169.254.169.254", "service-role-key");
     await expect(driver.readObject("supabase://handover-submissions/file.txt")).rejects.toThrow(
       /Blocked SSRF target|Blocked outbound egress host/,
+    );
+  });
+
+  it("does not execute filesystem mkdir at module import and runs SupabaseStorageDriver on read-only FS", async () => {
+    const serviceSource = fs.readFileSync(
+      path.resolve(__dirname, "../../src/integrations/fileStorage.service.ts"),
+      "utf8",
+    );
+    expect(serviceSource).not.toContain("fs.mkdirSync");
+
+    const mkdirSpy = vi.spyOn(fs.promises, "mkdir");
+    process.env.SUPABASE_URL = "https://proj.supabase.co";
+    globalThis.fetch = vi.fn(async (_url, init) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      if (init?.method === "GET") return new Response(Buffer.from("ro-fs"), { status: 200 });
+      return new Response(JSON.stringify({ Key: "sub/doc.pdf" }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const driver = new SupabaseStorageDriver("https://proj.supabase.co", "service-role-key");
+    const saved = await driver.saveObject(
+      Buffer.from("ro-fs"),
+      "doc.pdf",
+      "sub",
+      "application/pdf",
+    );
+    const read = await driver.readObject(saved);
+    expect(read.toString("utf8")).toBe("ro-fs");
+    expect(mkdirSpy).not.toHaveBeenCalled();
+  });
+
+  it("requires STORAGE_DRIVER=supabase in production unless explicitly overridden", () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.STORAGE_DRIVER;
+    delete process.env.ALLOW_LOCAL_STORAGE_IN_PROD;
+    expect(() => FileStorageService.getDriver()).toThrow("STORAGE_DRIVER=supabase is required");
+
+    process.env.STORAGE_DRIVER = "supabase";
+    expect(FileStorageService.getDriver()).toBeInstanceOf(SupabaseStorageDriver);
+  });
+
+  it("handles Supabase Storage timeouts, missing credentials, and HTTP failures cleanly", async () => {
+    const unconfigured = new SupabaseStorageDriver("", "");
+    await expect(
+      unconfigured.saveObject(Buffer.from("x"), "a.txt", "orig", "text/plain"),
+    ).rejects.toThrow("requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY");
+
+    process.env.SUPABASE_URL = "https://proj.supabase.co";
+    globalThis.fetch = vi.fn(async () => {
+      const timeoutErr = new Error("The operation was aborted due to timeout");
+      timeoutErr.name = "TimeoutError";
+      throw timeoutErr;
+    }) as unknown as typeof fetch;
+
+    const driver = new SupabaseStorageDriver(
+      "https://proj.supabase.co",
+      "service-role-key",
+      "handover-submissions",
+      500,
+    );
+    await expect(
+      driver.saveObject(Buffer.from("x"), "a.txt", "orig", "text/plain"),
+    ).rejects.toThrow("Supabase storage upload timed out after 500ms");
+
+    globalThis.fetch = vi.fn(
+      async () => new Response("Bucket not found", { status: 404 }),
+    ) as unknown as typeof fetch;
+    await expect(
+      driver.saveObject(Buffer.from("x"), "a.txt", "orig", "text/plain"),
+    ).rejects.toThrow("Supabase storage upload failed (404): Bucket not found");
+    await expect(driver.readObject("supabase://handover-submissions/orig/a.txt")).rejects.toThrow(
+      "Supabase storage read failed (404)",
     );
   });
 });
