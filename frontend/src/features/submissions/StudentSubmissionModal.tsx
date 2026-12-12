@@ -164,8 +164,24 @@ export function StudentSubmissionModal({
     setSuccessMsg("Attached converted PDF to your submission form!");
   };
 
-  const isPastDeadline =
-    assignment.deadline && new Date(assignment.deadline).getTime() < Date.now();
+  const isPastDeadline = (() => {
+    if (!assignment.deadline) return false;
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(assignment.deadline.trim());
+    if (dateOnlyMatch) {
+      const endOfDayLocal = new Date(
+        Number(dateOnlyMatch[1]),
+        Number(dateOnlyMatch[2]) - 1,
+        Number(dateOnlyMatch[3]),
+        23,
+        59,
+        59,
+        999,
+      );
+      return endOfDayLocal.getTime() < Date.now();
+    }
+    const parsed = new Date(assignment.deadline).getTime();
+    return Number.isFinite(parsed) && parsed < Date.now();
+  })();
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">

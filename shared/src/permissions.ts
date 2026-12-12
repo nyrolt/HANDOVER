@@ -37,7 +37,9 @@ export type PermissionAction =
   | "update:marketplace"
   | "delete:marketplace"
   | "inquire:marketplace"
-  | "manage:faculty";
+  | "manage:faculty"
+  | "read:scanner"
+  | "manage:scanner";
 
 export type PermissionResource =
   | "section"
@@ -51,7 +53,8 @@ export type PermissionResource =
   | "verification"
   | "notification"
   | "marketplaceListing"
-  | "faculty";
+  | "faculty"
+  | "scanner";
 
 export interface PermissionContext {
   institutionId?: string | undefined;
@@ -136,6 +139,8 @@ export function can(
       case "read:notification":
       case "update:notification":
       case "convert:file":
+      case "read:scanner":
+      case "manage:scanner":
         return true;
       case "submit:assignment":
         // Submissions are made by students
@@ -189,6 +194,8 @@ export function can(
 
       case "read:notification":
       case "update:notification":
+      case "read:scanner":
+      case "manage:scanner":
         return true;
 
       case "read:marketplace":

@@ -3,17 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { can } from "@handover/shared";
 import { adminController } from "../../src/modules/admin/admin.controller";
+import type { ControllerRequest, ControllerResponse } from "../../src/modules/auth/auth.controller";
 import type { User } from "@handover/shared";
-
-interface ControllerRequest {
-  user?: User;
-  body?: unknown;
-}
-
-interface ControllerResponse {
-  status(code: number): ControllerResponse;
-  json(data: unknown): void;
-}
 
 const instA = "inst_a";
 const instB = "inst_b";

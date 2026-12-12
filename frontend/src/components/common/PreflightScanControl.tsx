@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { Upload, FileText, X } from "lucide-react";
+import { Upload, FileText, X, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export interface PreflightScanControlProps {
@@ -20,13 +20,37 @@ export function PreflightScanControl({
   compact = false,
 }: PreflightScanControlProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (file: File) => {
+    const ext = file.name.includes(".") ? file.name.split(".").pop()?.toLowerCase() || "" : "";
+    const normalizedAllowed = allowedFormats.map((f) => f.replace(/^\./, "").toLowerCase());
+    if (!ext || !normalizedAllowed.includes(ext)) {
+      setValidationError(
+        `Unsupported file format ".${ext || "unknown"}". Allowed: ${normalizedAllowed.map((f) => f.toUpperCase()).join(", ")}.`,
+      );
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    if (file.size <= 0) {
+      setValidationError("Selected file is empty.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    if (file.size > maxSizeBytes) {
+      setValidationError(
+        `File exceeds maximum allowed size of ${(maxSizeBytes / (1024 * 1024)).toFixed(0)} MB.`,
+      );
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    setValidationError(null);
     onFileSelect(file);
   };
 
   const handleFileRemove = () => {
+    setValidationError(null);
     onFileRemove();
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -55,6 +79,7 @@ export function PreflightScanControl({
       <input
         ref={fileInputRef}
         type="file"
+        data-testid="preflight-file-input"
         className="hidden"
         accept={allowedFormats.map((f) => `.${f}`).join(",")}
         onChange={(e) => {
@@ -63,6 +88,16 @@ export function PreflightScanControl({
           }
         }}
       />
+
+      {validationError && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-xs text-rose-700 flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{validationError}</span>
+        </div>
+      )}
 
       {/* Main Drag-and-Drop or Select Zone */}
       {!compact && (

@@ -2,9 +2,77 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { serverConfig } from "./config/env";
+import { sql } from "./config/database";
+import { logger } from "./config/logger";
+import { runWithRequestContext, sanitizeInboundRequestId } from "./config/requestContext";
 import { apiRoutes } from "./routes/index";
 import { errorHandler } from "./middleware/error.middleware";
 import { preParseFirewall, postParseFirewall } from "./middleware/firewall.middleware";
+
+export interface ReadinessResult {
+  ready: boolean;
+  status: "ready" | "not_ready";
+  checks: {
+    database: "ok" | "error";
+    forensics: "ok" | "degraded";
+  };
+  timestamp: string;
+}
+
+export async function checkReadiness(deps?: {
+  pingDb?: () => Promise<void>;
+  pingForensics?: () => Promise<boolean>;
+}): Promise<ReadinessResult> {
+  const pingDb =
+    deps?.pingDb ??
+    (async () => {
+      await Promise.race([
+        sql`SELECT 1`,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("DB readiness probe timeout")), 2000),
+        ),
+      ]);
+    });
+
+  const pingForensics =
+    deps?.pingForensics ??
+    (async () => {
+      const baseUrl = (process.env["TEACHER_SCAN_URL"] || "http://127.0.0.1:8000").replace(
+        /\/+$/,
+        "",
+      );
+      try {
+        const res = await fetch(`${baseUrl}/health`, {
+          method: "GET",
+          signal: AbortSignal.timeout(1000),
+        });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    });
+
+  let dbOk = false;
+  try {
+    await pingDb();
+    dbOk = true;
+  } catch (err) {
+    logger.warn("Readiness probe: database check failed", {
+      reason: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  const forensicsOk = await pingForensics().catch(() => false);
+  return {
+    ready: dbOk,
+    status: dbOk ? "ready" : "not_ready",
+    checks: {
+      database: dbOk ? "ok" : "error",
+      forensics: forensicsOk ? "ok" : "degraded",
+    },
+    timestamp: new Date().toISOString(),
+  };
+}
 
 class CorsOriginError extends Error {
   public statusCode = 403;
@@ -18,6 +86,28 @@ class CorsOriginError extends Error {
 
 export const app = express();
 app.set("trust proxy", serverConfig.trustProxyHops);
+
+// Per-request X-Request-Id correlation via AsyncLocalStorage & structured HTTP access log
+app.use((req, res, next) => {
+  const requestId = sanitizeInboundRequestId(req.headers["x-request-id"]);
+  res.setHeader("X-Request-Id", requestId);
+  const startNs = process.hrtime.bigint();
+
+  runWithRequestContext({ requestId }, () => {
+    res.on("finish", () => {
+      if (process.env["NODE_ENV"] === "test") return;
+      const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+      logger.info("HTTP request", {
+        requestId,
+        method: req.method,
+        path: req.path,
+        statusCode: res.statusCode,
+        durationMs: Math.round(durationMs * 10) / 10,
+      });
+    });
+    next();
+  });
+});
 
 const allowedRedirectHosts = new Set(
   serverConfig.corsOrigins
@@ -73,17 +163,18 @@ const scannerJsonParser = express.json({ limit: "15mb" });
 const largeJsonParser = express.json({ limit: "35mb" });
 app.disable("x-powered-by");
 app.use((req, res, next) => {
+  const normalizedApiPath = req.path.replace(/^\/api\/v1(?=\/|$)/, "/api");
   if (
-    req.path.startsWith("/api/submissions") ||
-    req.path.includes("/import") ||
-    req.path.includes("/upload")
+    normalizedApiPath.startsWith("/api/submissions") ||
+    normalizedApiPath.includes("/import") ||
+    normalizedApiPath.includes("/upload")
   ) {
     return largeJsonParser(req, res, next);
   }
-  if (req.path.startsWith("/api/scanner")) {
+  if (normalizedApiPath.startsWith("/api/scanner")) {
     return scannerJsonParser(req, res, next);
   }
-  if (req.path.startsWith("/api/student/marketplace")) {
+  if (normalizedApiPath.startsWith("/api/student/marketplace")) {
     return marketplaceJsonParser(req, res, next);
   }
   return defaultJsonParser(req, res, next);
@@ -96,7 +187,7 @@ app.use("/api", (_req, res, next) => {
   next();
 });
 
-// Health Check Endpoint
+// Health, Liveness & Readiness Probes
 app.get("/api/health", (_req, res) => {
   res.status(200).json({
     status: "ok",
@@ -104,6 +195,18 @@ app.get("/api/health", (_req, res) => {
     port: serverConfig.port,
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get("/api/live", (_req, res) => {
+  res.status(200).json({
+    status: "alive",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get("/api/ready", async (_req, res) => {
+  const readiness = await checkReadiness();
+  res.status(readiness.ready ? 200 : 503).json(readiness);
 });
 
 // Dynamic mounting of centralized API routes from server/api/routes.ts

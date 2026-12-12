@@ -217,3 +217,90 @@ export const CreateAnnouncementSchema = z
     priority: z.enum(["low", "normal", "high", "important"]).optional(),
   })
   .strict();
+
+// --- PAGINATION & QUERY SCHEMAS ---
+
+export const PaginationQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+
+export const SubmissionsQuerySchema = PaginationQuerySchema.extend({
+  assignmentId: z.string().trim().min(1).max(100).optional(),
+  sectionId: z.string().trim().min(1).max(100).optional(),
+  status: z.string().trim().min(1).max(60).optional(),
+});
+
+export const AuditLogQuerySchema = PaginationQuerySchema.extend({
+  action: z.string().trim().min(1).max(120).optional(),
+});
+
+// --- SUBMISSIONS, VERIFICATION & RECONCILIATION SCHEMAS ---
+
+export const SubmitAssignmentSchema = z
+  .object({
+    assignmentId: z.string().trim().min(1, "assignmentId is required").max(100),
+    filename: z.string().trim().min(1, "filename is required").max(255),
+    fileBase64: z.string().min(1, "fileBase64 is required").max(36_000_000),
+    autoConvertDocx: z.boolean().optional(),
+  })
+  .strict();
+
+export const ConvertFileStandaloneSchema = z
+  .object({
+    filename: z.string().trim().min(1, "filename is required").max(255),
+    fileBase64: z.string().min(1, "fileBase64 is required").max(36_000_000),
+    targetFormat: z.enum(["pdf", "png", "jpg"]).optional(),
+  })
+  .strict();
+
+export const ReviewSubmissionSchema = z
+  .object({
+    status: z.enum(["Approved", "Rejected", "Resubmission Requested"]),
+    reviewNotes: z
+      .string()
+      .trim()
+      .max(2000, "Review notes cannot exceed 2000 characters")
+      .optional(),
+    gradedMarks: z
+      .number({ error: "gradedMarks must be a finite number between 0 and 20" })
+      .finite("gradedMarks must be a finite number between 0 and 20")
+      .min(0, "gradedMarks must be a finite number between 0 and 20")
+      .max(20, "gradedMarks must be a finite number between 0 and 20")
+      .optional(),
+  })
+  .strict();
+
+export const PreflightScanSchema = z
+  .object({
+    filename: z.string().trim().min(1, "filename is required").max(255),
+    fileBase64: z.string().min(1, "fileBase64 is required").max(36_000_000),
+    assignmentId: z.string().trim().min(1).max(100).optional(),
+    projectId: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
+
+export const TriggerBulkVerificationSchema = z
+  .object({
+    assignmentId: z.string().trim().min(1).max(100).optional(),
+    sectionId: z.string().trim().min(1).max(100).optional(),
+    submissionIds: z
+      .array(z.string().trim().min(1).max(100))
+      .min(1, "submissionIds must contain between 1 and 100 submission IDs")
+      .max(100, "submissionIds must contain between 1 and 100 submission IDs")
+      .optional(),
+  })
+  .strict();
+
+export const RunReconciliationSchema = z
+  .object({
+    sectionId: z.string().trim().min(1, "Section ID is required").max(100),
+    assignmentId: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
+
+export const ImportCsvSchema = z
+  .object({
+    csvContent: z.string().min(1, "CSV content is required").max(2_000_000),
+  })
+  .strict();

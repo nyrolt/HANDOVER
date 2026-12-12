@@ -42,9 +42,16 @@ export interface ControllerRequest<T = unknown> {
   socket?: { remoteAddress?: string };
 }
 
+export interface PaginationMeta {
+  limit: number;
+  offset: number;
+  total: number;
+  hasMore: boolean;
+}
+
 export interface ControllerResponse<T = unknown> {
   status: (code: number) => ControllerResponse<T>;
-  json: (data: { success: boolean; data?: T; error?: string }) => void;
+  json: (data: { success: boolean; data?: T; error?: string; pagination?: PaginationMeta }) => void;
   cookie?: (name: string, val: string, options: Record<string, unknown>) => unknown;
   clearCookie?: (name: string, options?: Record<string, unknown>) => unknown;
   setHeader?: (name: string, value: string) => unknown;

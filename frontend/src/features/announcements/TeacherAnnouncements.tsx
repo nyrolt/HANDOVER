@@ -15,6 +15,7 @@ export function TeacherAnnouncements() {
   const [message, setMessage] = useState("");
   const [targetSectionId, setTargetSectionId] = useState("");
   const [isImportant, setIsImportant] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
@@ -32,6 +33,7 @@ export function TeacherAnnouncements() {
     } else if (annRes.error) {
       setErrorMsg(annRes.error);
     }
+    setLoading(false);
   }, [selectedSectionId]);
 
   useEffect(() => {
@@ -116,8 +118,22 @@ export function TeacherAnnouncements() {
         </div>
       </div>
 
+      {errorMsg && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2 text-left"
+        >
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       <div className="space-y-3.5">
-        {announcements.length === 0 ? (
+        {loading && announcements.length === 0 ? (
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-8 text-center text-xs text-slate-500">
+            Loading announcements...
+          </div>
+        ) : announcements.length === 0 ? (
           <div className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center shadow-xs">
             <div className="w-14 h-14 rounded-2xl bg-amber-50/80 border border-amber-100/60 flex items-center justify-center mx-auto mb-4 text-amber-600">
               <Megaphone className="w-7 h-7" />
@@ -130,12 +146,6 @@ export function TeacherAnnouncements() {
               milestones directly to student portals.
             </p>
 
-            {errorMsg && (
-              <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2 text-left mb-3">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
             <div className="flex flex-wrap items-center justify-center gap-2.5 mt-6">
               <Button
                 size="sm"

@@ -1,42 +1,15 @@
 import { SubjectScannerService } from "./subjectScanner.service";
-import { logger } from "../../config/logger";
-import type { User } from "@handover/shared";
-
-interface ControllerRequest {
-  user?: User;
-  params?: Record<string, string | undefined>;
-  body?: unknown;
-}
-
-interface ControllerResponse {
-  status(code: number): ControllerResponse;
-  json(data: unknown): void;
-}
+import { handleControllerError } from "../../middleware/error.middleware";
+import type { ControllerRequest, ControllerResponse } from "../auth/auth.controller";
 
 export class SubjectScannerController {
-  private handleError(err: unknown, res: ControllerResponse, fallback: string) {
-    if (err instanceof Error && err.name === "ZodError") {
-      return res.status(400).json({ success: false, error: "Invalid scanner request payload" });
-    }
-    const statusCode =
-      err instanceof Error &&
-      typeof (err as Error & { statusCode?: number }).statusCode === "number"
-        ? (err as Error & { statusCode?: number }).statusCode!
-        : 500;
-    if (statusCode !== 500 && err instanceof Error) {
-      return res.status(statusCode).json({ success: false, error: err.message });
-    }
-    logger.error(fallback, err instanceof Error ? err : new Error(String(err)));
-    return res.status(500).json({ success: false, error: fallback });
-  }
-
   async listSubjects(req: ControllerRequest, res: ControllerResponse) {
     try {
       if (!req.user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const data = await SubjectScannerService.listSubjects(req.user);
       return res.status(200).json({ success: true, data });
     } catch (err) {
-      return this.handleError(err, res, "Failed to load subjects");
+      return handleControllerError(err, res, "Failed to load subjects");
     }
   }
 
@@ -46,7 +19,7 @@ export class SubjectScannerController {
       const data = await SubjectScannerService.createSubject(req.user, req.body);
       return res.status(201).json({ success: true, data });
     } catch (err) {
-      return this.handleError(err, res, "Failed to create subject workspace");
+      return handleControllerError(err, res, "Failed to create subject workspace");
     }
   }
 
@@ -61,7 +34,7 @@ export class SubjectScannerController {
       }
       return res.status(200).json({ success: true, data });
     } catch (err) {
-      return this.handleError(err, res, "Failed to load subject documents");
+      return handleControllerError(err, res, "Failed to load subject documents");
     }
   }
 
@@ -76,7 +49,7 @@ export class SubjectScannerController {
       }
       return res.status(201).json({ success: true, data });
     } catch (err) {
-      return this.handleError(err, res, "Failed to scan document");
+      return handleControllerError(err, res, "Failed to scan document");
     }
   }
 }

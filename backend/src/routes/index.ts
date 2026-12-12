@@ -478,15 +478,9 @@ export const apiRoutes: RouteDefinition[] = [
     handler: (req, res) => submissionController.reviewSubmission(req, res),
   },
   {
-    method: "GET",
-    path: "/api/submissions/:id/forensics",
-    middlewares: [authenticate, requireRole("teacher"), heavyOpsRateLimit],
-    handler: (req, res) => submissionController.inspectForensics(req, res),
-  },
-  {
     method: "POST",
     path: "/api/submissions/:id/forensics",
-    middlewares: [authenticate, requireRole("teacher"), heavyOpsRateLimit, csrfProtection],
+    middlewares: [authenticate, requireRole("teacher", "admin"), heavyOpsRateLimit, csrfProtection],
     handler: (req, res) => submissionController.inspectForensics(req, res),
   },
 

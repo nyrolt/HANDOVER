@@ -54,6 +54,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
   const [inquiryMessage, setInquiryMessage] = useState("");
   const [inquiryContact, setInquiryContact] = useState("");
   const [inquirySent, setInquirySent] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [openInquiriesId, setOpenInquiriesId] = useState<string | null>(null);
   const [inquiriesByListing, setInquiriesByListing] = useState<
     Record<
@@ -196,6 +197,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
       setError(res.error || "Failed to delete listing.");
       return;
     }
+    setConfirmDeleteId(null);
     notifyDataChanged();
     await fetchListings();
   };
@@ -457,14 +459,33 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
                             Mark Reserved
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(item.id)}
-                          className="inline-flex items-center gap-1 text-destructive hover:underline"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </button>
+                        {confirmDeleteId === item.id ? (
+                          <span className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleDelete(item.id)}
+                              className="inline-flex items-center gap-1 font-semibold text-destructive hover:underline"
+                            >
+                              Confirm Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="text-muted-foreground hover:underline"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(item.id)}
+                            className="inline-flex items-center gap-1 text-destructive hover:underline"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </button>
+                        )}
                       </>
                     ) : (
                       <button

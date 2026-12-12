@@ -1,6 +1,7 @@
 import { sql } from "../../config/database";
 import { RateLimiter } from "./rateLimiter";
 import { logger } from "../../config/logger";
+import { SCHEDULER_LOCK_KEYS, withAdvisoryLock } from "../../jobs/schedulerLock";
 
 export interface PersistentRateLimitResult {
   allowed: boolean;
@@ -42,7 +43,9 @@ export class PersistentRateLimiter {
     this.stopScheduledPruning();
     const safeInterval = Math.max(60_000, intervalMs);
     this.pruneTimer = setInterval(() => {
-      void this.pruneExpiredBuckets();
+      void withAdvisoryLock(SCHEDULER_LOCK_KEYS.RATE_LIMIT_PRUNE, "ratelimit.prune", async () => {
+        await this.pruneExpiredBuckets();
+      });
     }, safeInterval);
     if (typeof this.pruneTimer.unref === "function") {
       this.pruneTimer.unref();

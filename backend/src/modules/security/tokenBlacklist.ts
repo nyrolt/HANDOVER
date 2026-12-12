@@ -1,8 +1,31 @@
 import crypto from "crypto";
 import { sql } from "../../config/database";
 import { logger } from "../../config/logger";
+import { SCHEDULER_LOCK_KEYS, withAdvisoryLock } from "../../jobs/schedulerLock";
 
+export const MAX_LOCAL_BLACKLIST_ENTRIES = 10_000;
 const localBlacklistCache = new Map<string, number>();
+
+function setBoundedLocalCache(tokenHash: string, expiresAtMs: number): void {
+  if (
+    localBlacklistCache.size >= MAX_LOCAL_BLACKLIST_ENTRIES &&
+    !localBlacklistCache.has(tokenHash)
+  ) {
+    const now = Date.now();
+    for (const [k, exp] of localBlacklistCache.entries()) {
+      if (exp <= now) {
+        localBlacklistCache.delete(k);
+      }
+    }
+    if (localBlacklistCache.size >= MAX_LOCAL_BLACKLIST_ENTRIES) {
+      const oldestKey = localBlacklistCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        localBlacklistCache.delete(oldestKey);
+      }
+    }
+  }
+  localBlacklistCache.set(tokenHash, expiresAtMs);
+}
 
 function hashToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken.trim()).digest("hex");
@@ -38,11 +61,17 @@ export class TokenBlacklistService {
     }
   }
 
+  public static getLocalCacheSize(): number {
+    return localBlacklistCache.size;
+  }
+
   public static startScheduledPruning(intervalMs = 15 * 60 * 1000): void {
     this.stopScheduledPruning();
     const safeInterval = Math.max(60_000, intervalMs);
     this.pruneTimer = setInterval(() => {
-      void this.pruneExpiredTokens();
+      void withAdvisoryLock(SCHEDULER_LOCK_KEYS.TOKEN_BLACKLIST_PRUNE, "token.prune", async () => {
+        await this.pruneExpiredTokens();
+      });
     }, safeInterval);
     if (typeof this.pruneTimer.unref === "function") {
       this.pruneTimer.unref();
@@ -64,7 +93,7 @@ export class TokenBlacklistService {
     const tokenHash = hashToken(rawToken);
     const ttlSeconds = Math.max(60, Math.trunc(opts.ttlSeconds ?? 7 * 24 * 60 * 60));
     const expiresAtMs = Date.now() + ttlSeconds * 1000;
-    localBlacklistCache.set(tokenHash, expiresAtMs);
+    setBoundedLocalCache(tokenHash, expiresAtMs);
 
     try {
       await sql`

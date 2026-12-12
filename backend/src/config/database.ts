@@ -52,14 +52,28 @@ export function getSupabaseAdmin(): SupabaseClient {
   return supabaseAdmin;
 }
 
-// 3. Direct PostgreSQL Client (for server queries with SSL)
+// 3. Direct PostgreSQL Client (for server queries with SSL, bounded pool & statement_timeout)
+const parsedPoolMax = Number.parseInt(process.env["DB_POOL_MAX"] || "10", 10);
+const dbPoolMax = Number.isFinite(parsedPoolMax) ? Math.min(50, Math.max(2, parsedPoolMax)) : 10;
+
+const parsedStatementTimeout = Number.parseInt(
+  process.env["DB_STATEMENT_TIMEOUT_MS"] || "15000",
+  10,
+);
+const dbStatementTimeoutMs = Number.isFinite(parsedStatementTimeout)
+  ? Math.min(120_000, Math.max(1_000, parsedStatementTimeout))
+  : 15_000;
+
 export const sql = DATABASE_URL
   ? postgres(DATABASE_URL, {
       ssl: "require",
       prepare: false,
-      max: 10,
+      max: dbPoolMax,
       idle_timeout: 20,
       connect_timeout: 10,
+      connection: {
+        statement_timeout: dbStatementTimeoutMs,
+      },
     })
   : ((() =>
       Promise.reject(new Error("DATABASE_URL is not configured in .env"))) as unknown as ReturnType<

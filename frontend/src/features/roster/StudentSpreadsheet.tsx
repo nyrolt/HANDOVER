@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Search,
   Plus,
@@ -23,18 +23,27 @@ import type { Section } from "@/types";
 
 interface StudentSpreadsheetProps {
   initialSectionId?: string | undefined;
+  externalSearchQuery?: string | undefined;
   onOpenAddStudent?: (() => void) | undefined;
 }
 
 export function StudentSpreadsheet({
   initialSectionId,
+  externalSearchQuery,
   onOpenAddStudent,
 }: StudentSpreadsheetProps) {
   const [sections, setSections] = useState<Section[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string>(initialSectionId || "");
   const [rows, setRows] = useState<SpreadsheetRow[]>([]);
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(externalSearchQuery || "");
+  const committingKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (externalSearchQuery !== undefined) {
+      setSearchQuery(externalSearchQuery);
+    }
+  }, [externalSearchQuery]);
   const [sortField, setSortField] = useState<"rollNumber" | "name" | "total">("rollNumber");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
@@ -160,10 +169,10 @@ export function StudentSpreadsheet({
     .filter((r) => {
       const q = searchQuery.toLowerCase();
       return (
-        r.name.toLowerCase().includes(q) ||
-        r.rollNumber.toLowerCase().includes(q) ||
-        r.email.toLowerCase().includes(q) ||
-        r.projectGroupName.toLowerCase().includes(q)
+        (r.name || "").toLowerCase().includes(q) ||
+        (r.rollNumber || "").toLowerCase().includes(q) ||
+        (r.email || "").toLowerCase().includes(q) ||
+        (r.projectGroupName || "").toLowerCase().includes(q)
       );
     })
     .sort((a, b) => {
@@ -210,24 +219,36 @@ export function StudentSpreadsheet({
       return;
     }
 
+    const commitKey = `${cell.studentId}:${cell.field}:${parsed}`;
+    if (committingKeyRef.current === commitKey) {
+      return;
+    }
+    committingKeyRef.current = commitKey;
+
     setActiveCell(null);
     setSaveStatus("Saving...");
 
-    const res = await academicApi.updateStudentMarks(cell.studentId, {
-      [cell.field]: parsed,
-    });
+    try {
+      const res = await academicApi.updateStudentMarks(cell.studentId, {
+        [cell.field]: parsed,
+      });
 
-    if (!res.success) {
-      setValidationError(res.error || "Failed to update marks.");
-      setSaveStatus("Save failed");
-      return;
+      if (!res.success) {
+        setValidationError(res.error || "Failed to update marks.");
+        setSaveStatus("Save failed");
+        return;
+      }
+
+      setValidationError(null);
+      setSaveStatus("Saved just now");
+      notifyDataChanged();
+      await loadRows();
+      setTimeout(() => setSaveStatus("All changes saved"), 3000);
+    } finally {
+      if (committingKeyRef.current === commitKey) {
+        committingKeyRef.current = null;
+      }
     }
-
-    setValidationError(null);
-    setSaveStatus("Saved just now");
-    notifyDataChanged();
-    await loadRows();
-    setTimeout(() => setSaveStatus("All changes saved"), 3000);
   };
 
   // Keyboard navigation for spreadsheet cell

@@ -5,6 +5,8 @@ import {
   ExistingSubmissionText,
 } from "../modules/submissions/documentVerification.service";
 import { NotificationService } from "../modules/submissions/notification.service";
+import { logger } from "../config/logger";
+import { SCHEDULER_LOCK_KEYS, withAdvisoryLock } from "../jobs/schedulerLock";
 import type { VerificationJob, VerificationResult } from "@handover/shared";
 
 export interface QueueProgress {
@@ -24,7 +26,49 @@ export class VerificationQueueService {
   private static concurrencyLimit = 5;
   private static activeWorkers = 0;
   private static isLoopRunning = false;
+  private static acceptingJobs = true;
   private static recoveryTimer: ReturnType<typeof setInterval> | null = null;
+
+  public static stopAcceptingJobs(): void {
+    this.acceptingJobs = false;
+  }
+
+  public static resumeAcceptingJobs(): void {
+    this.acceptingJobs = true;
+  }
+
+  public static getActiveWorkerCount(): number {
+    return this.activeWorkers;
+  }
+
+  /**
+   * Waits for currently executing background workers to finish before process shutdown.
+   */
+  public static async drainActiveWorkers(timeoutMs = 15_000): Promise<boolean> {
+    this.acceptingJobs = false;
+    const deadline = Date.now() + Math.max(100, timeoutMs);
+    while (this.activeWorkers > 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return this.activeWorkers === 0;
+  }
+
+  /**
+   * Checks whether any PENDING jobs are eligible for immediate claiming (past retry backoff).
+   */
+  public static async hasReadyPendingJobs(): Promise<boolean> {
+    try {
+      const rows = await sql<Array<{ id: string }>>`
+        SELECT id FROM verification_jobs
+        WHERE status = 'PENDING'
+          AND (attempt_count = 0 OR updated_at <= NOW() - (POWER(2, LEAST(attempt_count, 5)) * INTERVAL '5 seconds'))
+        LIMIT 1
+      `;
+      return rows.length > 0;
+    } catch {
+      return false;
+    }
+  }
 
   /**
    * Enqueues a batch of submissions for verification.
@@ -111,19 +155,23 @@ export class VerificationQueueService {
   }
 
   /**
-   * Periodically recovers stale PROCESSING jobs and restarts the worker pool if any are recovered.
+   * Periodically recovers stale PROCESSING jobs and picks up ready PENDING retry jobs
+   * (coordinated via Postgres advisory lock across replicas).
    */
   public static startScheduledRecovery(intervalMs = 5 * 60 * 1000): void {
     this.stopScheduledRecovery();
     const safeInterval = Math.max(30_000, intervalMs);
     this.recoveryTimer = setInterval(() => {
-      void this.recoverStaleJobs()
-        .then((recovered) => {
-          if (recovered > 0) {
+      void withAdvisoryLock(
+        SCHEDULER_LOCK_KEYS.VERIFICATION_RECOVERY,
+        "verification.recovery",
+        async () => {
+          const recovered = await this.recoverStaleJobs();
+          if (recovered > 0 || (await this.hasReadyPendingJobs())) {
             this.startWorkerPool();
           }
-        })
-        .catch(() => {});
+        },
+      );
     }, safeInterval);
     if (typeof this.recoveryTimer.unref === "function") {
       this.recoveryTimer.unref();
@@ -151,17 +199,19 @@ export class VerificationQueueService {
       `;
       return recovered ? recovered.length : 0;
     } catch (err) {
-      console.error("[VerificationQueueService] Failed to recover orphaned jobs:", err);
+      logger.error(
+        "VerificationQueueService failed to recover orphaned jobs",
+        err instanceof Error ? err : new Error(String(err)),
+      );
       throw err;
     }
-    return 0;
   }
 
   /**
    * Starts worker pool to process pending jobs up to concurrency limit.
    */
   public static startWorkerPool(): void {
-    if (this.isLoopRunning) return;
+    if (!this.acceptingJobs || this.isLoopRunning) return;
     this.isLoopRunning = true;
     this.recoverStaleJobs()
       .catch(() => {})
@@ -172,7 +222,7 @@ export class VerificationQueueService {
 
   private static async processNextJobs(): Promise<void> {
     try {
-      while (this.activeWorkers < this.concurrencyLimit) {
+      while (this.acceptingJobs && this.activeWorkers < this.concurrencyLimit) {
         // Find next pending job from DB or memory
         const nextJob = await this.claimNextPendingJob();
         if (!nextJob) break;
@@ -180,12 +230,17 @@ export class VerificationQueueService {
         this.activeWorkers++;
         this.executeJob(nextJob)
           .catch((err) => {
-            console.error(`[VerificationQueue] Job ${nextJob.id} failed:`, err);
+            logger.error(
+              `VerificationQueue job ${nextJob.id} failed`,
+              err instanceof Error ? err : new Error(String(err)),
+            );
           })
           .finally(() => {
             this.activeWorkers--;
-            // Recursively process remaining queue
-            this.processNextJobs().catch(() => {});
+            // Recursively process remaining queue if still accepting jobs
+            if (this.acceptingJobs) {
+              this.processNextJobs().catch(() => {});
+            }
           });
       }
     } finally {
@@ -238,11 +293,12 @@ export class VerificationQueueService {
       `;
       return rows && rows.length > 0 && rows[0] ? rows[0] : null;
     } catch (err) {
-      console.error("[VerificationQueueService] Failed to dequeue next job:", err);
+      logger.error(
+        "VerificationQueueService failed to dequeue next job",
+        err instanceof Error ? err : new Error(String(err)),
+      );
       throw err;
     }
-
-    return null;
   }
 
   /**
@@ -264,17 +320,22 @@ export class VerificationQueueService {
       }
       let submission: DbSubmissionRow | null = null;
       try {
-        const subRows = await sql<
-          DbSubmissionRow[]
-        >`SELECT id, student_id, student_name, storage_path, original_filename, file_mime_type, file_size, checksum_sha256, created_at FROM assignment_submissions WHERE id = ${job.submissionId}`;
+        const subRows = await sql<DbSubmissionRow[]>`
+          SELECT id, student_id, student_name, storage_path, original_filename, file_mime_type, file_size, checksum_sha256, created_at
+          FROM public.assignment_submissions
+          WHERE id = ${job.submissionId}
+            AND institution_id = ${job.institutionId}
+            AND deleted_at IS NULL
+          LIMIT 1
+        `;
         if (subRows && subRows.length > 0 && subRows[0]) submission = subRows[0];
       } catch {
         // Query fallback
       }
 
       if (!submission) {
-        // Mark failed
-        await this.finalizeJob(job, "FAILED", "Submission not found");
+        // Skip soft-deleted or missing submissions cleanly without retrying
+        await this.finalizeJob(job, "COMPLETED", "Skipped: submission deleted or not found");
         return;
       }
 
@@ -624,7 +685,10 @@ export class VerificationQueueService {
         isComplete: false,
       };
     } catch (err) {
-      console.error("[VerificationQueueService] Failed to load batch progress:", err);
+      logger.error(
+        "VerificationQueueService failed to load batch progress",
+        err instanceof Error ? err : new Error(String(err)),
+      );
       throw err;
     }
   }

@@ -14,6 +14,8 @@ import {
   CreateProjectGroupSchema,
   CreateSectionSchema,
   CreateStudentSchema,
+  ImportCsvSchema,
+  PaginationQuerySchema,
   ProjectGroupMemberMutationSchema,
   ReviewGroupProposalSchema,
   UpdateAssignmentSchema,
@@ -164,8 +166,29 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: req.query?.["limit"] ?? 100,
+        offset: req.query?.["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
       const sections = await TeacherController.getSections(user);
-      return res.status(200).json({ success: true, data: sections });
+      const { limit, offset } = parsedPage.data;
+      const paged = sections.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: sections.length,
+          hasMore: offset + paged.length < sections.length,
+        },
+      });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to load sections");
     }
@@ -598,13 +621,34 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: req.query?.["limit"] ?? 100,
+        offset: req.query?.["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
       const sectionId = req.query?.["sectionId"] || undefined;
       assertCan(user, "read:assignment", "assignment", {
         institutionId: user.institutionId,
         sectionId,
       });
       const assignments = await db.getAssignments(user, sectionId);
-      return res.status(200).json({ success: true, data: assignments });
+      const { limit, offset } = parsedPage.data;
+      const paged = assignments.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: assignments.length,
+          hasMore: offset + paged.length < assignments.length,
+        },
+      });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to load assignments");
     }
@@ -663,13 +707,34 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: req.query?.["limit"] ?? 100,
+        offset: req.query?.["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
       const sectionId = req.query?.["sectionId"] || undefined;
       assertCan(user, "read:announcement", "announcement", {
         institutionId: user.institutionId,
         sectionId,
       });
       const announcements = await db.getAnnouncements(user, sectionId);
-      return res.status(200).json({ success: true, data: announcements });
+      const { limit, offset } = parsedPage.data;
+      const paged = announcements.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: announcements.length,
+          hasMore: offset + paged.length < announcements.length,
+        },
+      });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to load announcements");
     }
@@ -695,9 +760,30 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: req.query?.["limit"] ?? 100,
+        offset: req.query?.["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
       const sectionId = req.query?.["sectionId"] || undefined;
       const groups = await TeacherController.getProjectGroups(user, sectionId);
-      return res.status(200).json({ success: true, data: groups });
+      const { limit, offset } = parsedPage.data;
+      const paged = groups.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: groups.length,
+          hasMore: offset + paged.length < groups.length,
+        },
+      });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to load project groups");
     }
@@ -707,13 +793,34 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: req.query?.["limit"] ?? 100,
+        offset: req.query?.["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
       const sectionId = req.query?.["sectionId"] || undefined;
       assertCan(user, "read:group", "projectGroup", {
         institutionId: user.institutionId,
         sectionId,
       });
       const requests = await db.getGroupRequests(user, sectionId);
-      return res.status(200).json({ success: true, data: requests });
+      const { limit, offset } = parsedPage.data;
+      const paged = requests.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: requests.length,
+          hasMore: offset + paged.length < requests.length,
+        },
+      });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to load group requests");
     }
@@ -771,17 +878,20 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       const sectionId = req.params?.["sectionId"] || "";
-      const { csvContent } = req.body;
-      if (!sectionId || !csvContent) {
-        return res
-          .status(400)
-          .json({ success: false, error: "Section ID and CSV content are required" });
+      const parsed = ImportCsvSchema.safeParse(req.body || {});
+      if (!sectionId || !parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.success
+            ? "Section ID is required"
+            : parsed.error.issues[0]?.message || "Section ID and CSV content are required",
+        });
       }
       assertCan(user, "create:student", "student", {
         institutionId: user.institutionId,
         sectionId,
       });
-      const result = await parseAndImportCSV(csvContent, sectionId, user);
+      const result = await parseAndImportCSV(parsed.data.csvContent, sectionId, user);
       return res.status(200).json({ success: true, data: result });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to import CSV");

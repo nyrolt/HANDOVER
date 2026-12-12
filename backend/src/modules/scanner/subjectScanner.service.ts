@@ -7,6 +7,7 @@ import { DocumentVerificationService } from "../submissions/documentVerification
 import { encryptAtRest, decryptAtRest } from "../security/cryptoVault";
 import { AuditLogService } from "../security/auditLog.service";
 import type { User } from "@handover/shared";
+import { assertCan } from "@handover/shared";
 
 const MAX_SCAN_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_SCAN_MIMES = new Set([
@@ -191,6 +192,7 @@ function analyzeForSubject(
 
 export class SubjectScannerService {
   public static async listSubjects(user: User): Promise<ScannerSubjectDTO[]> {
+    assertCan(user, "read:scanner", "scanner", { institutionId: user.institutionId });
     const rows = await sql<
       Array<{
         id: string;
@@ -226,6 +228,7 @@ export class SubjectScannerService {
   }
 
   public static async createSubject(user: User, rawInput: unknown): Promise<ScannerSubjectDTO> {
+    assertCan(user, "manage:scanner", "scanner", { institutionId: user.institutionId });
     const input = createSubjectSchema.parse(rawInput);
     const id = `subj_${crypto.randomUUID()}`;
     const [created] = await sql<
@@ -249,6 +252,7 @@ export class SubjectScannerService {
     user: User,
     subjectId: string,
   ): Promise<ScannerDocumentDTO[] | null> {
+    assertCan(user, "read:scanner", "scanner", { institutionId: user.institutionId });
     const [subject] = await sql<Array<{ id: string }>>`
       SELECT id FROM public.scanner_subjects
       WHERE id = ${subjectId}
@@ -322,6 +326,7 @@ export class SubjectScannerService {
     subjectId: string,
     rawInput: unknown,
   ): Promise<ScannerDocumentDTO | null> {
+    assertCan(user, "manage:scanner", "scanner", { institutionId: user.institutionId });
     const [subject] = await sql<Array<{ id: string; name: string }>>`
       SELECT id, name FROM public.scanner_subjects
       WHERE id = ${subjectId}

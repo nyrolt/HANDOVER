@@ -1,11 +1,33 @@
+import { env } from "./env";
+
 // Captures the original Error out-of-band so server.ts can recover the stack
 // when h3 has already swallowed the throw into a generic 500 Response.
+
+export interface ClientErrorReporter {
+  captureException(error: unknown, context: { env: string; dsnConfigured: boolean }): void;
+}
+
+let clientErrorReporter: ClientErrorReporter | null = null;
+
+export function setClientErrorReporter(reporter: ClientErrorReporter | null): void {
+  clientErrorReporter = reporter;
+}
 
 let lastCapturedError: { error: unknown; at: number } | undefined;
 const TTL_MS = 5_000;
 
 function record(error: unknown) {
   lastCapturedError = { error, at: Date.now() };
+  if (clientErrorReporter) {
+    try {
+      clientErrorReporter.captureException(error, {
+        env: env.VITE_APP_ENV,
+        dsnConfigured: Boolean(env.VITE_SENTRY_DSN),
+      });
+    } catch {
+      // Never let telemetry crash error capture
+    }
+  }
 }
 
 // h3's HTTPError serializes to {"status":500,"unhandled":true,"message":"HTTPError"} —

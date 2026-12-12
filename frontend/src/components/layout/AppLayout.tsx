@@ -198,6 +198,7 @@ export function AppLayout() {
               {teacherTab === "students" && (
                 <StudentSpreadsheet
                   initialSectionId={targetSpreadsheetSectionId}
+                  externalSearchQuery={searchQuery}
                   onOpenAddStudent={() => {
                     setAddStudentSectionId(targetSpreadsheetSectionId);
                     setAddStudentOpen(true);

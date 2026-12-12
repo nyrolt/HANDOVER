@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { sql } from "../config/database";
 import { NotificationService } from "../modules/submissions/notification.service";
+import { logger } from "../config/logger";
+import { SCHEDULER_LOCK_KEYS, withAdvisoryLock } from "./schedulerLock";
 import type { MarksReconciliationAlert } from "@handover/shared";
 
 interface RawAlertRow {
@@ -343,17 +345,26 @@ export class MarksReconciliationService {
 
   public static startScheduledReconciliation(intervalMs: number = 3600000): void {
     if (this.scheduledInterval) return;
-    this.scheduledInterval = setInterval(async () => {
-      try {
-        const sections = await sql<
-          Array<{ id: string; institution_id: string }>
-        >`SELECT id, institution_id FROM public.sections WHERE deleted_at IS NULL`;
-        for (const sec of sections) {
-          await this.runReconciliation(sec.id, undefined, 2, sec.institution_id);
-        }
-      } catch (err) {
-        console.error("Scheduled reconciliation error:", err);
-      }
+    this.scheduledInterval = setInterval(() => {
+      void withAdvisoryLock(
+        SCHEDULER_LOCK_KEYS.MARKS_RECONCILIATION,
+        "marks.reconciliation",
+        async () => {
+          try {
+            const sections = await sql<
+              Array<{ id: string; institution_id: string }>
+            >`SELECT id, institution_id FROM public.sections WHERE deleted_at IS NULL`;
+            for (const sec of sections) {
+              await this.runReconciliation(sec.id, undefined, 2, sec.institution_id);
+            }
+          } catch (err) {
+            logger.error(
+              "Scheduled reconciliation error",
+              err instanceof Error ? err : new Error(String(err)),
+            );
+          }
+        },
+      );
     }, intervalMs);
 
     if (this.scheduledInterval.unref) {

@@ -1,11 +1,16 @@
 import { db } from "../academic/db";
-import { AuthorizationError, assertCan } from "@handover/shared";
-import { User } from "@handover/shared";
+import {
+  assertCan,
+  PaginationQuerySchema,
+  RunReconciliationSchema,
+  TriggerBulkVerificationSchema,
+} from "@handover/shared";
+import type { User } from "@handover/shared";
 import { ControllerRequest, ControllerResponse } from "../auth/auth.controller";
 import { VerificationQueueService } from "../../queues/verification.queue";
 import { MarksReconciliationService } from "../../jobs/reconciliation.job";
 import { NotificationService } from "./notification.service";
-import { logger } from "../../config/logger";
+import { handleControllerError } from "../../middleware/error.middleware";
 import { sql } from "../../config/database";
 
 export class VerificationController {
@@ -21,11 +26,14 @@ export class VerificationController {
 
       assertCan(user, "verify:submission", "verification", { institutionId: user.institutionId });
 
-      const { assignmentId, sectionId, submissionIds } = (req.body || {}) as {
-        assignmentId?: string;
-        sectionId?: string;
-        submissionIds?: string[];
-      };
+      const parsed = TriggerBulkVerificationSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid bulk verification payload.",
+        });
+      }
+      const { assignmentId, sectionId, submissionIds } = parsed.data;
 
       if (sectionId) {
         await db.assertSectionAccess(sectionId, user);
@@ -44,17 +52,6 @@ export class VerificationController {
       let submissionsToQueue: SubQueueItem[] = [];
 
       if (submissionIds !== undefined) {
-        if (
-          !Array.isArray(submissionIds) ||
-          submissionIds.length === 0 ||
-          submissionIds.length > 100 ||
-          !submissionIds.every((id) => typeof id === "string" && id.trim().length > 0)
-        ) {
-          return res.status(400).json({
-            success: false,
-            error: "submissionIds must be an array of 1 to 100 non-empty submission IDs.",
-          });
-        }
         submissionsToQueue = (await sql<SubQueueItem[]>`
           SELECT
             sub.id,
@@ -112,11 +109,7 @@ export class VerificationController {
         },
       });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
@@ -139,11 +132,7 @@ export class VerificationController {
       });
       return res.status(200).json({ success: true, data: progress });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
@@ -159,13 +148,14 @@ export class VerificationController {
 
       assertCan(user, "reconcile:marks", "marks", { institutionId: user.institutionId });
 
-      const { sectionId, assignmentId } = (req.body || {}) as {
-        sectionId?: string;
-        assignmentId?: string;
-      };
-      if (!sectionId) {
-        return res.status(400).json({ success: false, error: "Section ID is required" });
+      const parsed = RunReconciliationSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Section ID is required",
+        });
       }
+      const { sectionId, assignmentId } = parsed.data;
 
       await db.assertSectionAccess(sectionId, user);
 
@@ -177,16 +167,12 @@ export class VerificationController {
       );
       return res.status(200).json({ success: true, data: summary });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
   /**
-   * Get open Marks Reconciliation Alerts scoped to institution & teacher's owned sections
+   * Get open Marks Reconciliation Alerts scoped to institution & teacher's owned sections (paginated)
    */
   async getReconciliationAlerts(req: ControllerRequest, res: ControllerResponse) {
     try {
@@ -196,24 +182,45 @@ export class VerificationController {
       }
 
       assertCan(user, "reconcile:marks", "marks", { institutionId: user.institutionId });
-      const { sectionId } = (req.query || {}) as { sectionId?: string };
+      const rawQuery = (req.query || {}) as Record<string, unknown>;
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: rawQuery["limit"] ?? 50,
+        offset: rawQuery["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
+      const sectionId =
+        typeof rawQuery["sectionId"] === "string" && rawQuery["sectionId"].trim().length > 0
+          ? rawQuery["sectionId"].trim()
+          : undefined;
 
       if (sectionId) {
         await db.assertSectionAccess(sectionId, user);
       }
 
-      const alerts = await MarksReconciliationService.getOpenAlerts({
+      const allAlerts = await MarksReconciliationService.getOpenAlerts({
         institutionId: user.institutionId,
         teacherId: user.role === "admin" ? undefined : user.id,
         sectionId,
       });
-      return res.status(200).json({ success: true, data: alerts });
+      const { limit, offset } = parsedPage.data;
+      const paged = allAlerts.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: allAlerts.length,
+          hasMore: offset + paged.length < allAlerts.length,
+        },
+      });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
@@ -239,16 +246,12 @@ export class VerificationController {
       }
       return res.status(200).json({ success: true });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
   /**
-   * Notifications query (scoped strictly to authenticated user & institution)
+   * Notifications query (scoped strictly to authenticated user & institution, paginated)
    */
   async getNotifications(req: ControllerRequest, res: ControllerResponse) {
     try {
@@ -257,14 +260,37 @@ export class VerificationController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
+      assertCan(user, "read:notification", "notification", { institutionId: user.institutionId });
+      const rawQuery = (req.query || {}) as Record<string, unknown>;
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: rawQuery["limit"] ?? 50,
+        offset: rawQuery["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
+
       const notifications = await NotificationService.getNotificationsForUser(
         user.id,
         user.institutionId,
       );
-      return res.status(200).json({ success: true, data: notifications });
+      const { limit, offset } = parsedPage.data;
+      const paged = notifications.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: notifications.length,
+          hasMore: offset + paged.length < notifications.length,
+        },
+      });
     } catch (err: unknown) {
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
@@ -278,6 +304,7 @@ export class VerificationController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
+      assertCan(user, "update:notification", "notification", { institutionId: user.institutionId });
       const { id } = req.params as { id: string };
       const ok = await NotificationService.markAsRead(id, user.id, user.institutionId);
       if (!ok) {
@@ -285,8 +312,7 @@ export class VerificationController {
       }
       return res.status(200).json({ success: true });
     } catch (err: unknown) {
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
@@ -300,11 +326,11 @@ export class VerificationController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
+      assertCan(user, "update:notification", "notification", { institutionId: user.institutionId });
       const ok = await NotificationService.markAllAsRead(user.id, user.institutionId);
       return res.status(200).json({ success: ok });
     } catch (err: unknown) {
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 }

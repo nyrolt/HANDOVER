@@ -1469,6 +1469,22 @@ class PostgresAcademicStore {
         WHERE id = ${existing.id} AND institution_id = ${institutionId}
       `;
 
+      // Dismiss active reconciliation alerts and cancel queued jobs for the deleted assignment
+      await q`
+        UPDATE public.marks_reconciliation_alerts
+        SET status = 'DISMISSED', resolved_at = NOW(), resolved_by = ${actor.id}, updated_at = NOW()
+        WHERE assignment_id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND status = 'ACTIVE'
+      `;
+      await q`
+        UPDATE public.verification_jobs
+        SET status = 'COMPLETED', completed_at = NOW(), error_message = 'Skipped: assignment deleted', updated_at = NOW()
+        WHERE assignment_id = ${existing.id}
+          AND institution_id = ${institutionId}
+          AND status IN ('PENDING', 'QUEUED')
+      `;
+
       await this.logActivity(
         q,
         institutionId,
@@ -2246,6 +2262,7 @@ class PostgresAcademicStore {
           AND institution_id = ${institutionId}
           AND deleted_at IS NULL
         LIMIT 1
+        FOR UPDATE
       `) as GroupRequestRow[];
 
       const existing = rows[0];

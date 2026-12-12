@@ -4,10 +4,12 @@
 
 | Probe Target               | Protocol                | Interval | Timeout | Pass Criteria                 |
 | :------------------------- | :---------------------- | :------- | :------ | :---------------------------- |
-| **Edge CDN / Homepage**    | HTTPS GET `/`           | 60 sec   | 5 sec   | HTTP 200                      |
-| **Authentication Service** | HTTPS GET `/auth`       | 60 sec   | 5 sec   | HTTP 200                      |
-| **System Health Check**    | HTTPS GET `/api/health` | 30 sec   | 3 sec   | HTTP 200, `status: "healthy"` |
-| **Core Marks Spreadsheet** | Headless probe          | 5 min    | 15 sec  | Successful spreadsheet render |
+| **Edge CDN / Homepage**    | HTTPS GET `/`           | 60 sec   | 5 sec   | HTTP 200                                      |
+| **Authentication Service** | HTTPS GET `/auth`       | 60 sec   | 5 sec   | HTTP 200                                      |
+| **Process Liveness**       | HTTPS GET `/api/live`   | 30 sec   | 3 sec   | HTTP 200, `status: "alive"`                   |
+| **System Health Check**    | HTTPS GET `/api/health` | 30 sec   | 3 sec   | HTTP 200, `status: "ok"`                      |
+| **Dependency Readiness**   | HTTPS GET `/api/ready`  | 30 sec   | 3 sec   | HTTP 200, `status: "ready"`, `database: "ok"` |
+| **Core Marks Spreadsheet** | Headless probe          | 5 min    | 15 sec  | Successful spreadsheet render                 |
 
 ---
 

@@ -23,6 +23,7 @@ export function AssignmentManager() {
   const [studentCounts, setStudentCounts] = useState<Record<string, number>>({});
   const [submissions, setSubmissions] = useState<SubmissionDetailsResponse[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string>("all");
+  const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Create Assignment Modal
@@ -75,6 +76,7 @@ export function AssignmentManager() {
     if (subRes.success && subRes.data) {
       setSubmissions(subRes.data);
     }
+    setLoading(false);
   }, [selectedSectionId]);
 
   useEffect(() => {
@@ -198,9 +200,24 @@ export function AssignmentManager() {
         </span>
       </div>
 
+      {/* Error Banner (always visible regardless of list length) */}
+      {errorMsg && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2 text-left"
+        >
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {/* Assignments List */}
       <div className="space-y-4">
-        {assignments.length === 0 ? (
+        {loading && assignments.length === 0 ? (
+          <div className="bg-white border border-neutral-200/80 rounded-2xl p-10 text-center text-xs text-neutral-500">
+            Loading coursework assignments...
+          </div>
+        ) : assignments.length === 0 ? (
           <div className="bg-white border border-neutral-200/80 rounded-2xl p-12 text-center shadow-2xs">
             <div className="max-w-md mx-auto space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto shadow-xs border border-indigo-100">
@@ -213,12 +230,6 @@ export function AssignmentManager() {
                 Publish lab exercises, milestones, and project deadlines with strict submission
                 dates for your enrolled sections.
               </p>
-              {errorMsg && (
-                <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2 text-left">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
               <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 <Button
                   size="sm"

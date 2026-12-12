@@ -97,6 +97,20 @@ export function MarksManager() {
     }
   };
 
+  const handleResolveAlert = async (alertId: string) => {
+    try {
+      const res = await submissionsApi.resolveReconciliationAlert(alertId);
+      if (res.success) {
+        setReconciliationAlerts((prev) => prev.filter((a) => a.id !== alertId));
+        setStatusMsg("Reconciliation alert marked as resolved.");
+      } else {
+        setStatusMsg(res.error || "Failed to resolve alert.");
+      }
+    } catch {
+      setStatusMsg("Failed to resolve alert.");
+    }
+  };
+
   const currentSection = sections.find((s) => s.id === selectedSectionId) || sections[0];
   const maxTotal = MAX_TOTAL_MARKS;
 
@@ -293,8 +307,9 @@ export function MarksManager() {
                     ({alt.daysPending} days awaiting marks)
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <button
+                    type="button"
                     onClick={() => {
                       setSearchQuery(alt.studentName || "");
                       setShowReconciliationDrawer(false);
@@ -302,6 +317,13 @@ export function MarksManager() {
                     className="text-xs font-semibold text-indigo-600 hover:underline"
                   >
                     Award Marks in Grid →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleResolveAlert(alt.id)}
+                    className="text-xs font-medium text-emerald-700 hover:underline"
+                  >
+                    Mark Resolved
                   </button>
                 </div>
               </div>

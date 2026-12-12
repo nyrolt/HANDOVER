@@ -66,12 +66,20 @@ export function Header({
       setShowNotifications(false);
       return;
     }
-    loadNotifications();
-    const interval = setInterval(loadNotifications, 15000);
+    void loadNotifications();
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void loadNotifications();
+    }, 15000);
     return () => clearInterval(interval);
   }, [user, loadNotifications]);
 
   const unreadCount = notifications.filter((n) => !isNotifRead(n)).length;
+
+  const handleMarkRead = async (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    await submissionsApi.markNotificationRead(id);
+  };
 
   const handleMarkAllRead = async () => {
     await submissionsApi.markAllNotificationsRead();
@@ -175,24 +183,31 @@ export function Header({
                         No notifications yet.
                       </div>
                     ) : (
-                      notifications.map((n) => (
-                        <div
-                          key={n.id}
-                          className={`p-3.5 text-xs space-y-1 transition-colors hover:bg-slate-50/80 ${
-                            !isNotifRead(n) ? "bg-indigo-50/20" : ""
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-slate-800">{n.title}</span>
-                            <span className="font-mono text-[10px] text-slate-400">
-                              {formatNotifTime(n)}
-                            </span>
-                          </div>
-                          <p className="text-slate-600 text-[11.5px] leading-relaxed">
-                            {n.message}
-                          </p>
-                        </div>
-                      ))
+                      notifications.map((n) => {
+                        const unread = !isNotifRead(n);
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              if (unread) void handleMarkRead(n.id);
+                            }}
+                            className={`w-full text-left p-3.5 text-xs space-y-1 transition-colors hover:bg-slate-50/80 ${
+                              unread ? "bg-indigo-50/20" : ""
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-slate-800">{n.title}</span>
+                              <span className="font-mono text-[10px] text-slate-400">
+                                {formatNotifTime(n)}
+                              </span>
+                            </div>
+                            <p className="text-slate-600 text-[11.5px] leading-relaxed">
+                              {n.message}
+                            </p>
+                          </button>
+                        );
+                      })
                     )}
                   </div>
                 </div>

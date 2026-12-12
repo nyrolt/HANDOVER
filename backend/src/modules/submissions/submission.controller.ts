@@ -3,7 +3,16 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { db } from "../academic/db";
 import type { User } from "@handover/shared";
-import { AuthorizationError, assertCan } from "@handover/shared";
+import {
+  AuthorizationError,
+  assertCan,
+  ConvertFileStandaloneSchema,
+  PreflightScanSchema,
+  ReviewSubmissionSchema,
+  SubmissionsQuerySchema,
+  SubmitAssignmentSchema,
+} from "@handover/shared";
+import { handleControllerError } from "../../middleware/error.middleware";
 import { sql } from "../../config/database";
 import { DocumentVerificationService } from "./documentVerification.service";
 import { FileConverterService } from "../../integrations/fileConverter.service";
@@ -61,20 +70,16 @@ export class SubmissionController {
 
       assertCan(user, "submit:assignment", "submission", { institutionId: user.institutionId });
 
-      const body = (req.body || {}) as {
-        assignmentId?: string;
-        filename?: string;
-        fileBase64?: string;
-        autoConvertDocx?: boolean;
-      };
-
-      if (!body.assignmentId || !body.filename || !body.fileBase64) {
+      const parsedBody = SubmitAssignmentSchema.safeParse(req.body || {});
+      if (!parsedBody.success) {
         return res.status(400).json({
           success: false,
           error:
+            parsedBody.error.issues[0]?.message ||
             "Missing required parameters: assignmentId, filename, and fileBase64 are required.",
         });
       }
+      const body = parsedBody.data;
 
       const student = await db.getActiveStudentForUser(user);
       if (!student) {
@@ -291,16 +296,12 @@ export class SubmissionController {
         },
       });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
   /**
-   * List submissions strictly scoped by institution & ownership (no JSON fallback)
+   * List submissions strictly scoped by institution & ownership (paginated, compact payload)
    */
   async getSubmissions(req: ControllerRequest, res: ControllerResponse) {
     try {
@@ -309,14 +310,21 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const query = (req.query || {}) as {
-        assignmentId?: string;
-        sectionId?: string;
-        studentId?: string;
-        status?: string;
-      };
+      const rawQuery = (req.query || {}) as Record<string, unknown>;
+      const parsedQuery = SubmissionsQuerySchema.safeParse(rawQuery);
+      if (!parsedQuery.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedQuery.error.issues[0]?.message || "Invalid submission query parameters",
+        });
+      }
+      const { limit, offset, assignmentId, sectionId, status } = parsedQuery.data;
+      const requestedStudentId =
+        typeof rawQuery["studentId"] === "string" && rawQuery["studentId"].trim().length > 0
+          ? rawQuery["studentId"].trim()
+          : undefined;
 
-      let studentIdFilter = query.studentId;
+      let studentIdFilter = requestedStudentId;
       if (user.role === "student") {
         const student = await db.getActiveStudentForUser(user);
         if (!student) {
@@ -329,8 +337,8 @@ export class SubmissionController {
         studentIdFilter = student.id;
       } else {
         assertCan(user, "read:submission", "submission", { institutionId: user.institutionId });
-        if (query.sectionId) {
-          await db.assertSectionAccess(query.sectionId, user);
+        if (sectionId) {
+          await db.assertSectionAccess(sectionId, user);
         }
       }
 
@@ -338,6 +346,7 @@ export class SubmissionController {
 
       const rows = await sql`
         SELECT
+          COUNT(*) OVER()::int AS total_count,
           s.id,
           s.institution_id,
           s.section_id,
@@ -377,7 +386,11 @@ export class SubmissionController {
             vr.id,
             vr.overall_status,
             vr.confidence_score,
-            vr.metadata_findings,
+            CASE
+              WHEN vr.metadata_findings IS NOT NULL AND jsonb_typeof(vr.metadata_findings) = 'object'
+              THEN vr.metadata_findings - 'extractedTextCache'
+              ELSE vr.metadata_findings
+            END AS metadata_findings,
             vr.text_similarity_findings,
             vr.warnings,
             vr.recommendation
@@ -390,12 +403,16 @@ export class SubmissionController {
           AND s.deleted_at IS NULL
           AND sec.deleted_at IS NULL
           ${teacherFilter}
-          AND (${query.assignmentId || null}::text IS NULL OR s.assignment_id = ${query.assignmentId || null})
-          AND (${query.sectionId || null}::text IS NULL OR s.section_id = ${query.sectionId || null})
+          AND (${assignmentId || null}::text IS NULL OR s.assignment_id = ${assignmentId || null})
+          AND (${sectionId || null}::text IS NULL OR s.section_id = ${sectionId || null})
           AND (${studentIdFilter || null}::text IS NULL OR s.student_id = ${studentIdFilter || null})
-          AND (${query.status || null}::text IS NULL OR s.status = ${query.status || null})
+          AND (${status || null}::text IS NULL OR s.status = ${status || null})
         ORDER BY s.created_at DESC
+        LIMIT ${limit}
+        OFFSET ${offset}
       `;
+
+      const total = rows[0] ? Number((rows[0] as Record<string, unknown>)["total_count"] || 0) : 0;
 
       const mapped = rows.map((row) => {
         const meta =
@@ -452,10 +469,20 @@ export class SubmissionController {
           };
         }
 
+        const rawForensics = meta["forensics"] as Record<string, unknown> | undefined;
+        let compactForensics: Record<string, unknown> | undefined;
+        if (rawForensics && typeof rawForensics === "object") {
+          const { rawArtifacts: _omittedArtifacts, ...summaryForensics } = rawForensics;
+          compactForensics = summaryForensics;
+        }
+
         const {
+          total_count: _omittedTotal,
           storage_path: _omittedStoragePath,
           stored_filename: _omittedStoredFilename,
           deleted_at: _omittedDeletedAt,
+          metadata_findings: _omittedMetaFindings,
+          text_similarity_findings: _omittedSimFindings,
           ...facultyRow
         } = row as Record<string, unknown>;
         return {
@@ -471,17 +498,22 @@ export class SubmissionController {
                 }
               : undefined,
           edit_prediction: meta["editPrediction"] || undefined,
-          forensic_analysis: meta["forensics"] || undefined,
+          forensic_analysis: compactForensics,
         };
       });
 
-      return res.status(200).json({ success: true, data: mapped });
+      return res.status(200).json({
+        success: true,
+        data: mapped,
+        pagination: {
+          limit,
+          offset,
+          total,
+          hasMore: offset + mapped.length < total,
+        },
+      });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Controller error", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({ success: false, error: "Internal server error" });
+      return handleControllerError(err, res);
     }
   }
 
@@ -777,19 +809,16 @@ export class SubmissionController {
       if (!user || !user.institutionId) {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
-      if (user.role !== "student" && user.role !== "teacher" && user.role !== "admin") {
-        return res.status(403).json({ success: false, error: "Forbidden" });
-      }
+      assertCan(user, "convert:file", "submission", { institutionId: user.institutionId });
 
-      const { filename, fileBase64, targetFormat } = (req.body || {}) as {
-        filename?: string;
-        fileBase64?: string;
-        targetFormat?: "pdf" | "png" | "jpg";
-      };
-
-      if (!filename || !fileBase64) {
-        return res.status(400).json({ success: false, error: "Filename and fileBase64 required." });
+      const parsedConvert = ConvertFileStandaloneSchema.safeParse(req.body || {});
+      if (!parsedConvert.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedConvert.error.issues[0]?.message || "Filename and fileBase64 required.",
+        });
       }
+      const { filename, fileBase64, targetFormat } = parsedConvert.data;
 
       const base64Data = fileBase64.replace(/^data:.*?;base64,/, "");
       const buffer = Buffer.from(base64Data, "base64");
@@ -852,31 +881,14 @@ export class SubmissionController {
       assertCan(user, "review:submission", "submission", { institutionId: user.institutionId });
 
       const { id } = req.params as { id: string };
-      const { status, reviewNotes, gradedMarks } = (req.body || {}) as {
-        status?: "Approved" | "Rejected" | "Resubmission Requested";
-        reviewNotes?: string;
-        gradedMarks?: unknown;
-      };
-
-      if (!status || !["Approved", "Rejected", "Resubmission Requested"].includes(status)) {
-        return res.status(400).json({ success: false, error: "Invalid review status" });
+      const parsedReview = ReviewSubmissionSchema.safeParse(req.body || {});
+      if (!parsedReview.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedReview.error.issues[0]?.message || "Invalid review payload",
+        });
       }
-
-      let validatedGradedMarks: number | undefined;
-      if (gradedMarks !== undefined) {
-        if (
-          typeof gradedMarks !== "number" ||
-          !Number.isFinite(gradedMarks) ||
-          gradedMarks < 0 ||
-          gradedMarks > 20
-        ) {
-          return res.status(400).json({
-            success: false,
-            error: "gradedMarks must be a finite number between 0 and 20",
-          });
-        }
-        validatedGradedMarks = gradedMarks;
-      }
+      const { status, reviewNotes, gradedMarks: validatedGradedMarks } = parsedReview.data;
 
       const existing = await this.loadAuthorizedSubmission(id, user);
       const nextStatus =
@@ -984,13 +996,6 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
-      const body = (req.body || {}) as {
-        filename?: string;
-        fileBase64?: string;
-        assignmentId?: string;
-        projectId?: string;
-      };
-
       const student = user.role === "student" ? await db.getActiveStudentForUser(user) : null;
       if (user.role === "student" && !student) {
         return res.status(403).json({
@@ -999,12 +1004,16 @@ export class SubmissionController {
         });
       }
 
-      if (!body.filename || !body.fileBase64) {
+      const parsedPreflight = PreflightScanSchema.safeParse(req.body || {});
+      if (!parsedPreflight.success) {
         return res.status(400).json({
           success: false,
-          error: "Missing required parameters: filename and fileBase64 are required.",
+          error:
+            parsedPreflight.error.issues[0]?.message ||
+            "Missing required parameters: filename and fileBase64 are required.",
         });
       }
+      const body = parsedPreflight.data;
 
       const cleanBase64 = body.fileBase64.replace(/^data:.*?;base64,/, "");
       const buffer = Buffer.from(cleanBase64, "base64");
@@ -1076,7 +1085,9 @@ export class SubmissionController {
       try {
         forensicsResult = await PythonForensicsService.scanBuffer(buffer, body.filename);
       } catch (fErr) {
-        console.warn("Preflight forensics notice:", fErr);
+        logger.warn("Preflight forensics notice", {
+          reason: fErr instanceof Error ? fErr.message : String(fErr),
+        });
       }
 
       let status:
@@ -1191,14 +1202,7 @@ export class SubmissionController {
         },
       });
     } catch (err: unknown) {
-      if (err instanceof AuthorizationError) {
-        return res.status(err.status).json({ success: false, error: err.message });
-      }
-      logger.error("Preflight scan failed", err instanceof Error ? err : new Error(String(err)));
-      return res.status(500).json({
-        success: false,
-        error: "Preflight scan failed. Please try again.",
-      });
+      return handleControllerError(err, res, "Preflight scan failed. Please try again.");
     }
   }
 

@@ -1,3 +1,6 @@
+import { getRequestContext } from "./requestContext";
+import { reportException } from "./errorReporter";
+
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export interface LogContext {
@@ -55,16 +58,27 @@ class StructuredLogger {
     // Suppress debug logs in production
     if (this.isProduction && level === "debug") return;
 
+    const reqCtx = getRequestContext();
+    const requestId =
+      context?.requestId || reqCtx?.requestId || "req_" + Math.random().toString(36).slice(2, 9);
+    const userId = context?.userId ?? reqCtx?.userId;
+    const role = context?.role ?? reqCtx?.role;
+    const institutionId = context?.institutionId ?? reqCtx?.institutionId;
+
+    const sanitizedMeta = context
+      ? (redactSensitive(context) as Record<string, unknown>)
+      : undefined;
+
     const payload = {
       timestamp: new Date().toISOString(),
       level,
       message,
-      requestId: context?.requestId || "req_" + Math.random().toString(36).slice(2, 9),
-      userId: context?.userId,
-      role: context?.role,
-      institutionId: context?.institutionId,
+      requestId,
+      userId,
+      role,
+      institutionId,
       sectionId: context?.sectionId,
-      metadata: context ? redactSensitive(context) : undefined,
+      metadata: sanitizedMeta,
       error: error
         ? {
             name: error.name,
@@ -73,6 +87,10 @@ class StructuredLogger {
           }
         : undefined,
     };
+
+    if (level === "error" && error) {
+      reportException(error, message, sanitizedMeta || {}, requestId);
+    }
 
     const serialized = JSON.stringify(payload);
 

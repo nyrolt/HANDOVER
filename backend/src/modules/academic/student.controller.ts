@@ -1,7 +1,7 @@
 import { db, DomainError } from "./db";
 import { getStudentDashboardData } from "./student.service";
 import { AuthorizationError, assertCan } from "@handover/shared";
-import { SubmitGroupProposalSchema } from "@handover/shared";
+import { PaginationQuerySchema, SubmitGroupProposalSchema } from "@handover/shared";
 import { logger } from "../../config/logger";
 import { User } from "@handover/shared";
 import { ControllerRequest, ControllerResponse } from "../auth/auth.controller";
@@ -59,12 +59,33 @@ export class StudentController {
         return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
 
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: req.query?.["limit"] ?? 100,
+        offset: req.query?.["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
       assertCan(user, "read:assignment", "assignment", {
         institutionId: user.institutionId,
         sectionId: student.sectionId,
       });
       const assignments = await db.getAssignments(user, student.sectionId);
-      return res.status(200).json({ success: true, data: assignments });
+      const { limit, offset } = parsedPage.data;
+      const paged = assignments.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: assignments.length,
+          hasMore: offset + paged.length < assignments.length,
+        },
+      });
     } catch (err: unknown) {
       return sendStudentError(res, err, "Failed to load assignments");
     }
@@ -208,12 +229,33 @@ export class StudentController {
         return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
 
+      const parsedPage = PaginationQuerySchema.safeParse({
+        limit: req.query?.["limit"] ?? 100,
+        offset: req.query?.["offset"] ?? 0,
+      });
+      if (!parsedPage.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
+        });
+      }
       assertCan(user, "read:announcement", "announcement", {
         institutionId: user.institutionId,
         sectionId: student.sectionId,
       });
       const announcements = await db.getAnnouncements(user, student.sectionId);
-      return res.status(200).json({ success: true, data: announcements });
+      const { limit, offset } = parsedPage.data;
+      const paged = announcements.slice(offset, offset + limit);
+      return res.status(200).json({
+        success: true,
+        data: paged,
+        pagination: {
+          limit,
+          offset,
+          total: announcements.length,
+          hasMore: offset + paged.length < announcements.length,
+        },
+      });
     } catch (err: unknown) {
       return sendStudentError(res, err, "Failed to load announcements");
     }

@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import crypto from "node:crypto";
 import { DEFAULT_TEMP_DIR, FORENSICS_SCRIPT_PATH } from "../config/paths";
 import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
+import { logger } from "../config/logger";
 
 export interface EditPredictionResult {
   isEdited: boolean;
@@ -260,7 +261,7 @@ export class PythonForensicsService {
     } catch (egressErr) {
       const reason =
         egressErr instanceof Error ? egressErr.message : "Blocked forensics egress URL";
-      console.warn(`[PythonForensicsService] Blocked egress URL: ${reason}`);
+      logger.warn("PythonForensicsService blocked egress URL", { reason });
       return this.createFallbackResult(filename, false, reason);
     }
 
@@ -302,9 +303,10 @@ export class PythonForensicsService {
 
         if (!res.ok) {
           const errText = await res.text().catch(() => "");
-          console.warn(
-            `[PythonForensicsService] HTTP /api/inspect failed (${res.status}): ${errText.slice(0, 200)}`,
-          );
+          logger.warn("PythonForensicsService HTTP /api/inspect failed", {
+            statusCode: res.status,
+            detail: errText.slice(0, 200),
+          });
           if (res.status === 401 || res.status === 403 || res.status === 413) {
             return this.createFallbackResult(
               filename,
