@@ -202,19 +202,22 @@ export function SubjectDocumentScanner() {
             </div>
 
             {loadingSubjects ? (
-              <p className="text-xs opacity-70">Loading workspaces...</p>
+              <p role="status" aria-live="polite" className="text-xs opacity-70">
+                Loading workspaces...
+              </p>
             ) : subjects.length === 0 ? (
               <p className="text-xs opacity-70">
                 Create your first subject workspace below to isolate scanned documents.
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2" role="group" aria-label="Isolated subject workspaces">
                 {subjects.map((subj) => {
                   const isActive = subj.id === activeSubjectId;
                   return (
                     <button
                       key={subj.id}
                       type="button"
+                      aria-pressed={isActive}
                       onClick={() => setActiveSubjectId(subj.id)}
                       className={`w-full text-left px-3.5 py-2.5 rounded-md border transition-all flex items-center justify-between ${
                         isActive
@@ -254,22 +257,34 @@ export function SubjectDocumentScanner() {
                 </button>
               ))}
             </div>
-            <input
-              type="text"
-              value={newSubjectName}
-              onChange={(e) => setNewSubjectName(e.target.value)}
-              placeholder="Subject name (e.g., Legal, Physics)"
-              className="exec-input w-full rounded px-3 py-2 text-sm"
-              required
-              minLength={2}
-            />
-            <input
-              type="text"
-              value={newSubjectDesc}
-              onChange={(e) => setNewSubjectDesc(e.target.value)}
-              placeholder="Scope / notes (optional)"
-              className="exec-input w-full rounded px-3 py-2 text-sm"
-            />
+            <div className="space-y-1">
+              <label htmlFor="scanner-subject-name" className="block text-xs font-semibold">
+                Subject Name
+              </label>
+              <input
+                id="scanner-subject-name"
+                type="text"
+                value={newSubjectName}
+                onChange={(e) => setNewSubjectName(e.target.value)}
+                placeholder="Subject name (e.g., Legal, Physics)"
+                className="exec-input w-full rounded px-3 py-2 text-sm"
+                required
+                minLength={2}
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="scanner-subject-desc" className="block text-xs font-semibold">
+                Scope / Notes (optional)
+              </label>
+              <input
+                id="scanner-subject-desc"
+                type="text"
+                value={newSubjectDesc}
+                onChange={(e) => setNewSubjectDesc(e.target.value)}
+                placeholder="Scope / notes (optional)"
+                className="exec-input w-full rounded px-3 py-2 text-sm"
+              />
+            </div>
             <button
               type="submit"
               disabled={creatingSubject}
@@ -283,15 +298,22 @@ export function SubjectDocumentScanner() {
         {/* Right Processing Pipeline & Results */}
         <section className="lg:col-span-8 space-y-6">
           {error && (
-            <div className="rounded-lg border-2 border-black bg-white p-4 text-sm flex items-start gap-2.5">
-              <AlertTriangle className="h-5 w-5 shrink-0 exec-icon-plum" />
+            <div
+              role="alert"
+              className="rounded-lg border-2 border-black bg-white p-4 text-sm flex items-start gap-2.5"
+            >
+              <AlertTriangle className="h-5 w-5 shrink-0 exec-icon-plum" aria-hidden="true" />
               <span className="font-medium">{error}</span>
             </div>
           )}
 
           {statusMessage && (
-            <div className="exec-badge-gold rounded-lg border-2 border-black p-4 text-sm flex items-start gap-2.5">
-              <CheckCircle2 className="h-5 w-5 shrink-0" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="exec-badge-gold rounded-lg border-2 border-black p-4 text-sm flex items-start gap-2.5"
+            >
+              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="font-semibold">{statusMessage}</span>
             </div>
           )}
@@ -340,7 +362,9 @@ export function SubjectDocumentScanner() {
             </h3>
 
             {loadingDocs ? (
-              <p className="text-sm opacity-70">Decrypting subject documents...</p>
+              <p role="status" aria-live="polite" className="text-sm opacity-70">
+                Decrypting subject documents...
+              </p>
             ) : documents.length === 0 ? (
               <div className="exec-card rounded-lg p-8 text-center text-sm opacity-75">
                 No documents scanned into this subject workspace yet.

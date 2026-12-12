@@ -34,5 +34,5 @@
 | Alert                          | Condition                                    | Duration | Severity      | Notification Channel | Action                               |
 | :----------------------------- | :------------------------------------------- | :------- | :------------ | :------------------- | :----------------------------------- |
 | **System Down**                | Health check probe fails 3 consecutive times | 90 sec   | P1 (Critical) | SMS & PagerDuty      | Execute `/docs/runbooks/rollback.md` |
-| **Error Rate Surge**           | 5xx errors $> 2\%$ of traffic                | 3 min    | P2 (High)     | Slack `#eng-alerts`  | Inspect structured logs & Sentry     |
+| **Error Rate Surge**           | 5xx errors $> 2\%$ of traffic                | 3 min    | P2 (High)     | Slack `#eng-alerts`  | Inspect structured JSON logs (`X-Request-Id`) & `ErrorReporter` |
 | **Slow Spreadsheet Mutations** | Save latency p95 $> 1000\text{ ms}$          | 5 min    | P3 (Medium)   | Slack `#eng-alerts`  | Check database contention            |

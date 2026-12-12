@@ -85,52 +85,76 @@ export class VerificationQueueService {
     batchId = `batch_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
     options: { autoStart?: boolean } = {},
   ): Promise<{ batchId: string; queuedCount: number }> {
-    let position = 1;
-    let actualQueuedCount = 0;
-    for (const sub of submissions) {
-      const jobId = `job_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
-      const job: VerificationJob = {
-        id: jobId,
-        institutionId: sub.institutionId,
-        sectionId: sub.sectionId,
-        assignmentId: sub.assignmentId,
-        submissionId: sub.id,
-        studentId: sub.studentId,
-        batchId: batchId,
-        status: "PENDING",
-        attemptCount: 0,
-        maxAttempts: 3,
-        queuePosition: position++,
-        priority: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      await sql.begin(async (tx) => {
-        const q = tx as unknown as typeof sql;
-        const inserted = await q<Array<{ id: string }>>`
-          INSERT INTO verification_jobs (
-            id, institution_id, section_id, assignment_id, submission_id, student_id,
-            batch_id, status, attempt_count, max_attempts, queue_position, priority, created_at, updated_at
-          ) VALUES (
-            ${job.id}, ${job.institutionId}, ${job.sectionId}, ${job.assignmentId}, ${job.submissionId},
-            ${job.studentId}, ${job.batchId}, ${job.status}, ${job.attemptCount}, ${job.maxAttempts},
-            ${job.queuePosition}, ${job.priority}, ${job.createdAt}, ${job.updatedAt}
-          )
-          ON CONFLICT (submission_id) WHERE status IN ('PENDING', 'QUEUED', 'PROCESSING') DO NOTHING
-          RETURNING id
-        `;
-
-        if (inserted.length > 0) {
-          actualQueuedCount++;
-          await q`
-            UPDATE assignment_submissions
-            SET status = 'Queued for Verification', verification_status = 'Queued', updated_at = NOW()
-            WHERE id = ${sub.id} AND deleted_at IS NULL
-          `;
-        }
-      });
+    if (submissions.length === 0) {
+      return { batchId, queuedCount: 0 };
     }
+
+    // Deduplicate identical submissionIds inside the same batch before unnest() insert
+    const seenSubIds = new Set<string>();
+    const uniqueSubs = submissions.filter((s) => {
+      if (seenSubIds.has(s.id)) return false;
+      seenSubIds.add(s.id);
+      return true;
+    });
+
+    const nowIso = new Date().toISOString();
+    const jobIds = uniqueSubs.map(
+      () => `job_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`,
+    );
+    const instIds = uniqueSubs.map((s) => s.institutionId);
+    const secIds = uniqueSubs.map((s) => s.sectionId);
+    const asgIds = uniqueSubs.map((s) => s.assignmentId);
+    const subIds = uniqueSubs.map((s) => s.id);
+    const stuIds = uniqueSubs.map((s) => s.studentId);
+    const positions = uniqueSubs.map((_, idx) => idx + 1);
+
+    let actualQueuedCount = 0;
+
+    await sql.begin(async (tx) => {
+      const q = tx as unknown as typeof sql;
+      const inserted = await q<Array<{ id: string; submission_id: string }>>`
+        INSERT INTO verification_jobs (
+          id, institution_id, section_id, assignment_id, submission_id, student_id,
+          batch_id, status, attempt_count, max_attempts, queue_position, priority, created_at, updated_at
+        )
+        SELECT
+          u.id,
+          u.institution_id,
+          u.section_id,
+          u.assignment_id,
+          u.submission_id,
+          u.student_id,
+          ${batchId},
+          'PENDING',
+          0,
+          3,
+          u.queue_position,
+          0,
+          ${nowIso},
+          ${nowIso}
+        FROM unnest(
+          ${jobIds}::text[],
+          ${instIds}::text[],
+          ${secIds}::text[],
+          ${asgIds}::text[],
+          ${subIds}::text[],
+          ${stuIds}::text[],
+          ${positions}::int[]
+        ) AS u(id, institution_id, section_id, assignment_id, submission_id, student_id, queue_position)
+        ON CONFLICT (submission_id) WHERE status IN ('PENDING', 'QUEUED', 'PROCESSING') DO NOTHING
+        RETURNING id, submission_id
+      `;
+
+      actualQueuedCount = inserted.length;
+      if (inserted.length > 0) {
+        const queuedSubIds = inserted.map((r) => r.submission_id);
+        await q`
+          UPDATE assignment_submissions
+          SET status = 'Queued for Verification', verification_status = 'Queued', updated_at = NOW()
+          WHERE id = ANY(${queuedSubIds}::text[]) AND deleted_at IS NULL
+        `;
+      }
+    });
 
     // Trigger queue worker processing in background (unless disabled in tests)
     if (options.autoStart !== false && actualQueuedCount > 0) {

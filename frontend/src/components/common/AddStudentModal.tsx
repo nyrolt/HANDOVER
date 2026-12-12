@@ -2,6 +2,13 @@ import React, { useState, useEffect } from "react";
 import { AlertCircle, UserPlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { academicApi, notifyDataChanged } from "@/services/academicApi";
 import { api } from "@/services/api";
 import type { Section } from "@/types";
@@ -63,8 +70,6 @@ export function AddStudentModal({
     setRollNumber(stu.rollNumber || stu.id.slice(0, 8).toUpperCase());
   };
 
-  if (!open) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !rollNumber.trim() || !sectionId) {
@@ -99,34 +104,45 @@ export function AddStudentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-6 animate-in fade-in-50 zoom-in-95">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <UserPlus className="w-4 h-4" />
+    <Dialog open={open} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
+      <DialogContent className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+        <DialogHeader className="text-left">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-bold text-slate-800">
+                Add New Student
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500">
+                Enroll student and initialize academic marks sheet.
+              </DialogDescription>
+            </div>
           </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-800">Add New Student</h3>
-            <p className="text-xs text-slate-500">
-              Enroll student and initialize academic marks sheet.
-            </p>
-          </div>
-        </div>
+        </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+        <form onSubmit={handleSubmit} className="mt-2 space-y-3.5">
           {errorMsg && (
-            <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-xs text-rose-700 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div
+              role="alert"
+              className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-xs text-rose-700 flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {registeredStudents.length > 0 && (
             <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-2.5">
-              <label className="block text-xs font-semibold text-indigo-900 mb-1">
+              <label
+                htmlFor="add-student-sync-select"
+                className="block text-xs font-semibold text-indigo-900 mb-1"
+              >
                 Sync from Signed-Up Students
               </label>
               <select
+                id="add-student-sync-select"
                 value={selectedUserId}
                 onChange={(e) => handleSelectRegistered(e.target.value)}
                 className="w-full text-xs h-9 bg-white border border-indigo-200 rounded-md px-2 font-medium"
@@ -147,8 +163,14 @@ export function AddStudentModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Roll Number</label>
+              <label
+                htmlFor="add-student-roll"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Roll Number
+              </label>
               <Input
+                id="add-student-roll"
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
                 placeholder="e.g. 2026-CS-09"
@@ -158,10 +180,14 @@ export function AddStudentModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label
+                htmlFor="add-student-section"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
                 Target Section
               </label>
               <select
+                id="add-student-section"
                 value={sectionId}
                 onChange={(e) => setSectionId(e.target.value)}
                 required
@@ -177,10 +203,14 @@ export function AddStudentModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="add-student-name"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
               Full Student Name
             </label>
             <Input
+              id="add-student-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Vikram Seth"
@@ -190,18 +220,23 @@ export function AddStudentModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label
+              htmlFor="add-student-email"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
               College Email Address
             </label>
             <Input
+              id="add-student-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="student@institution.edu"
               required
+              aria-describedby="add-student-email-hint"
               className="text-xs h-9"
             />
-            <span className="text-[10px] text-slate-400 mt-0.5 block">
+            <span id="add-student-email-hint" className="text-[10px] text-slate-500 mt-0.5 block">
               Used to link the student&apos;s verified portal login to this enrollment.
             </span>
           </div>
@@ -218,7 +253,7 @@ export function AddStudentModal({
             >
               {submitting ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" aria-hidden="true" />
                   Enrolling...
                 </>
               ) : (
@@ -227,7 +262,7 @@ export function AddStudentModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

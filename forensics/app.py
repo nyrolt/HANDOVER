@@ -18,6 +18,7 @@ Then open http://127.0.0.1:8000
 
 import asyncio
 import hashlib
+import importlib.util
 import io
 import math
 import mimetypes
@@ -25,6 +26,7 @@ import hmac
 import os
 import re
 import struct
+import threading
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -57,27 +59,44 @@ except ImportError:
     HAS_PILLOW = False
 
 try:
-    import fitz  # PyMuPDF
+    import pymupdf as fitz  # PyMuPDF (modern import avoids fitz FutureWarning)
 
     HAS_PYMUPDF = True
 except ImportError:
-    HAS_PYMUPDF = False
+    try:
+        import fitz  # type: ignore[no-redef]
+
+        HAS_PYMUPDF = True
+    except ImportError:
+        HAS_PYMUPDF = False
 
 OCR_BACKEND = None
 _RAPID_OCR = None
+_RAPID_OCR_INIT_FAILED = False
+_RAPID_OCR_LOCK = threading.Lock()
 
-try:
-    from rapidocr_onnxruntime import RapidOCR
-
-    _RAPID_OCR = RapidOCR()
+if importlib.util.find_spec("rapidocr_onnxruntime") is not None:
     OCR_BACKEND = "rapidocr-onnxruntime"
-except Exception:
-    try:
-        import pytesseract
+elif importlib.util.find_spec("pytesseract") is not None:
+    OCR_BACKEND = "pytesseract"
 
-        OCR_BACKEND = "pytesseract"
-    except ImportError:
-        OCR_BACKEND = None
+
+def _get_rapid_ocr():
+    """Lazily initializes RapidOCR on first OCR invocation to keep startup and non-OCR scans fast."""
+    global _RAPID_OCR, _RAPID_OCR_INIT_FAILED
+    if _RAPID_OCR is not None or _RAPID_OCR_INIT_FAILED:
+        return _RAPID_OCR
+    with _RAPID_OCR_LOCK:
+        if _RAPID_OCR is not None or _RAPID_OCR_INIT_FAILED:
+            return _RAPID_OCR
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+
+            _RAPID_OCR = RapidOCR()
+        except Exception:
+            _RAPID_OCR_INIT_FAILED = True
+            _RAPID_OCR = None
+    return _RAPID_OCR
 
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_HTML = BASE_DIR / "index.html"
@@ -412,12 +431,17 @@ def ocr_image_bytes(img_bytes: bytes) -> str:
     if not OCR_BACKEND or not img_bytes:
         return ""
     try:
-        if OCR_BACKEND == "rapidocr-onnxruntime" and _RAPID_OCR is not None:
-            result, _ = _RAPID_OCR(img_bytes)
+        if OCR_BACKEND == "rapidocr-onnxruntime":
+            engine = _get_rapid_ocr()
+            if engine is None:
+                return ""
+            result, _ = engine(img_bytes)
             if not result:
                 return ""
             return " ".join(str(item[1]) for item in result if len(item) >= 2).strip()
         if OCR_BACKEND == "pytesseract" and HAS_PILLOW:
+            import pytesseract
+
             pil_img = Image.open(io.BytesIO(img_bytes))
             return re.sub(r"\s+", " ", pytesseract.image_to_string(pil_img)).strip()
     except Exception:

@@ -128,7 +128,6 @@ export function GroupProjectsManager() {
     setNewDescription("");
     setSelectedStudentIds([]);
     notifyDataChanged();
-    await loadSectionGroups();
   };
 
   // Handle edit group save
@@ -164,7 +163,6 @@ export function GroupProjectsManager() {
 
     setEditingGroup(null);
     notifyDataChanged();
-    await loadSectionGroups();
   };
 
   // Handle delete group (confirmed via modal)
@@ -179,7 +177,6 @@ export function GroupProjectsManager() {
     }
     setDeletingGroup(null);
     notifyDataChanged();
-    await loadSectionGroups();
   };
 
   // Handle remove member from group
@@ -191,7 +188,6 @@ export function GroupProjectsManager() {
       return;
     }
     notifyDataChanged();
-    await loadSectionGroups();
   };
 
   // Handle add member to group
@@ -206,7 +202,6 @@ export function GroupProjectsManager() {
     setAddMemberGroupId(null);
     setStudentToAddId("");
     notifyDataChanged();
-    await loadSectionGroups();
   };
 
   // Handle update status
@@ -218,7 +213,6 @@ export function GroupProjectsManager() {
       return;
     }
     notifyDataChanged();
-    await loadSectionGroups();
   };
 
   // Handle review proposal
@@ -234,7 +228,6 @@ export function GroupProjectsManager() {
       return;
     }
     notifyDataChanged();
-    await loadSectionGroups();
   };
 
   const filteredGroups = groups.filter((g) => {

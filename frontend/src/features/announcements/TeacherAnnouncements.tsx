@@ -64,7 +64,6 @@ export function TeacherAnnouncements() {
     setMessage("");
     setIsImportant(false);
     notifyDataChanged();
-    await loadData();
   };
 
   const handleDelete = async (id: string) => {
@@ -75,7 +74,6 @@ export function TeacherAnnouncements() {
         return;
       }
       notifyDataChanged();
-      await loadData();
     }
   };
 

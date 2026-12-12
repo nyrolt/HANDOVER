@@ -845,6 +845,132 @@ class PostgresAcademicStore {
     });
   }
 
+  /**
+   * Atomically imports a validated batch of students into a section inside a single
+   * transaction using unnest() batch inserts (O(1) query count instead of O(N) transactions).
+   */
+  public async bulkAddStudents(
+    sectionId: string,
+    rows: Array<{ name: string; email: string; rollNumber: string }>,
+    actor: User,
+  ): Promise<{ addedCount: number; skippedDuplicates: number }> {
+    if (rows.length === 0) {
+      return { addedCount: 0, skippedDuplicates: 0 };
+    }
+    const institutionId = requireInstitutionId(actor);
+
+    return sql.begin(async (tx) => {
+      const q = tx as unknown as QueryClient;
+      await this.assertSectionAccess(sectionId, actor, q);
+
+      const existing = (await q<Array<{ roll_number: string; email: string }>>`
+        SELECT roll_number, email
+        FROM public.students
+        WHERE section_id = ${sectionId}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+      `) as Array<{ roll_number: string; email: string }>;
+
+      const existingRolls = new Set(existing.map((r) => r.roll_number.toLowerCase()));
+      const existingEmails = new Set(existing.map((r) => r.email.toLowerCase()));
+
+      const toInsert: Array<{
+        studentId: string;
+        markId: string;
+        name: string;
+        rollNumber: string;
+        email: string;
+      }> = [];
+      let skippedDuplicates = 0;
+
+      for (const row of rows) {
+        const trimmedRoll = row.rollNumber.trim();
+        const trimmedName = row.name.trim();
+        const normalizedEmail = row.email.trim().toLowerCase();
+        if (existingRolls.has(trimmedRoll.toLowerCase()) || existingEmails.has(normalizedEmail)) {
+          skippedDuplicates++;
+          continue;
+        }
+        existingRolls.add(trimmedRoll.toLowerCase());
+        existingEmails.add(normalizedEmail);
+        toInsert.push({
+          studentId: `stud_${crypto.randomUUID()}`,
+          markId: `mark_${crypto.randomUUID()}`,
+          name: trimmedName,
+          rollNumber: trimmedRoll,
+          email: normalizedEmail,
+        });
+      }
+
+      if (toInsert.length === 0) {
+        return { addedCount: 0, skippedDuplicates };
+      }
+
+      const studentIds = toInsert.map((r) => r.studentId);
+      const markIds = toInsert.map((r) => r.markId);
+      const names = toInsert.map((r) => r.name);
+      const rolls = toInsert.map((r) => r.rollNumber);
+      const emails = toInsert.map((r) => r.email);
+
+      await q`
+        INSERT INTO public.students (
+          id, institution_id, section_id, name, roll_number, email,
+          project_group_id, user_id, created_at, updated_at
+        )
+        SELECT
+          u.id,
+          ${institutionId},
+          ${sectionId},
+          u.name,
+          u.roll_number,
+          u.email,
+          NULL,
+          NULL,
+          NOW(),
+          NOW()
+        FROM unnest(
+          ${studentIds}::text[],
+          ${names}::text[],
+          ${rolls}::text[],
+          ${emails}::text[]
+        ) AS u(id, name, roll_number, email)
+      `;
+
+      await q`
+        INSERT INTO public.marks (
+          id, institution_id, section_id, student_id,
+          internal_marks, lab_record_marks, practical_marks, project_marks, assignment_marks,
+          max_total, updated_by, created_at, updated_at
+        )
+        SELECT
+          u.mark_id,
+          ${institutionId},
+          ${sectionId},
+          u.student_id,
+          0, 0, 0, 0, 0,
+          80,
+          ${actor.id},
+          NOW(),
+          NOW()
+        FROM unnest(
+          ${markIds}::text[],
+          ${studentIds}::text[]
+        ) AS u(mark_id, student_id)
+      `;
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Students Imported",
+        `Imported ${toInsert.length} student(s) via CSV.`,
+        "student",
+      );
+
+      return { addedCount: toInsert.length, skippedDuplicates };
+    });
+  }
+
   public async updateStudent(
     studentId: string,
     updates: {
@@ -1204,14 +1330,272 @@ class PostgresAcademicStore {
     updates: Array<{ studentId: string; marks: unknown }>,
     actor: User,
   ): Promise<StudentMarks[]> {
+    if (updates.length === 0) return [];
+    const institutionId = requireInstitutionId(actor);
+
+    // 1. Validate every patch upfront before touching Postgres
+    const parsedItems = updates.map((item) => {
+      const parsed = UpdateStudentMarksSchema.safeParse(item.marks);
+      if (!parsed.success) {
+        throw new DomainError(parsed.error.issues[0]?.message || "Invalid marks payload", 400);
+      }
+      return { studentId: item.studentId, patch: parsed.data };
+    });
+
+    // Preserve last patch per student while maintaining request order for return array
+    const uniqueStudentIds = Array.from(new Set(parsedItems.map((i) => i.studentId)));
+
     return sql.begin(async (tx) => {
       const q = tx as unknown as QueryClient;
-      const results: StudentMarks[] = [];
-      for (const item of updates) {
-        results.push(await this.upsertMarksTx(q, item.studentId, item.marks, actor));
+
+      // 2. Single query to load and verify all referenced students
+      const studentRows = (await q<StudentRow[]>`
+        SELECT
+          st.id, st.user_id, st.institution_id, st.section_id, st.name, st.roll_number, st.email,
+          st.project_group_id, st.created_at, st.updated_at, st.deleted_at
+        FROM public.students st
+        JOIN public.sections sec ON sec.id = st.section_id
+        WHERE st.id = ANY(${uniqueStudentIds}::text[])
+          AND st.deleted_at IS NULL
+          AND sec.deleted_at IS NULL
+      `) as StudentRow[];
+
+      const studentById = new Map<string, StudentRow>();
+      const sectionIds = new Set<string>();
+      for (const s of studentRows) {
+        studentById.set(s.id, s);
+        sectionIds.add(s.section_id);
       }
-      return results;
+
+      for (const sid of uniqueStudentIds) {
+        if (!studentById.has(sid)) {
+          throw new AuthorizationError("Student not found", "NOT_FOUND");
+        }
+      }
+
+      // 3. Verify section access once per distinct section
+      for (const secId of sectionIds) {
+        await this.assertSectionAccess(secId, actor, q);
+      }
+
+      // 4. Single query to load existing marks for all referenced students
+      const currentRows = (await q<MarksRow[]>`
+        SELECT
+          id, institution_id, section_id, student_id,
+          internal_marks, lab_record_marks, practical_marks, project_marks,
+          assignment_marks, total, max_total, updated_by, updated_at, deleted_at
+        FROM public.marks
+        WHERE student_id = ANY(${uniqueStudentIds}::text[])
+      `) as MarksRow[];
+
+      const marksByStudent = new Map<string, MarksRow>();
+      for (const m of currentRows) {
+        marksByStudent.set(m.student_id, m);
+      }
+
+      // 5. Merge patches in memory (supports duplicate studentIds in one batch sequentially)
+      const finalRowsByStudent = new Map<
+        string,
+        {
+          markId: string;
+          sectionId: string;
+          studentId: string;
+          internal: number;
+          lab: number;
+          practical: number;
+          project: number;
+          assignment: number;
+          shouldResolveAlerts: boolean;
+        }
+      >();
+
+      for (const { studentId, patch } of parsedItems) {
+        const student = studentById.get(studentId)!;
+        const prev = finalRowsByStudent.get(studentId);
+        const curr = marksByStudent.get(studentId);
+
+        const nextInternal =
+          patch.internalMarks ?? prev?.internal ?? Number(curr?.internal_marks ?? 0);
+        const nextLab = patch.labRecordMarks ?? prev?.lab ?? Number(curr?.lab_record_marks ?? 0);
+        const nextPractical =
+          patch.practicalMarks ?? prev?.practical ?? Number(curr?.practical_marks ?? 0);
+        const nextProject = patch.projectMarks ?? prev?.project ?? Number(curr?.project_marks ?? 0);
+        const nextAssignment =
+          patch.assignmentMarks ?? prev?.assignment ?? Number(curr?.assignment_marks ?? 0);
+
+        const shouldResolve =
+          Boolean(prev?.shouldResolveAlerts) ||
+          patch.assignmentMarks !== undefined ||
+          nextInternal + nextLab + nextPractical + nextProject + nextAssignment > 0;
+
+        finalRowsByStudent.set(studentId, {
+          markId: prev?.markId ?? curr?.id ?? `mark_${crypto.randomUUID()}`,
+          sectionId: student.section_id,
+          studentId,
+          internal: nextInternal,
+          lab: nextLab,
+          practical: nextPractical,
+          project: nextProject,
+          assignment: nextAssignment,
+          shouldResolveAlerts: shouldResolve,
+        });
+      }
+
+      const batch = Array.from(finalRowsByStudent.values());
+      const markIds = batch.map((b) => b.markId);
+      const secIds = batch.map((b) => b.sectionId);
+      const stuIds = batch.map((b) => b.studentId);
+      const internals = batch.map((b) => b.internal);
+      const labs = batch.map((b) => b.lab);
+      const practicals = batch.map((b) => b.practical);
+      const projects = batch.map((b) => b.project);
+      const assignments = batch.map((b) => b.assignment);
+
+      // 6. Single batched upsert via unnest()
+      const upsertedRows = (await q<MarksRow[]>`
+        INSERT INTO public.marks (
+          id, institution_id, section_id, student_id,
+          internal_marks, lab_record_marks, practical_marks, project_marks, assignment_marks,
+          max_total, updated_by, deleted_at, created_at, updated_at
+        )
+        SELECT
+          u.id,
+          ${institutionId},
+          u.section_id,
+          u.student_id,
+          u.internal_marks,
+          u.lab_record_marks,
+          u.practical_marks,
+          u.project_marks,
+          u.assignment_marks,
+          80,
+          ${actor.id},
+          NULL,
+          NOW(),
+          NOW()
+        FROM unnest(
+          ${markIds}::text[],
+          ${secIds}::text[],
+          ${stuIds}::text[],
+          ${internals}::numeric[],
+          ${labs}::numeric[],
+          ${practicals}::numeric[],
+          ${projects}::numeric[],
+          ${assignments}::numeric[]
+        ) AS u(
+          id, section_id, student_id,
+          internal_marks, lab_record_marks, practical_marks, project_marks, assignment_marks
+        )
+        ON CONFLICT (student_id) DO UPDATE SET
+          internal_marks = EXCLUDED.internal_marks,
+          lab_record_marks = EXCLUDED.lab_record_marks,
+          practical_marks = EXCLUDED.practical_marks,
+          project_marks = EXCLUDED.project_marks,
+          assignment_marks = EXCLUDED.assignment_marks,
+          updated_by = EXCLUDED.updated_by,
+          deleted_at = NULL,
+          updated_at = NOW()
+        RETURNING
+          id, institution_id, section_id, student_id,
+          internal_marks, lab_record_marks, practical_marks, project_marks,
+          assignment_marks, total, max_total, updated_by, updated_at, deleted_at
+      `) as MarksRow[];
+
+      const upsertedMap = new Map<string, StudentMarks>();
+      for (const row of upsertedRows) {
+        upsertedMap.set(row.student_id, mapMarks(row));
+      }
+
+      // 7. Single batched reconciliation alert resolution for qualifying students
+      const resolveStudentIds = batch.filter((b) => b.shouldResolveAlerts).map((b) => b.studentId);
+      if (resolveStudentIds.length > 0) {
+        await q`
+          UPDATE public.marks_reconciliation_alerts a
+          SET status = 'RESOLVED', resolved_at = NOW(), resolved_by = ${actor.id}, updated_at = NOW()
+          WHERE a.student_id = ANY(${resolveStudentIds}::text[])
+            AND a.institution_id = ${institutionId}
+            AND a.status = 'ACTIVE'
+            AND EXISTS (
+              SELECT 1 FROM public.assignment_submissions s
+              WHERE s.id = a.submission_id
+                AND s.graded_marks IS NULL
+                AND s.deleted_at IS NULL
+            )
+        `;
+      }
+
+      await this.logActivity(
+        q,
+        institutionId,
+        actor.id,
+        "Marks Updated",
+        `Bulk updated marks for ${batch.length} student(s).`,
+        "marks",
+      );
+
+      return parsedItems.map((i) => upsertedMap.get(i.studentId)!);
     });
+  }
+
+  /**
+   * Loads section metadata, students, marks, and project groups with a single
+   * authorization check and concurrent queries (eliminates 3 duplicate section checks).
+   */
+  public async getSectionSpreadsheetBundle(
+    sectionId: string,
+    actor: User,
+  ): Promise<{
+    section: Section;
+    students: Student[];
+    marksList: StudentMarks[];
+    groups: ProjectGroup[];
+  }> {
+    const institutionId = requireInstitutionId(actor);
+    const section = await this.assertSectionAccess(sectionId, actor);
+
+    const [studentRows, markRows, groupRows] = await Promise.all([
+      sql<StudentRow[]>`
+        SELECT
+          id, user_id, institution_id, section_id, name, roll_number, email,
+          project_group_id, created_at, updated_at, deleted_at
+        FROM public.students
+        WHERE section_id = ${sectionId}
+          AND institution_id = ${institutionId}
+          AND deleted_at IS NULL
+        ORDER BY roll_number ASC, created_at ASC
+      `,
+      sql<MarksRow[]>`
+        SELECT
+          m.id, m.institution_id, m.section_id, m.student_id,
+          m.internal_marks, m.lab_record_marks, m.practical_marks, m.project_marks,
+          m.assignment_marks, m.total, m.max_total, m.updated_by, m.updated_at, m.deleted_at
+        FROM public.marks m
+        JOIN public.students st ON st.id = m.student_id
+        WHERE m.section_id = ${sectionId}
+          AND m.institution_id = ${institutionId}
+          AND m.deleted_at IS NULL
+          AND st.deleted_at IS NULL
+        ORDER BY st.roll_number ASC
+      `,
+      sql<ProjectGroupRow[]>`
+        SELECT
+          id, institution_id, section_id, group_name, project_title, project_description,
+          guide, project_marks, max_project_marks, status, approved_by, members,
+          created_at, updated_at, deleted_at
+        FROM public.project_groups
+        WHERE institution_id = ${institutionId}
+          AND section_id = ${sectionId}
+          AND deleted_at IS NULL
+        ORDER BY created_at DESC
+      `,
+    ]);
+
+    return {
+      section,
+      students: (studentRows as StudentRow[]).map(mapStudent),
+      marksList: (markRows as MarksRow[]).map(mapMarks),
+      groups: (groupRows as ProjectGroupRow[]).map(mapProjectGroup),
+    };
   }
 
   // --- Assignments ---
@@ -2525,41 +2909,83 @@ class PostgresAcademicStore {
     activeAssignments: number;
     projectGroups: number;
     pendingApprovals: number;
+    sectionStudentCounts: Record<string, number>;
   }> {
     const institutionId = requireInstitutionId(actor);
     const teacherFilter = actor.role === "admin" ? sql`` : sql`AND s.teacher_id = ${actor.id}`;
 
-    const [secRow] = await sql<Array<{ cnt: number }>>`
-      SELECT COUNT(*)::int AS cnt FROM public.sections s
-      WHERE s.institution_id = ${institutionId} AND s.deleted_at IS NULL ${teacherFilter}
-    `;
-    const [studRow] = await sql<Array<{ cnt: number }>>`
-      SELECT COUNT(*)::int AS cnt FROM public.students st
-      JOIN public.sections s ON s.id = st.section_id
-      WHERE st.institution_id = ${institutionId} AND st.deleted_at IS NULL AND s.deleted_at IS NULL ${teacherFilter}
-    `;
-    const [asgRow] = await sql<Array<{ cnt: number }>>`
-      SELECT COUNT(*)::int AS cnt FROM public.assignments a
-      JOIN public.sections s ON s.id = a.section_id
-      WHERE a.institution_id = ${institutionId} AND a.deleted_at IS NULL AND s.deleted_at IS NULL AND a.status = 'Active' ${teacherFilter}
-    `;
-    const [grpRow] = await sql<Array<{ cnt: number }>>`
-      SELECT COUNT(*)::int AS cnt FROM public.project_groups g
-      JOIN public.sections s ON s.id = g.section_id
-      WHERE g.institution_id = ${institutionId} AND g.deleted_at IS NULL AND s.deleted_at IS NULL ${teacherFilter}
-    `;
-    const [reqRow] = await sql<Array<{ cnt: number }>>`
-      SELECT COUNT(*)::int AS cnt FROM public.group_requests gr
-      JOIN public.sections s ON s.id = gr.section_id
-      WHERE gr.institution_id = ${institutionId} AND gr.deleted_at IS NULL AND s.deleted_at IS NULL AND gr.status = 'Pending' ${teacherFilter}
+    const [row] = await sql<
+      Array<{
+        total_sections: number;
+        total_students: number;
+        active_assignments: number;
+        project_groups: number;
+        pending_approvals: number;
+        section_student_counts: Record<string, number> | string | null;
+      }>
+    >`
+      WITH visible_sections AS (
+        SELECT s.id
+        FROM public.sections s
+        WHERE s.institution_id = ${institutionId}
+          AND s.deleted_at IS NULL
+          ${teacherFilter}
+      ),
+      per_section_counts AS (
+        SELECT st.section_id, COUNT(*)::int AS cnt
+        FROM public.students st
+        JOIN visible_sections vs ON vs.id = st.section_id
+        WHERE st.institution_id = ${institutionId}
+          AND st.deleted_at IS NULL
+        GROUP BY st.section_id
+      )
+      SELECT
+        (SELECT COUNT(*)::int FROM visible_sections) AS total_sections,
+        COALESCE((SELECT SUM(cnt)::int FROM per_section_counts), 0) AS total_students,
+        (
+          SELECT COUNT(*)::int
+          FROM public.assignments a
+          JOIN visible_sections vs ON vs.id = a.section_id
+          WHERE a.institution_id = ${institutionId}
+            AND a.deleted_at IS NULL
+            AND a.status = 'Active'
+        ) AS active_assignments,
+        (
+          SELECT COUNT(*)::int
+          FROM public.project_groups g
+          JOIN visible_sections vs ON vs.id = g.section_id
+          WHERE g.institution_id = ${institutionId}
+            AND g.deleted_at IS NULL
+        ) AS project_groups,
+        (
+          SELECT COUNT(*)::int
+          FROM public.group_requests gr
+          JOIN visible_sections vs ON vs.id = gr.section_id
+          WHERE gr.institution_id = ${institutionId}
+            AND gr.deleted_at IS NULL
+            AND gr.status = 'Pending'
+        ) AS pending_approvals,
+        COALESCE(
+          (SELECT jsonb_object_agg(section_id, cnt) FROM per_section_counts),
+          '{}'::jsonb
+        ) AS section_student_counts
     `;
 
+    let sectionStudentCounts: Record<string, number> = {};
+    if (row?.section_student_counts) {
+      sectionStudentCounts =
+        typeof row.section_student_counts === "string"
+          ? (JSON.parse(row.section_student_counts) as Record<string, number>)
+          : row.section_student_counts;
+    }
+
     return {
-      totalSections: secRow?.cnt ?? 0,
-      totalStudents: studRow?.cnt ?? 0,
-      activeAssignments: asgRow?.cnt ?? 0,
-      projectGroups: grpRow?.cnt ?? 0,
-      pendingApprovals: reqRow?.cnt ?? 0,
+      totalSections: row?.total_sections ?? 0,
+      totalStudents: row?.total_students ?? 0,
+      activeAssignments: row?.active_assignments ?? 0,
+      projectGroups: row?.project_groups ?? 0,
+      pendingApprovals: row?.pending_approvals ?? 0,
+      sectionStudentCounts,
     };
   }
 }

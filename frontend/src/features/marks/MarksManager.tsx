@@ -166,7 +166,6 @@ export function MarksManager() {
     setErrorMsg(null);
     setStatusMsg("Saved marks successfully");
     notifyDataChanged();
-    await loadRows();
     setTimeout(() => setStatusMsg("All grades synced"), 2500);
   };
 

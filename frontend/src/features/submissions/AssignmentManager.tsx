@@ -48,24 +48,28 @@ export function AssignmentManager() {
   const [verificationMode, setVerificationMode] = useState<"view" | "scan">("view");
 
   const loadData = useCallback(async () => {
-    const [secRes, asgRes, subRes] = await Promise.all([
+    const [secRes, asgRes, subRes, statsRes] = await Promise.all([
       academicApi.getSections(),
       academicApi.getTeacherAssignments(selectedSectionId),
       submissionsApi.getSubmissions(
         selectedSectionId !== "all" ? { sectionId: selectedSectionId } : undefined,
       ),
+      academicApi.getTeacherDashboardStats(),
     ]);
 
     if (secRes.success && secRes.data) {
       setSections(secRes.data);
       setNewSectionId((prev) => prev || secRes.data?.[0]?.id || "");
-      const counts = await Promise.all(
-        secRes.data.map(async (s) => {
-          const r = await academicApi.getSectionStudents(s.id);
-          return [s.id, r.success && r.data ? r.data.length : 0] as const;
-        }),
-      );
-      setStudentCounts(Object.fromEntries(counts));
+      const aggregatedCounts = statsRes.success ? statsRes.data?.sectionStudentCounts : undefined;
+      if (aggregatedCounts) {
+        const mapped: Record<string, number> = {};
+        for (const s of secRes.data) {
+          mapped[s.id] = aggregatedCounts[s.id] ?? 0;
+        }
+        setStudentCounts(mapped);
+      } else {
+        setStudentCounts({});
+      }
     }
     if (asgRes.success && asgRes.data) {
       setAssignments(asgRes.data);
@@ -108,7 +112,6 @@ export function AssignmentManager() {
     setNewSubject("");
     setNewDescription("");
     notifyDataChanged();
-    await loadData();
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -131,7 +134,6 @@ export function AssignmentManager() {
 
     setEditingAssignment(null);
     notifyDataChanged();
-    await loadData();
   };
 
   const handleDelete = async (id: string) => {
@@ -142,7 +144,6 @@ export function AssignmentManager() {
         return;
       }
       notifyDataChanged();
-      await loadData();
     }
   };
 

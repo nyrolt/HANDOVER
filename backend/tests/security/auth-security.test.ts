@@ -748,6 +748,12 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     const csrfCookie = setCookies.find((c) => c.startsWith("handover_csrf="));
     const csrfToken = decodeURIComponent(csrfCookie!.split(";")[0].split("=")[1]!);
 
+    // Ensure a clean 60s heavy-route rate-limit window so consecutive test runs
+    // do not straddle an expiring bucket mid-loop.
+    await sql`DELETE FROM public.rate_limit_buckets WHERE bucket_key LIKE 'heavy:%'`.catch(
+      () => {},
+    );
+
     let lastStatus = 0;
     for (let i = 0; i < 21; i++) {
       const res = await fetch(`${baseUrl}/api/verification/bulk`, {
@@ -763,7 +769,7 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
       lastStatus = res.status;
     }
     expect(lastStatus).toBe(429);
-  });
+  }, 30_000);
 
   it("sets core security headers on API responses", async () => {
     const res = await fetch(`${baseUrl}/api/health`, {

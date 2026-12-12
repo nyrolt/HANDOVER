@@ -19,6 +19,7 @@ export interface TeacherDashboardStats {
   activeAssignments: number;
   projectGroups: number;
   pendingApprovals: number;
+  sectionStudentCounts?: Record<string, number>;
 }
 
 export interface StudentProjectGroupPayload {

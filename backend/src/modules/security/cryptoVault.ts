@@ -25,39 +25,53 @@ function getActiveKeyVersion(): string {
   return (process.env["VAULT_KEY_VERSION"] || "k1").trim() || "k1";
 }
 
+let cachedActiveVault: { cacheKey: string; buffer: Buffer } | null = null;
+let cachedLegacyVault: { raw: string; map: Record<string, Buffer> } | null = null;
+
 function parseLegacyKeyMap(): Record<string, Buffer> {
   const raw = process.env["VAULT_LEGACY_KEYS"];
   if (!raw) return {};
+  if (cachedLegacyVault && cachedLegacyVault.raw === raw) {
+    return cachedLegacyVault.map;
+  }
   const parsed = JSON.parse(raw) as Record<string, string>;
   const map: Record<string, Buffer> = {};
   for (const [ver, encoded] of Object.entries(parsed)) {
     map[ver] = decodeStrictKey(encoded, `VAULT_LEGACY_KEYS.${ver}`);
   }
+  cachedLegacyVault = { raw, map };
   return map;
 }
 
 /**
- * Validates VAULT_ENCRYPTION_KEY on server startup.
+ * Validates VAULT_ENCRYPTION_KEY on server startup (memoized per env configuration).
  * In production (NODE_ENV === "production"), fails fast if missing or not exactly 32 bytes.
  */
 export function validateVaultKeyConfig(): Buffer {
-  const envKey = process.env["VAULT_ENCRYPTION_KEY"] || process.env["DATA_ENCRYPTION_KEY"];
+  const envKey = process.env["VAULT_ENCRYPTION_KEY"] || process.env["DATA_ENCRYPTION_KEY"] || "";
   const isProd = process.env["NODE_ENV"] === "production";
+  const devSeed =
+    process.env["SUPABASE_SERVICE_ROLE_KEY"] || "handover-non-prod-dev-vault-key-material";
+  const cacheKey = `${isProd ? "prod" : "dev"}:${envKey}:${isProd ? "" : devSeed}`;
 
-  if (envKey && envKey.trim().length > 0) {
-    return decodeStrictKey(envKey, "VAULT_ENCRYPTION_KEY");
+  if (cachedActiveVault && cachedActiveVault.cacheKey === cacheKey) {
+    return cachedActiveVault.buffer;
   }
 
-  if (isProd) {
+  let resolved: Buffer;
+  if (envKey.trim().length > 0) {
+    resolved = decodeStrictKey(envKey, "VAULT_ENCRYPTION_KEY");
+  } else if (isProd) {
     throw new Error(
       "FATAL: VAULT_ENCRYPTION_KEY is required in production and must be an exact 32-byte (64 hex or base64) key.",
     );
+  } else {
+    // Non-production deterministic dev key derived strictly outside production
+    resolved = crypto.createHash("sha256").update(devSeed, "utf8").digest();
   }
 
-  // Non-production deterministic dev key derived strictly outside production
-  const devSeed =
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] || "handover-non-prod-dev-vault-key-material";
-  return crypto.createHash("sha256").update(devSeed, "utf8").digest();
+  cachedActiveVault = { cacheKey, buffer: resolved };
+  return resolved;
 }
 
 function resolveKeyForVersion(version?: string): Buffer {

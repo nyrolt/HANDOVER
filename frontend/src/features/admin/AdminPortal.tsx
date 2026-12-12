@@ -249,6 +249,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Filter security audit logs by action"
                 value={actionInput}
                 onChange={(e) => setActionInput(e.target.value)}
                 placeholder="Filter by exact action (e.g. admin.faculty.provisioned)"
@@ -302,8 +303,11 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
         </div>
 
         {logsError && (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs text-rose-700 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div
+            role="alert"
+            className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs text-rose-700 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
             <span>{logsError}</span>
           </div>
         )}
@@ -311,7 +315,11 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
         {/* Audit Logs Table */}
         <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-xs">
           {loadingLogs && auditLogs.length === 0 ? (
-            <div className="p-10 text-center text-xs text-slate-500">
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-10 text-center text-xs text-slate-500"
+            >
               Loading security audit logs...
             </div>
           ) : auditLogs.length === 0 ? (
@@ -435,23 +443,36 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
         </div>
 
         {facultyError && (
-          <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <div
+            role="alert"
+            className="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-700 flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
             <span>{facultyError}</span>
           </div>
         )}
 
         {facultySuccess && (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-800 flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
             <span>{facultySuccess}</span>
           </div>
         )}
 
         <form onSubmit={handleProvision} className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-slate-600">Full Name</label>
+            <label
+              htmlFor="admin-provision-name"
+              className="block text-[11px] font-medium text-slate-700"
+            >
+              Full Name
+            </label>
             <input
+              id="admin-provision-name"
               type="text"
               required
               minLength={2}
@@ -463,10 +484,14 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
           </div>
 
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-slate-600">
+            <label
+              htmlFor="admin-provision-email"
+              className="block text-[11px] font-medium text-slate-700"
+            >
               Institutional Email
             </label>
             <input
+              id="admin-provision-email"
               type="email"
               required
               value={email}
@@ -477,21 +502,34 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
           </div>
 
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-slate-600">Initial Password</label>
+            <label
+              htmlFor="admin-provision-password"
+              className="block text-[11px] font-medium text-slate-700"
+            >
+              Initial Password
+            </label>
             <input
+              id="admin-provision-password"
               type="password"
               required
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Min 8 chars, upper, lower, and number"
+              aria-describedby="admin-password-policy"
               className="w-full h-9 px-3 text-xs bg-slate-50 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:border-slate-400 text-slate-900"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-slate-600">Account Role</label>
+            <label
+              htmlFor="admin-provision-role"
+              className="block text-[11px] font-medium text-slate-700"
+            >
+              Account Role
+            </label>
             <select
+              id="admin-provision-role"
               value={role}
               onChange={(e) => setRole(e.target.value as "teacher" | "admin")}
               className="w-full h-9 px-3 text-xs bg-slate-50 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:border-slate-400 text-slate-900"
@@ -502,7 +540,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
           </div>
 
           <div className="md:col-span-2 flex items-center justify-between pt-1">
-            <p className="text-[11px] text-slate-400">
+            <p id="admin-password-policy" className="text-[11px] text-slate-500">
               Password policy: 8+ characters with at least 1 uppercase letter, 1 lowercase letter,
               and 1 digit.
             </p>

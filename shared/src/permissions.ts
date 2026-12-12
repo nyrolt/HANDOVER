@@ -102,7 +102,11 @@ export function can(
   }
 
   // 2. Admin access is explicitly scoped to their own institution
+  //    (Marketplace remains strictly student-only at both route and service boundaries)
   if (role === "admin") {
+    if (resource === "marketplaceListing") {
+      return false;
+    }
     return Boolean(user.institutionId);
   }
 

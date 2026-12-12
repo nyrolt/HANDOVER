@@ -265,67 +265,50 @@ export class PythonForensicsService {
       return this.createFallbackResult(filename, false, reason);
     }
 
-    const healthController = new AbortController();
-    const healthTimer = setTimeout(() => healthController.abort(), 1500);
+    // Send POST /api/inspect directly without a redundant pre-flight GET /health round-trip
+    const formData = new FormData();
+    formData.append("file", new Blob([new Uint8Array(buffer)]), filename);
+
+    const headers: Record<string, string> = {};
+    const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim();
+    if (internalToken) {
+      headers["X-Teacher-Scan-Token"] = internalToken;
+    }
+
+    const inspectController = new AbortController();
+    const inspectTimer = setTimeout(() => inspectController.abort(), this.getInspectTimeoutMs());
 
     try {
-      const ping = await fetch(`${baseUrl}/health`, {
-        method: "GET",
-        signal: healthController.signal,
-      }).catch(() =>
-        fetch(`${baseUrl}/docs`, {
-          method: "HEAD",
-          signal: healthController.signal,
-        }),
-      );
-      clearTimeout(healthTimer);
-      if (!ping.ok && ping.status !== 404 && ping.status !== 200) return null;
+      const res = await fetch(`${baseUrl}/api/inspect`, {
+        method: "POST",
+        headers,
+        body: formData,
+        signal: inspectController.signal,
+      });
 
-      const formData = new FormData();
-      formData.append("file", new Blob([new Uint8Array(buffer)]), filename);
-
-      const headers: Record<string, string> = {};
-      const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim();
-      if (internalToken) {
-        headers["X-Teacher-Scan-Token"] = internalToken;
-      }
-
-      const inspectController = new AbortController();
-      const inspectTimer = setTimeout(() => inspectController.abort(), this.getInspectTimeoutMs());
-
-      try {
-        const res = await fetch(`${baseUrl}/api/inspect`, {
-          method: "POST",
-          headers,
-          body: formData,
-          signal: inspectController.signal,
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        logger.warn("PythonForensicsService HTTP /api/inspect failed", {
+          statusCode: res.status,
+          detail: errText.slice(0, 200),
         });
-
-        if (!res.ok) {
-          const errText = await res.text().catch(() => "");
-          logger.warn("PythonForensicsService HTTP /api/inspect failed", {
-            statusCode: res.status,
-            detail: errText.slice(0, 200),
-          });
-          if (res.status === 401 || res.status === 403 || res.status === 413) {
-            return this.createFallbackResult(
-              filename,
-              false,
-              `Forensics HTTP service rejected request (${res.status})`,
-            );
-          }
-          return null;
+        if (res.status === 401 || res.status === 403 || res.status === 413) {
+          return this.createFallbackResult(
+            filename,
+            false,
+            `Forensics HTTP service rejected request (${res.status})`,
+          );
         }
-        const parsed = (await res.json()) as Partial<PythonForensicsResult> & {
-          signals?: RawSignal[];
-        };
-        return this.normalizeParsedResult(parsed, filename);
-      } finally {
-        clearTimeout(inspectTimer);
+        return null;
       }
+      const parsed = (await res.json()) as Partial<PythonForensicsResult> & {
+        signals?: RawSignal[];
+      };
+      return this.normalizeParsedResult(parsed, filename);
     } catch {
-      clearTimeout(healthTimer);
       return null;
+    } finally {
+      clearTimeout(inspectTimer);
     }
   }
 

@@ -113,7 +113,6 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
       setProposedProjectTitle("");
       setSelectedPartnerIds([]);
       notifyDataChanged();
-      await loadGroupData();
     } finally {
       setSubmittingProposal(false);
     }

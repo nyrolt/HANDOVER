@@ -43,18 +43,28 @@ export async function getSectionSpreadsheetRows(
   sectionId: string,
   actor: User,
 ): Promise<SpreadsheetRow[]> {
-  const section = await db.assertSectionAccess(sectionId, actor);
-  const [students, marksList, groups] = await Promise.all([
-    db.getStudents(sectionId, actor),
-    db.getMarks(sectionId, actor),
-    db.getProjectGroups(actor, sectionId),
-  ]);
+  const { section, students, marksList, groups } = await db.getSectionSpreadsheetBundle(
+    sectionId,
+    actor,
+  );
+
+  // O(N) Map indexes instead of O(N^2) nested .find()/.some() scans
+  const marksByStudentId = new Map(marksList.map((m) => [m.studentId, m]));
+  const groupById = new Map(groups.map((g) => [g.id, g]));
+  const groupByMemberId = new Map<string, (typeof groups)[number]>();
+  for (const g of groups) {
+    for (const member of g.members) {
+      if (!groupByMemberId.has(member.studentId)) {
+        groupByMemberId.set(member.studentId, g);
+      }
+    }
+  }
 
   return students.map((student) => {
-    const mark = marksList.find((m) => m.studentId === student.id);
-    const group = groups.find(
-      (g) => g.id === student.projectGroupId || g.members.some((m) => m.studentId === student.id),
-    );
+    const mark = marksByStudentId.get(student.id);
+    const group =
+      (student.projectGroupId ? groupById.get(student.projectGroupId) : undefined) ??
+      groupByMemberId.get(student.id);
 
     const internal = mark?.internalMarks ?? 0;
     const lab = mark?.labRecordMarks ?? 0;
@@ -141,12 +151,8 @@ export async function parseAndImportCSV(
     };
   }
 
-  const existingStudents = await db.getStudents(sectionId, actor);
-  const existingRolls = new Set(existingStudents.map((s) => s.rollNumber.toLowerCase()));
-  const existingEmails = new Set(existingStudents.map((s) => s.email.toLowerCase()));
-
-  let addedCount = 0;
   const errors: string[] = [];
+  const validRows: Array<{ rollNumber: string; name: string; email: string }> = [];
 
   const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   for (let idx = 0; idx < dataLines.length; idx++) {
@@ -167,28 +173,13 @@ export async function parseAndImportCSV(
       continue;
     }
 
-    if (existingRolls.has(rollNo.toLowerCase()) || existingEmails.has(email)) {
-      continue;
-    }
-
-    try {
-      await db.addStudent(
-        {
-          rollNumber: rollNo,
-          name,
-          email,
-          sectionId,
-        },
-        actor,
-      );
-      existingRolls.add(rollNo.toLowerCase());
-      existingEmails.add(email);
-      addedCount++;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Import error";
-      errors.push(`Row ${idx + 2}: ${msg}`);
-    }
+    validRows.push({ rollNumber: rollNo, name, email });
   }
 
+  if (validRows.length === 0) {
+    return { addedCount: 0, errors };
+  }
+
+  const { addedCount } = await db.bulkAddStudents(sectionId, validRows, actor);
   return { addedCount, errors };
 }

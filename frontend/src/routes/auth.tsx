@@ -270,17 +270,28 @@ function AuthPage() {
 
             {/* Session Expired Banner */}
             {sessionExpiredMessage && (
-              <div className="bg-amber-50 border border-amber-200/90 rounded-2xl p-3 text-xs text-amber-800 flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                className="bg-amber-50 border border-amber-200/90 rounded-2xl p-3 text-xs text-amber-800 flex items-start gap-2.5"
+              >
+                <AlertCircle
+                  className="w-4 h-4 text-amber-600 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
                 <div className="flex-1 leading-relaxed">{sessionExpiredMessage}</div>
               </div>
             )}
 
             {/* Portal Switcher Pill (Sign-In Only) */}
             {authMode === "signin" ? (
-              <div className="bg-[#EFEFEA] p-1 rounded-full grid grid-cols-3 gap-1 text-xs font-medium">
+              <div
+                role="group"
+                aria-label="Select sign-in portal"
+                className="bg-[#EFEFEA] p-1 rounded-full grid grid-cols-3 gap-1 text-xs font-medium"
+              >
                 <button
                   type="button"
+                  aria-pressed={signInRole === "teacher"}
                   onClick={() => {
                     setSignInRole("teacher");
                     setSignInError(null);
@@ -288,15 +299,16 @@ function AuthPage() {
                   className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all ${
                     signInRole === "teacher"
                       ? "bg-white text-neutral-900 shadow-2xs font-semibold"
-                      : "text-neutral-500 hover:text-neutral-900"
+                      : "text-neutral-600 hover:text-neutral-900"
                   }`}
                 >
-                  <GraduationCap className="w-3.5 h-3.5 text-indigo-600" />
+                  <GraduationCap className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
                   <span>Faculty</span>
                 </button>
 
                 <button
                   type="button"
+                  aria-pressed={signInRole === "student"}
                   onClick={() => {
                     setSignInRole("student");
                     setSignInError(null);
@@ -304,18 +316,18 @@ function AuthPage() {
                   className={`py-2 rounded-full flex items-center justify-center gap-1.5 transition-all ${
                     signInRole === "student"
                       ? "bg-white text-neutral-900 shadow-2xs font-semibold"
-                      : "text-neutral-500 hover:text-neutral-900"
+                      : "text-neutral-600 hover:text-neutral-900"
                   }`}
                 >
-                  <Users className="w-3.5 h-3.5 text-emerald-600" />
+                  <Users className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                   <span>Student</span>
                 </button>
 
                 <Link
                   to="/admin"
-                  className="py-2 rounded-full flex items-center justify-center gap-1.5 transition-all text-neutral-500 hover:text-neutral-900"
+                  className="py-2 rounded-full flex items-center justify-center gap-1.5 transition-all text-neutral-600 hover:text-neutral-900"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
                   <span>Admin</span>
                 </Link>
               </div>
@@ -332,21 +344,31 @@ function AuthPage() {
 
             {/* Error & Verification Feedback */}
             {signInError && (
-              <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-3 text-xs text-rose-700 flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                className="bg-rose-50 border border-rose-200/80 rounded-2xl p-3 text-xs text-rose-700 flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="flex-1 leading-relaxed">{signInError}</div>
               </div>
             )}
 
             {signUpError && (
-              <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-3 text-xs text-rose-700 flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                className="bg-rose-50 border border-rose-200/80 rounded-2xl p-3 text-xs text-rose-700 flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                 <div className="flex-1 leading-relaxed">{signUpError}</div>
               </div>
             )}
 
             {verificationMessage && (
-              <div className="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-800 space-y-2">
+              <div
+                role="status"
+                aria-live="polite"
+                className="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-800 space-y-2"
+              >
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span className="leading-relaxed">{verificationMessage}</span>
@@ -370,11 +392,15 @@ function AuthPage() {
             {authMode === "signin" && (
               <form onSubmit={handleSignInSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                  <label
+                    htmlFor="auth-signin-email"
+                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                  >
                     INSTITUTIONAL EMAIL
                   </label>
                   <div className="relative">
                     <input
+                      id="auth-signin-email"
                       type="email"
                       value={signInEmail}
                       onChange={(e) => setSignInEmail(e.target.value)}
@@ -385,25 +411,34 @@ function AuthPage() {
                       }
                       autoComplete="email"
                       required
-                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-11 px-4 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all shadow-inner/10"
+                      aria-invalid={Boolean(signInError)}
+                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all shadow-inner/10"
                     />
-                    <Mail className="w-4 h-4 text-neutral-400 absolute right-3.5 top-3.5 pointer-events-none" />
+                    <Mail
+                      className="w-4 h-4 text-neutral-400 absolute right-3.5 top-3.5 pointer-events-none"
+                      aria-hidden="true"
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                  <label
+                    htmlFor="auth-signin-password"
+                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                  >
                     PASSWORD
                   </label>
                   <div className="relative">
                     <input
+                      id="auth-signin-password"
                       type={showPassword ? "text" : "password"}
                       value={signInPassword}
                       onChange={(e) => setSignInPassword(e.target.value)}
                       placeholder="••••••••••••"
                       autoComplete="current-password"
                       required
-                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-11 px-4 pr-10 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all shadow-inner/10"
+                      aria-invalid={Boolean(signInError)}
+                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 pr-10 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all shadow-inner/10"
                     />
                     <button
                       type="button"
@@ -442,119 +477,156 @@ function AuthPage() {
             {authMode === "signup" && (
               <form onSubmit={handleSignUpSubmit} className="space-y-3.5">
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                  <label
+                    htmlFor="auth-signup-name"
+                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                  >
                     FULL NAME
                   </label>
                   <div className="relative">
                     <input
+                      id="auth-signup-name"
                       type="text"
                       value={signUpName}
                       onChange={(e) => setSignUpName(e.target.value)}
                       placeholder="Full legal name"
                       autoComplete="name"
                       required
-                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-10 px-4 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all"
+                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-10 px-4 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all"
                     />
-                    <UserIcon className="w-4 h-4 text-neutral-400 absolute right-3.5 top-3 pointer-events-none" />
+                    <UserIcon
+                      className="w-4 h-4 text-neutral-400 absolute right-3.5 top-3 pointer-events-none"
+                      aria-hidden="true"
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                  <label
+                    htmlFor="auth-signup-email"
+                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                  >
                     INSTITUTIONAL EMAIL
                   </label>
                   <div className="relative">
                     <input
+                      id="auth-signup-email"
                       type="email"
                       value={signUpEmail}
                       onChange={(e) => setSignUpEmail(e.target.value)}
                       placeholder="student@institution.edu"
                       autoComplete="email"
                       required
-                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-10 px-4 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all"
+                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-10 px-4 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all"
                     />
-                    <Mail className="w-4 h-4 text-neutral-400 absolute right-3.5 top-3 pointer-events-none" />
+                    <Mail
+                      className="w-4 h-4 text-neutral-400 absolute right-3.5 top-3 pointer-events-none"
+                      aria-hidden="true"
+                    />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                    <label
+                      htmlFor="auth-signup-roll"
+                      className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                    >
                       ROLL NUMBER (OPTIONAL)
                     </label>
                     <div className="relative">
                       <input
+                        id="auth-signup-roll"
                         type="text"
                         value={signUpRoll}
                         onChange={(e) => setSignUpRoll(e.target.value)}
                         placeholder="2026-CS-001"
-                        className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-10 px-3.5 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all font-mono"
+                        className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-10 px-3.5 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all font-mono"
                       />
-                      <Hash className="w-3.5 h-3.5 text-neutral-400 absolute right-3 top-3.5 pointer-events-none" />
+                      <Hash
+                        className="w-3.5 h-3.5 text-neutral-400 absolute right-3 top-3.5 pointer-events-none"
+                        aria-hidden="true"
+                      />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                    <label
+                      htmlFor="auth-signup-section"
+                      className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                    >
                       SECTION ID (OPTIONAL)
                     </label>
                     <input
+                      id="auth-signup-section"
                       type="text"
                       value={signUpSectionCode}
                       onChange={(e) => setSignUpSectionCode(e.target.value)}
                       placeholder="Provided by faculty"
-                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-10 px-3.5 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all font-mono"
+                      className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-10 px-3.5 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                    <label
+                      htmlFor="auth-signup-password"
+                      className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                    >
                       PASSWORD
                     </label>
                     <div className="relative">
                       <input
+                        id="auth-signup-password"
                         type={showPassword ? "text" : "password"}
                         value={signUpPassword}
                         onChange={(e) => setSignUpPassword(e.target.value)}
                         placeholder="Min 8 chars"
                         autoComplete="new-password"
                         required
-                        className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-10 px-3 pr-8 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all"
+                        className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-10 px-3 pr-8 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all"
                       />
                       <button
                         type="button"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-2.5 top-3 text-neutral-400 hover:text-neutral-700 transition-colors"
+                        className="absolute right-2.5 top-3 text-neutral-500 hover:text-neutral-800 transition-colors"
                       >
                         {showPassword ? (
-                          <EyeOff className="w-3.5 h-3.5" />
+                          <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                         ) : (
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                       </button>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[11px] font-mono tracking-wider text-neutral-500 uppercase font-semibold">
+                    <label
+                      htmlFor="auth-signup-confirm"
+                      className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                    >
                       CONFIRM
                     </label>
                     <div className="relative">
                       <input
+                        id="auth-signup-confirm"
                         type={showConfirmPassword ? "text" : "password"}
                         value={signUpConfirmPassword}
                         onChange={(e) => setSignUpConfirmPassword(e.target.value)}
                         placeholder="Repeat password"
                         autoComplete="new-password"
                         required
-                        className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-400 text-xs h-10 px-3 pr-8 rounded-xl border border-transparent focus:border-neutral-300 focus:outline-none transition-all"
+                        className="w-full bg-[#EFEFEA] hover:bg-[#EAEAE5] focus:bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-10 px-3 pr-8 rounded-xl border border-transparent focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 transition-all"
                       />
                       <button
                         type="button"
+                        aria-label={
+                          showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+                        }
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-2.5 top-3 text-neutral-400 hover:text-neutral-700 transition-colors"
+                        className="absolute right-2.5 top-3 text-neutral-500 hover:text-neutral-800 transition-colors"
                       >
                         {showConfirmPassword ? (
                           <EyeOff className="w-3.5 h-3.5" />

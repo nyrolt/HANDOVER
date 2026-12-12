@@ -13,6 +13,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { submissionsApi, SubmissionDetailsResponse } from "@/services/submissionsApi";
 import { PreflightScanControl } from "@/components/common/PreflightScanControl";
 import type { Assignment, Student } from "@/types";
@@ -53,8 +54,6 @@ export function StudentSubmissionModal({
     convertedBase64: string;
     extractedText: string;
   } | null>(null);
-
-  if (!isOpen) return null;
 
   const handleFileChange = (file: File) => {
     setErrorMsg(null);
@@ -184,8 +183,8 @@ export function StudentSubmissionModal({
   })();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900">
+    <Dialog open={isOpen} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
+      <DialogContent className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
         {/* Header */}
         <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/50">
           <div>
@@ -203,22 +202,24 @@ export function StudentSubmissionModal({
                 {isPastDeadline ? "Past Deadline (Late Mode)" : "Active Submissions Open"}
               </span>
             </div>
-            <h2 className="text-xl font-serif font-semibold text-slate-900 mt-2">
+            <DialogTitle className="text-xl font-serif font-semibold text-slate-900 mt-2">
               {assignment.title}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 mt-0.5">
               Due Date: <span className="font-semibold text-slate-700">{assignment.deadline}</span>
               {" · "}Max Size: <span className="font-semibold text-slate-700">25 MB</span>
               {" · "}Formats:{" "}
               <span className="font-mono text-slate-700">PDF, DOCX, TXT, PNG, JPG</span>
-            </p>
+            </DialogDescription>
           </div>
 
           <button
+            type="button"
+            aria-label="Close submission dialog"
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -518,7 +519,7 @@ export function StudentSubmissionModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

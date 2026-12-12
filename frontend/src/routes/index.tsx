@@ -1374,18 +1374,25 @@ function IndexPage() {
               >
                 <button
                   type="button"
+                  aria-expanded={activeFaq === idx}
+                  aria-controls={`faq-panel-${idx}`}
                   onClick={() => setActiveFaq(activeFaq === idx ? null : idx)}
                   className="w-full text-left px-5 py-4 font-semibold text-slate-900 text-xs sm:text-sm flex items-center justify-between gap-3 hover:text-slate-700 transition-colors"
                 >
                   <span>{faq.q}</span>
                   <ChevronDown
+                    aria-hidden="true"
                     className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
                       activeFaq === idx ? "rotate-180" : ""
                     }`}
                   />
                 </button>
                 {activeFaq === idx && (
-                  <div className="px-5 pb-5 text-xs text-slate-500 leading-relaxed border-t border-slate-100 pt-3.5">
+                  <div
+                    id={`faq-panel-${idx}`}
+                    role="region"
+                    className="px-5 pb-5 text-xs text-slate-600 leading-relaxed border-t border-slate-100 pt-3.5"
+                  >
                     {faq.a}
                   </div>
                 )}

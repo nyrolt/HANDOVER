@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   submissionsApi,
   SubmissionDetailsResponse,
@@ -215,8 +216,6 @@ export function SubmissionsBulkVerificationModal({
     return () => clearInterval(timer);
   }, [isVerifying, activeBatchId, loadSubmissions]);
 
-  if (!isOpen) return null;
-
   // Filtered list
   const filteredSubmissions = submissions.filter((s) => {
     if (activeFilter === "verified" && s.status !== "Verified") return false;
@@ -330,8 +329,8 @@ export function SubmissionsBulkVerificationModal({
   ).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900">
+    <Dialog open={isOpen} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
+      <DialogContent className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
         {/* Header */}
         <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-slate-50/70">
           <div>
@@ -343,8 +342,12 @@ export function SubmissionsBulkVerificationModal({
                 {totalCount} Total Submissions
               </span>
             </div>
-            <h2 className="text-xl font-serif font-semibold text-slate-900 mt-2">{contextTitle}</h2>
-            <p className="text-xs text-slate-500 mt-0.5">{contextSubtitle}</p>
+            <DialogTitle className="text-xl font-serif font-semibold text-slate-900 mt-2">
+              {contextTitle}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 mt-0.5">
+              {contextSubtitle}
+            </DialogDescription>
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
@@ -355,29 +358,34 @@ export function SubmissionsBulkVerificationModal({
             >
               {isVerifying ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin mr-1" aria-hidden="true" />
                   <span>Verifying Batch...</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5 mr-1" />
+                  <Play className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                   <span>Scan Selected ({selectedSubIds.length})</span>
                 </>
               )}
             </Button>
 
             <button
+              type="button"
+              aria-label="Close verification dialog"
               onClick={onClose}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Inline Action Error Banner */}
         {actionError && (
-          <div className="mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2">
+          <div
+            role="alert"
+            className="mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center justify-between gap-2"
+          >
             <span className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{actionError}</span>
@@ -1218,7 +1226,7 @@ export function SubmissionsBulkVerificationModal({
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

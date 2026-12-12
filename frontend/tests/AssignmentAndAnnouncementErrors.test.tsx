@@ -10,6 +10,17 @@ vi.mock("@/services/academicApi", () => ({
   academicApi: {
     getSections: vi.fn(),
     getSectionStudents: vi.fn(),
+    getTeacherDashboardStats: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        totalSections: 1,
+        totalStudents: 0,
+        activeAssignments: 1,
+        projectGroups: 0,
+        pendingApprovals: 0,
+        sectionStudentCounts: { "sec-1": 0 },
+      },
+    }),
     getTeacherAssignments: vi.fn(),
     deleteAssignment: vi.fn(),
     getTeacherAnnouncements: vi.fn(),

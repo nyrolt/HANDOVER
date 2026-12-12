@@ -1,0 +1,1136 @@
+openapi: 3.1.0
+info:
+  title: Handover Academic OS API
+  version: 2.1.0
+  description: >
+    Complete REST API specification for Handover — multi-tenant College Teacher,
+    Student & Institution Admin Management System. All authenticated endpoints use
+    HttpOnly session cookies (`handover_session`) and enforce double-submit CSRF
+    protection (`X-CSRF-Token`) on state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`).
+servers:
+  - url: http://127.0.0.1:5000
+    description: Local Express API server
+  - url: http://127.0.0.1:8080
+    description: Local NGINX load-balanced gateway
+tags:
+  - name: Health
+    description: Process liveness, system health, and dependency readiness probes
+  - name: Auth
+    description: CSRF bootstrap, registration, session login, and logout hygiene
+  - name: Admin
+    description: Institution administrator faculty provisioning and security audit logs
+  - name: Teacher
+    description: Faculty sections, roster sync, students, assignments, projects, announcements, and activity
+  - name: Marks
+    description: Continuous academic evaluation gradebook (0-20 clamped)
+  - name: Student
+    description: Read-only student academic portal and project group proposals
+  - name: Submissions
+    description: Student coursework uploads, conversion, preflight forensics, faculty review, and downloads
+  - name: Verification
+    description: Bulk verification queue and marks reconciliation workflows
+  - name: Notifications
+    description: User-scoped academic and verification notifications
+  - name: Marketplace
+    description: Strictly student-only campus marketplace (hidden from teachers and admins)
+  - name: Scanner
+    description: Subject-isolated AES-256-GCM encrypted AI document scanner
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: handover_session
+      description: HttpOnly, SameSite-configured session token cookie
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Double-submit CSRF token issued by GET /api/auth/csrf
+
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    OffsetParam:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+  schemas:
+    ApiError:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          const: false
+        error:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    PaginationMeta:
+      type: object
+      required: [limit, offset, count]
+      properties:
+        limit:
+          type: integer
+        offset:
+          type: integer
+        count:
+          type: integer
+        total:
+          type: integer
+        hasMore:
+          type: boolean
+    User:
+      type: object
+      required: [id, institutionId, email, name, role]
+      properties:
+        id: { type: string }
+        institutionId: { type: string }
+        email: { type: string, format: email }
+        name: { type: string }
+        role: { type: string, enum: [admin, teacher, student] }
+        emailVerifiedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    Section:
+      type: object
+      properties:
+        id: { type: string }
+        institutionId: { type: string }
+        sectionName: { type: string }
+        courseName: { type: string }
+        academicYear: { type: string }
+        teacherId: { type: string }
+    StudentMarks:
+      type: object
+      properties:
+        studentId: { type: string }
+        internalMarks: { type: number, minimum: 0, maximum: 20 }
+        labRecordMarks: { type: number, minimum: 0, maximum: 20 }
+        practicalMarks: { type: number, minimum: 0, maximum: 20 }
+        projectMarks: { type: number, minimum: 0, maximum: 20 }
+        assignmentMarks: { type: number, minimum: 0, maximum: 20 }
+        total: { type: number, minimum: 0, maximum: 80 }
+    SubmissionSummary:
+      type: object
+      description: Internal storage_path and stored_filename are strictly omitted from all responses.
+      properties:
+        id: { type: string }
+        assignment_id: { type: string }
+        student_id: { type: string }
+        status: { type: string }
+        verification_status: { type: string }
+        graded_marks: { type: ["number", "null"], minimum: 0, maximum: 20 }
+        graded_at: { type: ["string", "null"], format: date-time }
+    GenericSuccess:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean, const: true }
+        data: {}
+        pagination:
+          $ref: "#/components/schemas/PaginationMeta"
+
+  responses:
+    BadRequest:
+      description: Validation or schema error (Zod boundary)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Unauthorized:
+      description: Missing, expired, or blacklisted session
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    Forbidden:
+      description: RBAC, tenant isolation, or CSRF policy violation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    NotFound:
+      description: Resource not found or inaccessible in tenant scope
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    TooManyRequests:
+      description: Persistent rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
+paths:
+  /api/live:
+    get:
+      tags: [Health]
+      summary: Process liveness probe (zero DB dependency)
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: alive }
+                  uptimeSeconds: { type: number }
+                  timestamp: { type: string, format: date-time }
+
+  /api/health:
+    get:
+      tags: [Health]
+      summary: General API health status
+      responses:
+        "200":
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string }
+
+  /api/ready:
+    get:
+      tags: [Health]
+      summary: Dependency readiness probe (verifies Postgres connectivity)
+      responses:
+        "200":
+          description: All dependencies ready
+        "503":
+          description: Database unreachable or shutting down
+
+  /api/auth/csrf:
+    get:
+      tags: [Auth]
+      summary: Issue double-submit CSRF cookie and header token
+      responses:
+        "200":
+          description: CSRF token issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericSuccess"
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Public student self-registration (requires email verification)
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                rollNumber: { type: string }
+                sectionId: { type: string }
+      responses:
+        "201": { description: Student registration accepted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user and issue HttpOnly session cookie (strict 3/day lockout on failed attempts)
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                role: { type: string, enum: [admin, teacher, student] }
+      responses:
+        "200": { description: Authenticated successfully }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke active session token into token_blacklist and clear cookies
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Logged out }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: Revoke all sessions for the authenticated user
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: All sessions revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Return current authenticated user profile and linked student enrollment if applicable
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Active user profile }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/admin/faculty:
+    get:
+      tags: [Admin]
+      summary: List institution faculty and administrator accounts (paginated)
+      x-roles: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200": { description: Faculty directory }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Admin]
+      summary: Provision a verified teacher or institution admin account
+      x-roles: [admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                role: { type: string, enum: [teacher, admin], default: teacher }
+      responses:
+        "201": { description: Account provisioned }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: Query immutable institution security audit logs
+      x-roles: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+        - name: action
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: Paginated audit log records }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/teacher/dashboard:
+    get:
+      tags: [Teacher]
+      summary: Aggregated faculty KPI metrics and per-section student counts
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Dashboard summary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/teacher/activity:
+    get:
+      tags: [Teacher]
+      summary: Recent institution/actor academic activity feed
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200": { description: Activity log entries }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/teacher/sections:
+    get:
+      tags: [Teacher]
+      summary: List sections owned by the faculty member (paginated)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200": { description: Sections list }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Teacher]
+      summary: Create a new class section
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Section created }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/teacher/sections/{sectionId}:
+    put:
+      tags: [Teacher]
+      summary: Update section metadata
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Section updated }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Teacher]
+      summary: Soft-delete a section and cascade-archive its scoped records
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Section deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/teacher/sections/{sectionId}/students:
+    get:
+      tags: [Teacher]
+      summary: Retrieve spreadsheet rows (students + marks + groups) for a section
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200": { description: Paginated section spreadsheet rows }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/teacher/sections/{sectionId}/enroll-user:
+    post:
+      tags: [Teacher]
+      summary: Enroll an existing registered student user into a section
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Student enrolled }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/teacher/registered-students:
+    get:
+      tags: [Teacher]
+      summary: List signed-up student accounts available for roster synchronization
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200": { description: Registered students }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/teacher/students:
+    post:
+      tags: [Teacher]
+      summary: Manually add a student to a section and initialize marks record
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Student added }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Duplicate roll number }
+
+  /api/teacher/students/{studentId}:
+    put:
+      tags: [Teacher]
+      summary: Update student profile fields in roster
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Student updated }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Teacher]
+      summary: Soft-delete student enrollment and scrub from section project groups
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Student removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/teacher/students/import/{sectionId}:
+    post:
+      tags: [Teacher]
+      summary: Batch-import up to 500 students from CSV in a single transaction
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: CSV import result }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/teacher/marks/export/{sectionId}:
+    get:
+      tags: [Teacher]
+      summary: Export formula-safe UTF-8 CSV marksheet for a section
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: CSV file stream
+          content:
+            text/csv:
+              schema: { type: string }
+
+  /api/teacher/assignments:
+    get:
+      tags: [Teacher]
+      summary: List assignments across faculty sections (paginated)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200": { description: Assignments list }
+    post:
+      tags: [Teacher]
+      summary: Create an assignment for a section
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Assignment created }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/teacher/assignments/{assignmentId}:
+    put:
+      tags: [Teacher]
+      summary: Update assignment metadata or status
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Assignment updated }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Teacher]
+      summary: Soft-delete assignment
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Assignment deleted }
+
+  /api/teacher/projects/groups:
+    get:
+      tags: [Teacher]
+      summary: List project groups across faculty sections (paginated)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Project groups }
+    post:
+      tags: [Teacher]
+      summary: Create a project group and assign student members
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Project group created }
+
+  /api/teacher/projects/groups/{groupId}:
+    put:
+      tags: [Teacher]
+      summary: Update project group details and marks
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Project group updated }
+    delete:
+      tags: [Teacher]
+      summary: Soft-delete project group and unassign members
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Project group deleted }
+
+  /api/teacher/projects/groups/{groupId}/status:
+    patch:
+      tags: [Teacher]
+      summary: Update project group lifecycle status
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Status updated }
+
+  /api/teacher/projects/groups/{groupId}/members:
+    post:
+      tags: [Teacher]
+      summary: Add a section student to a project group
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Member added }
+
+  /api/teacher/projects/groups/{groupId}/members/{studentId}:
+    delete:
+      tags: [Teacher]
+      summary: Remove a student from a project group
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Member removed }
+
+  /api/teacher/projects/requests:
+    get:
+      tags: [Teacher]
+      summary: List student group project proposals (paginated)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Group proposals }
+
+  /api/teacher/projects/requests/{requestId}:
+    patch:
+      tags: [Teacher]
+      summary: Approve or reject a student project group proposal
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Proposal reviewed }
+
+  /api/teacher/announcements:
+    get:
+      tags: [Teacher]
+      summary: List section announcements (paginated)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Announcements list }
+    post:
+      tags: [Teacher]
+      summary: Broadcast an announcement to a section
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Announcement created }
+
+  /api/teacher/announcements/{announcementId}:
+    delete:
+      tags: [Teacher]
+      summary: Soft-delete an announcement
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Announcement deleted }
+
+  /api/marks/section/{sectionId}:
+    get:
+      tags: [Marks]
+      summary: List marks rows for a section (paginated)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Section marks }
+
+  /api/marks/update:
+    put:
+      tags: [Marks]
+      summary: Update marks for a single student (strictly bounded [0, 20])
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Marks saved }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/marks/bulk:
+    post:
+      tags: [Marks]
+      summary: Atomically batch-update marks for multiple students in one transaction
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Bulk marks saved }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/student/dashboard:
+    get:
+      tags: [Student]
+      summary: Student read-only academic summary
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Student dashboard payload }
+
+  /api/student/assignments:
+    get:
+      tags: [Student]
+      summary: List assignments for the student's enrolled section (paginated)
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Section assignments }
+
+  /api/student/marks:
+    get:
+      tags: [Student]
+      summary: Retrieve student's verified read-only marksheet
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Student marks }
+
+  /api/student/project-group:
+    get:
+      tags: [Student]
+      summary: Retrieve student's project group, section groups, pending request, and unassigned classmates
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Project group state }
+
+  /api/student/propose-group:
+    post:
+      tags: [Student]
+      summary: Submit a collaborative project group proposal for faculty approval
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Proposal submitted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/student/announcements:
+    get:
+      tags: [Student]
+      summary: List section announcements for the enrolled student (paginated)
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Section announcements }
+
+  /api/submissions:
+    get:
+      tags: [Submissions]
+      summary: List scoped assignment submissions (students see own only; internal storage paths stripped)
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LimitParam"
+        - $ref: "#/components/parameters/OffsetParam"
+      responses:
+        "200": { description: Paginated submissions }
+    post:
+      tags: [Submissions]
+      summary: Upload a student assignment submission (magic-byte & ZIP-bomb checked, max 25 MB)
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Submission accepted and stored }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/submissions/{id}:
+    get:
+      tags: [Submissions]
+      summary: Retrieve submission details and associated file metadata (internal paths omitted)
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Submission details }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/submissions/files/{id}/download:
+    get:
+      tags: [Submissions]
+      summary: Ownership-checked binary download or short-lived signed URL redirect for a submission file
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: File binary stream }
+        "302": { description: Short-lived Supabase signed URL redirect }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/submissions/convert:
+    post:
+      tags: [Submissions]
+      summary: Convert DOCX/TXT/image upload to PDF (ZIP-bomb & magic-byte validated)
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Converted PDF payload }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/submissions/preflight-scan:
+    post:
+      tags: [Submissions]
+      summary: Preliminary document check (students receive sanitized summary only)
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Preflight check result }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/v1/submissions/preflight-scan:
+    post:
+      tags: [Submissions]
+      summary: Versioned alias for preflight document check
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Preflight check result }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/submissions/{id}/review:
+    post:
+      tags: [Submissions]
+      summary: Record faculty review decision, notes, and optional per-submission gradedMarks [0, 20]
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Review recorded }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/submissions/{id}/forensics:
+    post:
+      tags: [Submissions]
+      summary: Run deep Python forensics analysis on a submission (faculty/admin only)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Forensics report }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/verification/bulk:
+    post:
+      tags: [Verification]
+      summary: Enqueue a batch of submissions for asynchronous verification
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Batch enqueued }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/verification/queue:
+    get:
+      tags: [Verification]
+      summary: Poll batch verification progress
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Queue progress metrics }
+
+  /api/marks/reconciliation/run:
+    post:
+      tags: [Verification]
+      summary: Run marks reconciliation scan for verified ungraded submissions
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Reconciliation summary }
+
+  /api/marks/reconciliation/alerts:
+    get:
+      tags: [Verification]
+      summary: List active marks reconciliation alerts (paginated)
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Active alerts }
+
+  /api/marks/reconciliation/alerts/{id}/resolve:
+    post:
+      tags: [Verification]
+      summary: Resolve or dismiss a reconciliation alert
+      x-roles: [teacher, admin]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Alert updated }
+
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      summary: List authenticated user's notifications (paginated, tenant-scoped)
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: User notifications }
+
+  /api/notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark a single owned notification as read
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Notification marked read }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all of the authenticated user's notifications as read
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: All notifications marked read }
+
+  /api/student/marketplace:
+    get:
+      tags: [Marketplace]
+      summary: List institution student marketplace listings (paginated; teachers strictly forbidden)
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Marketplace listings }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Marketplace]
+      summary: Create a FOR_SALE, FOR_RENT, or WANTED marketplace listing
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Listing created }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/student/marketplace/{id}:
+    patch:
+      tags: [Marketplace]
+      summary: Update status/fields on seller's own marketplace listing
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Listing updated }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Marketplace]
+      summary: Soft-delete seller's own marketplace listing
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Listing deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/student/marketplace/{id}/inquire:
+    post:
+      tags: [Marketplace]
+      summary: Send a buyer inquiry on another student's active listing
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Inquiry recorded }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/student/marketplace/{id}/inquiries:
+    get:
+      tags: [Marketplace]
+      summary: List buyer inquiries for seller's own listing (paginated)
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Listing inquiries }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/student/marketplace/{id}/image:
+    get:
+      tags: [Marketplace]
+      summary: Retrieve verified product photo for a student marketplace listing
+      x-roles: [student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Image binary stream }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/scanner/subjects:
+    get:
+      tags: [Scanner]
+      summary: List authenticated user's isolated document scanner subjects
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: User scanner subjects }
+    post:
+      tags: [Scanner]
+      summary: Create an isolated subject workspace for document scanning
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Subject created }
+
+  /api/scanner/subjects/{subjectId}/documents:
+    get:
+      tags: [Scanner]
+      summary: List decrypted previews of documents strictly owned within a subject
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Subject documents }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/scanner/subjects/{subjectId}/scan:
+    post:
+      tags: [Scanner]
+      summary: Scan, inspect, summarize, and AES-256-GCM encrypt a document into an isolated subject
+      x-roles: [admin, teacher, student]
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201": { description: Document scanned and encrypted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }

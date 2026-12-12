@@ -171,7 +171,6 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
       setImageFilename(undefined);
       setShowForm(false);
       notifyDataChanged();
-      await fetchListings();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create listing");
     } finally {
@@ -187,7 +186,6 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
       return;
     }
     notifyDataChanged();
-    await fetchListings();
   };
 
   const handleDelete = async (id: string) => {
@@ -199,7 +197,6 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
     }
     setConfirmDeleteId(null);
     notifyDataChanged();
-    await fetchListings();
   };
 
   const handleInquire = async (e: React.FormEvent, id: string) => {
@@ -246,8 +243,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
         <form onSubmit={handleCreate} className="rounded-lg border bg-card p-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium mb-1">Type</label>
+              <label htmlFor="mkt-listing-type" className="block text-xs font-medium mb-1">
+                Type
+              </label>
               <select
+                id="mkt-listing-type"
                 value={listingType}
                 onChange={(e) =>
                   setListingType(e.target.value as "FOR_SALE" | "FOR_RENT" | "WANTED")
@@ -260,8 +260,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Category</label>
+              <label htmlFor="mkt-listing-category" className="block text-xs font-medium mb-1">
+                Category
+              </label>
               <select
+                id="mkt-listing-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -275,8 +278,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Price (INR)</label>
+              <label htmlFor="mkt-listing-price" className="block text-xs font-medium mb-1">
+                Price (INR)
+              </label>
               <input
+                id="mkt-listing-price"
                 type="number"
                 min="0"
                 step="0.01"
@@ -290,8 +296,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium mb-1">Title</label>
+              <label htmlFor="mkt-listing-title" className="block text-xs font-medium mb-1">
+                Title
+              </label>
               <input
+                id="mkt-listing-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -302,8 +311,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Condition</label>
+              <label htmlFor="mkt-listing-condition" className="block text-xs font-medium mb-1">
+                Condition
+              </label>
               <select
+                id="mkt-listing-condition"
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -316,8 +328,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium mb-1">Description</label>
+            <label htmlFor="mkt-listing-description" className="block text-xs font-medium mb-1">
+              Description
+            </label>
             <textarea
+              id="mkt-listing-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
@@ -328,10 +343,11 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium mb-1">
+            <label htmlFor="mkt-listing-photo" className="block text-xs font-medium mb-1">
               Product Photo (Optional, PNG/JPEG, max 5 MB)
             </label>
             <input
+              id="mkt-listing-photo"
               type="file"
               accept="image/png,image/jpeg"
               onChange={handleImageChange}
@@ -385,6 +401,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
             onKeyDown={(e) => {
               if (e.key === "Enter") void fetchListings();
             }}
+            aria-label="Search marketplace listings"
             placeholder="Search listings..."
             className="w-full rounded-md border bg-background pl-9 pr-3 py-1.5 text-sm"
           />

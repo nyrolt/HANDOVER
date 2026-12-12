@@ -1,31 +1,89 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, Suspense, lazy } from "react";
 import { Sidebar, type TeacherTab, type StudentTab, type AdminTab } from "./Sidebar";
 import { Header } from "./Header";
 import { useAuth } from "@/services/auth";
 import { academicApi, subscribeData } from "@/services/academicApi";
 import { AddStudentModal } from "@/components/common/AddStudentModal";
 
-// Admin Views
-import { AdminPortal } from "@/features/admin/AdminPortal";
+// Lazy-loaded role & feature views for optimal route/tab code splitting
+const AdminPortal = lazy(() =>
+  import("@/features/admin/AdminPortal").then((m) => ({ default: m.AdminPortal })),
+);
 
 // Teacher Views
-import { TeacherOverview } from "@/features/dashboard/TeacherOverview";
-import { StudentSpreadsheet } from "@/features/roster/StudentSpreadsheet";
-import { SectionManager } from "@/features/roster/SectionManager";
-import { MarksManager } from "@/features/marks/MarksManager";
-import { GroupProjectsManager } from "@/features/projects/GroupProjectsManager";
-import { AssignmentManager } from "@/features/submissions/AssignmentManager";
-import { TeacherReports } from "@/features/marks/TeacherReports";
-import { TeacherAnnouncements } from "@/features/announcements/TeacherAnnouncements";
+const TeacherOverview = lazy(() =>
+  import("@/features/dashboard/TeacherOverview").then((m) => ({ default: m.TeacherOverview })),
+);
+const StudentSpreadsheet = lazy(() =>
+  import("@/features/roster/StudentSpreadsheet").then((m) => ({ default: m.StudentSpreadsheet })),
+);
+const SectionManager = lazy(() =>
+  import("@/features/roster/SectionManager").then((m) => ({ default: m.SectionManager })),
+);
+const MarksManager = lazy(() =>
+  import("@/features/marks/MarksManager").then((m) => ({ default: m.MarksManager })),
+);
+const GroupProjectsManager = lazy(() =>
+  import("@/features/projects/GroupProjectsManager").then((m) => ({
+    default: m.GroupProjectsManager,
+  })),
+);
+const AssignmentManager = lazy(() =>
+  import("@/features/submissions/AssignmentManager").then((m) => ({
+    default: m.AssignmentManager,
+  })),
+);
+const TeacherReports = lazy(() =>
+  import("@/features/marks/TeacherReports").then((m) => ({ default: m.TeacherReports })),
+);
+const TeacherAnnouncements = lazy(() =>
+  import("@/features/announcements/TeacherAnnouncements").then((m) => ({
+    default: m.TeacherAnnouncements,
+  })),
+);
 
 // Student Views
-import { StudentOverview } from "@/features/dashboard/StudentOverview";
-import { StudentAssignments } from "@/features/submissions/StudentAssignments";
-import { StudentGroupProject } from "@/features/projects/StudentGroupProject";
-import { StudentMarks } from "@/features/marks/StudentMarks";
-import { StudentAnnouncements } from "@/features/announcements/StudentAnnouncements";
-import { StudentProfile } from "@/features/profile/StudentProfile";
-import { StudentMarketplace } from "@/features/marketplace/StudentMarketplace";
+const StudentOverview = lazy(() =>
+  import("@/features/dashboard/StudentOverview").then((m) => ({ default: m.StudentOverview })),
+);
+const StudentAssignments = lazy(() =>
+  import("@/features/submissions/StudentAssignments").then((m) => ({
+    default: m.StudentAssignments,
+  })),
+);
+const StudentGroupProject = lazy(() =>
+  import("@/features/projects/StudentGroupProject").then((m) => ({
+    default: m.StudentGroupProject,
+  })),
+);
+const StudentMarks = lazy(() =>
+  import("@/features/marks/StudentMarks").then((m) => ({ default: m.StudentMarks })),
+);
+const StudentAnnouncements = lazy(() =>
+  import("@/features/announcements/StudentAnnouncements").then((m) => ({
+    default: m.StudentAnnouncements,
+  })),
+);
+const StudentProfile = lazy(() =>
+  import("@/features/profile/StudentProfile").then((m) => ({ default: m.StudentProfile })),
+);
+const StudentMarketplace = lazy(() =>
+  import("@/features/marketplace/StudentMarketplace").then((m) => ({
+    default: m.StudentMarketplace,
+  })),
+);
+
+function WorkspaceFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-600"
+    >
+      Loading workspace module...
+    </div>
+  );
+}
 
 export function AppLayout() {
   const { user, isTeacher, isStudent, isAdmin, studentProfile } = useAuth();
@@ -150,6 +208,12 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col font-sans">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-slate-900 focus:text-white focus:rounded-lg focus:text-xs focus:font-semibold"
+      >
+        Skip to main content
+      </a>
       {/* Top Header */}
       <Header
         currentTitle={pageTitle}
@@ -178,95 +242,103 @@ export function AppLayout() {
         />
 
         {/* Dynamic Content Pane */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 min-w-0 max-w-7xl mx-auto w-full space-y-6">
-          {isAdmin ? (
-            <AdminPortal activeTab={adminTab} />
-          ) : isTeacher ? (
-            <>
-              {teacherTab === "overview" && (
-                <TeacherOverview
-                  onNavigate={handleTeacherNavigate}
-                  onOpenAddStudent={() => {
-                    setAddStudentSectionId(undefined);
-                    setAddStudentOpen(true);
-                  }}
-                  onOpenCreateSection={() => setTeacherTab("sections")}
-                  onOpenCreateAssignment={() => setTeacherTab("assignments")}
-                />
-              )}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 min-w-0 max-w-7xl mx-auto w-full space-y-6 focus:outline-none"
+        >
+          <Suspense fallback={<WorkspaceFallback />}>
+            {isAdmin ? (
+              <AdminPortal activeTab={adminTab} />
+            ) : isTeacher ? (
+              <>
+                {teacherTab === "overview" && (
+                  <TeacherOverview
+                    onNavigate={handleTeacherNavigate}
+                    onOpenAddStudent={() => {
+                      setAddStudentSectionId(undefined);
+                      setAddStudentOpen(true);
+                    }}
+                    onOpenCreateSection={() => setTeacherTab("sections")}
+                    onOpenCreateAssignment={() => setTeacherTab("assignments")}
+                  />
+                )}
 
-              {teacherTab === "students" && (
-                <StudentSpreadsheet
-                  initialSectionId={targetSpreadsheetSectionId}
-                  externalSearchQuery={searchQuery}
-                  onOpenAddStudent={() => {
-                    setAddStudentSectionId(targetSpreadsheetSectionId);
-                    setAddStudentOpen(true);
-                  }}
-                />
-              )}
+                {teacherTab === "students" && (
+                  <StudentSpreadsheet
+                    initialSectionId={targetSpreadsheetSectionId}
+                    externalSearchQuery={searchQuery}
+                    onOpenAddStudent={() => {
+                      setAddStudentSectionId(targetSpreadsheetSectionId);
+                      setAddStudentOpen(true);
+                    }}
+                  />
+                )}
 
-              {teacherTab === "sections" && (
-                <SectionManager
-                  onOpenSpreadsheetForSection={(secId) => {
-                    setTargetSpreadsheetSectionId(secId);
-                    setTeacherTab("students");
-                  }}
-                  onOpenAddStudent={(secId) => {
-                    setAddStudentSectionId(secId);
-                    setAddStudentOpen(true);
-                  }}
-                />
-              )}
+                {teacherTab === "sections" && (
+                  <SectionManager
+                    onOpenSpreadsheetForSection={(secId) => {
+                      setTargetSpreadsheetSectionId(secId);
+                      setTeacherTab("students");
+                    }}
+                    onOpenAddStudent={(secId) => {
+                      setAddStudentSectionId(secId);
+                      setAddStudentOpen(true);
+                    }}
+                  />
+                )}
 
-              {teacherTab === "assignments" && <AssignmentManager />}
+                {teacherTab === "assignments" && <AssignmentManager />}
 
-              {teacherTab === "groups" && <GroupProjectsManager />}
+                {teacherTab === "groups" && <GroupProjectsManager />}
 
-              {teacherTab === "marks" && <MarksManager />}
+                {teacherTab === "marks" && <MarksManager />}
 
-              {teacherTab === "reports" && <TeacherReports />}
+                {teacherTab === "reports" && <TeacherReports />}
 
-              {teacherTab === "announcements" && <TeacherAnnouncements />}
-            </>
-          ) : (
-            <>
-              {studentProfile ? (
-                <>
-                  {studentTab === "overview" && (
-                    <StudentOverview
-                      student={studentProfile}
-                      onNavigate={(tab) => setStudentTab(tab as StudentTab)}
-                    />
-                  )}
+                {teacherTab === "announcements" && <TeacherAnnouncements />}
+              </>
+            ) : (
+              <>
+                {studentProfile ? (
+                  <>
+                    {studentTab === "overview" && (
+                      <StudentOverview
+                        student={studentProfile}
+                        onNavigate={(tab) => setStudentTab(tab as StudentTab)}
+                      />
+                    )}
 
-                  {studentTab === "assignments" && <StudentAssignments student={studentProfile} />}
+                    {studentTab === "assignments" && (
+                      <StudentAssignments student={studentProfile} />
+                    )}
 
-                  {studentTab === "group" && <StudentGroupProject student={studentProfile} />}
+                    {studentTab === "group" && <StudentGroupProject student={studentProfile} />}
 
-                  {studentTab === "marks" && <StudentMarks student={studentProfile} />}
+                    {studentTab === "marks" && <StudentMarks student={studentProfile} />}
 
-                  {studentTab === "announcements" && (
-                    <StudentAnnouncements student={studentProfile} />
-                  )}
+                    {studentTab === "announcements" && (
+                      <StudentAnnouncements student={studentProfile} />
+                    )}
 
-                  {studentTab === "profile" && <StudentProfile student={studentProfile} />}
-                </>
-              ) : studentTab === "marketplace" ? null : (
-                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-600 space-y-2">
-                  <p className="text-sm font-semibold text-slate-900">
-                    Student Roster Link Pending
-                  </p>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
-                    Your account ({user.email}) is verified, but you are not yet linked to an active
-                    class enrollment. Ask your faculty instructor to add your institutional email to
-                    your section, then refresh.
-                  </p>
-                </div>
-              )}
-              {studentTab === "marketplace" && <StudentMarketplace currentUserId={user.id} />}
-            </>
-          )}
+                    {studentTab === "profile" && <StudentProfile student={studentProfile} />}
+                  </>
+                ) : studentTab === "marketplace" ? null : (
+                  <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-600 space-y-2">
+                    <p className="text-sm font-semibold text-slate-900">
+                      Student Roster Link Pending
+                    </p>
+                    <p className="text-xs text-slate-500 max-w-md mx-auto">
+                      Your account ({user.email}) is verified, but you are not yet linked to an
+                      active class enrollment. Ask your faculty instructor to add your institutional
+                      email to your section, then refresh.
+                    </p>
+                  </div>
+                )}
+                {studentTab === "marketplace" && <StudentMarketplace currentUserId={user.id} />}
+              </>
+            )}
+          </Suspense>
         </main>
       </div>
 

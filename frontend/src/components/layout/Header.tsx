@@ -132,9 +132,13 @@ export function Header({
       {onSearch && (
         <div className="hidden md:flex items-center max-w-sm flex-1 mx-6">
           <div className="relative w-full">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Search
+              className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400"
+              aria-hidden="true"
+            />
             <input
-              type="text"
+              type="search"
+              aria-label="Search students or records"
               value={searchQuery}
               onChange={(e) => onSearch(e.target.value)}
               placeholder={searchPlaceholder}
@@ -149,22 +153,41 @@ export function Header({
         {user ? (
           <div className="flex items-center gap-2">
             {/* Notification Bell Dropdown */}
-            <div className="relative">
+            <div
+              className="relative"
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && showNotifications) {
+                  setShowNotifications(false);
+                }
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
                 title="System Notifications"
+                aria-label={
+                  unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "System Notifications"
+                }
+                aria-expanded={showNotifications}
+                aria-haspopup="true"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-4 h-4" aria-hidden="true" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-indigo-600 ring-2 ring-white animate-pulse" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-indigo-600 ring-2 ring-white animate-pulse"
+                  />
                 )}
               </button>
 
               {/* Notification Popover Panel */}
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100">
+                <div
+                  role="region"
+                  aria-label="System notifications"
+                  className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100"
+                >
                   <div className="p-3.5 px-4 bg-slate-50 flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-900">Notifications</span>
                     {unreadCount > 0 && (

@@ -242,7 +242,6 @@ export function StudentSpreadsheet({
       setValidationError(null);
       setSaveStatus("Saved just now");
       notifyDataChanged();
-      await loadRows();
       setTimeout(() => setSaveStatus("All changes saved"), 3000);
     } finally {
       if (committingKeyRef.current === commitKey) {
@@ -348,7 +347,6 @@ export function StudentSpreadsheet({
     setEditingStudent(null);
     setSaveStatus("Student details updated");
     notifyDataChanged();
-    await loadRows();
     setTimeout(() => setSaveStatus("All changes saved"), 3000);
   };
 
@@ -361,7 +359,6 @@ export function StudentSpreadsheet({
     setDeletingStudentId(null);
     setSaveStatus("Student record removed");
     notifyDataChanged();
-    await loadRows();
     setTimeout(() => setSaveStatus("All changes saved"), 3000);
   };
 
@@ -374,7 +371,6 @@ export function StudentSpreadsheet({
       if (res.data.addedCount > 0) {
         setSaveStatus(`Imported ${res.data.addedCount} students`);
         notifyDataChanged();
-        await loadRows();
         setTimeout(() => setSaveStatus("All changes saved"), 4000);
       }
     } else {

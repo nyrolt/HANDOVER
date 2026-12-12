@@ -36,21 +36,25 @@ export function SectionManager({
   const [deletingSectionId, setDeletingSectionId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    const [secRes, grpRes, asgRes] = await Promise.all([
+    const [secRes, grpRes, asgRes, statsRes] = await Promise.all([
       academicApi.getSections(),
       academicApi.getTeacherProjectGroups(),
       academicApi.getTeacherAssignments(),
+      academicApi.getTeacherDashboardStats(),
     ]);
 
     if (secRes.success && secRes.data) {
       setSections(secRes.data);
-      const countsEntries = await Promise.all(
-        secRes.data.map(async (s) => {
-          const r = await academicApi.getSectionStudents(s.id);
-          return [s.id, r.success && r.data ? r.data.length : 0] as const;
-        }),
-      );
-      setStudentCounts(Object.fromEntries(countsEntries));
+      const aggregatedCounts = statsRes.success ? statsRes.data?.sectionStudentCounts : undefined;
+      if (aggregatedCounts) {
+        const mapped: Record<string, number> = {};
+        for (const s of secRes.data) {
+          mapped[s.id] = aggregatedCounts[s.id] ?? 0;
+        }
+        setStudentCounts(mapped);
+      } else {
+        setStudentCounts({});
+      }
       setErrorMsg(null);
     } else {
       setErrorMsg(secRes.error || "Failed to load sections.");
@@ -87,7 +91,6 @@ export function SectionManager({
     setNewSectionName("");
     setCreateOpen(false);
     notifyDataChanged();
-    await loadData();
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -107,7 +110,6 @@ export function SectionManager({
 
     setEditingSection(null);
     notifyDataChanged();
-    await loadData();
   };
 
   const handleDeleteConfirm = async () => {
@@ -118,7 +120,6 @@ export function SectionManager({
     }
     setDeletingSectionId(null);
     notifyDataChanged();
-    await loadData();
   };
 
   return (
