@@ -82,7 +82,14 @@ if (mode === "build") {
     NODE_ENV: "production",
     PORT: port,
   });
+} else if (mode === "forensics") {
+  const winPy = path.join(rootDir, "forensics", ".venv", "Scripts", "python.exe");
+  const unixPy = path.join(rootDir, "forensics", ".venv", "bin", "python");
+  const pyExe = fs.existsSync(winPy) ? winPy : fs.existsSync(unixPy) ? unixPy : "python";
+  const scriptPath = path.join(rootDir, "forensics", "app.py");
+  console.log(`[handover] Starting Forensics engine via ${pyExe}`);
+  runChild(pyExe, [scriptPath], { ...process.env });
 } else {
-  console.error(`Unknown mode "${mode}". Use: build | frontend | server`);
+  console.error(`Unknown mode "${mode}". Use: build | frontend | server | forensics`);
   process.exit(1);
 }

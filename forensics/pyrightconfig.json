@@ -1,0 +1,8 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "include": ["app.py"],
+  "exclude": [".venv", "__pycache__"],
+  "typeCheckingMode": "basic",
+  "reportMissingImports": "warning"
+}
