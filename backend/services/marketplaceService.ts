@@ -296,9 +296,14 @@ export class MarketplaceService {
 
   public static async deleteListing(user: User, listingId: string): Promise<boolean> {
     const [existing] = await sql<
-      Array<{ id: string; institution_id: string; seller_user_id: string }>
+      Array<{
+        id: string;
+        institution_id: string;
+        seller_user_id: string;
+        image_storage_path: string | null;
+      }>
     >`
-      SELECT id, institution_id, seller_user_id
+      SELECT id, institution_id, seller_user_id, image_storage_path
       FROM public.marketplace_listings
       WHERE id = ${listingId} AND institution_id = ${user.institutionId} AND deleted_at IS NULL
     `;
@@ -314,6 +319,9 @@ export class MarketplaceService {
       SET deleted_at = NOW(), updated_at = NOW()
       WHERE id = ${listingId} AND institution_id = ${user.institutionId}
     `;
+    if (existing.image_storage_path) {
+      await FileStorageService.deleteFile(existing.image_storage_path).catch(() => {});
+    }
     void AuditLogService.record({
       institutionId: user.institutionId,
       actorUserId: user.id,
@@ -335,11 +343,26 @@ export class MarketplaceService {
       institutionId: user.institutionId,
     });
 
-    const [listing] = await sql<Array<{ id: string }>>`
-      SELECT id FROM public.marketplace_listings
-      WHERE id = ${listingId} AND institution_id = ${user.institutionId} AND deleted_at IS NULL
+    const [listing] = await sql<Array<{ id: string; seller_user_id: string; status: string }>>`
+      SELECT id, seller_user_id, status
+      FROM public.marketplace_listings
+      WHERE id = ${listingId}
+        AND institution_id = ${user.institutionId}
+        AND deleted_at IS NULL
     `;
     if (!listing) return null;
+
+    if (listing.status === "CLOSED") {
+      const err = new Error("This listing is closed and no longer accepting inquiries.");
+      (err as Error & { statusCode?: number }).statusCode = 400;
+      throw err;
+    }
+
+    if (listing.seller_user_id === user.id) {
+      const err = new Error("You cannot send an inquiry on your own listing.");
+      (err as Error & { statusCode?: number }).statusCode = 400;
+      throw err;
+    }
 
     const input = createInquirySchema.parse(rawInput);
     const id = `inq_${crypto.randomUUID()}`;

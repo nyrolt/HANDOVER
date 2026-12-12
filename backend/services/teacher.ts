@@ -19,6 +19,49 @@ export interface SpreadsheetRow {
   grade: string;
 }
 
+/**
+ * Sanitizes a CSV cell against Excel/Sheets formula injection and escapes double quotes.
+ */
+export function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = String(value ?? "");
+  const neutralized = /^[\t\r=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Quote-aware RFC-4180 CSV row parser (handles commas inside quoted fields & escaped "").
+ */
+function parseCsvLine(line: string): string[] {
+  const fields: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      fields.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current.trim());
+  return fields;
+}
+
 export function computeGrade(total: number, maxTotal = 80): string {
   const pct = (total / maxTotal) * 100;
   if (pct >= 90) return "O (Outstanding)";
@@ -94,17 +137,17 @@ export async function generateSectionMarksCSV(sectionId: string, actor: User): P
   const csvRows = [headers.join(",")];
   rows.forEach((r) => {
     const line = [
-      `"${r.rollNumber.replace(/"/g, '""')}"`,
-      `"${r.name.replace(/"/g, '""')}"`,
-      `"${r.email.replace(/"/g, '""')}"`,
-      `"${r.sectionName.replace(/"/g, '""')}"`,
-      `"${r.projectGroupName.replace(/"/g, '""')}"`,
+      escapeCsvCell(r.rollNumber),
+      escapeCsvCell(r.name),
+      escapeCsvCell(r.email),
+      escapeCsvCell(r.sectionName),
+      escapeCsvCell(r.projectGroupName),
       r.internalMarks,
       r.labRecordMarks,
       r.practicalMarks,
       r.projectMarks,
       r.total,
-      `"${r.grade}"`,
+      escapeCsvCell(r.grade),
     ];
     csvRows.push(line.join(","));
   });
@@ -142,17 +185,17 @@ export function exportToCSV(section: Section | undefined, rows: SpreadsheetRow[]
 
   rows.forEach((r) => {
     const line = [
-      `"${r.rollNumber.replace(/"/g, '""')}"`,
-      `"${r.name.replace(/"/g, '""')}"`,
-      `"${r.email.replace(/"/g, '""')}"`,
-      `"${r.sectionName.replace(/"/g, '""')}"`,
-      `"${r.projectGroupName.replace(/"/g, '""')}"`,
+      escapeCsvCell(r.rollNumber),
+      escapeCsvCell(r.name),
+      escapeCsvCell(r.email),
+      escapeCsvCell(r.sectionName),
+      escapeCsvCell(r.projectGroupName),
       r.internalMarks,
       r.labRecordMarks,
       r.practicalMarks,
       r.projectMarks,
       r.total,
-      `"${r.grade}"`,
+      escapeCsvCell(r.grade),
     ];
     csvRows.push(line.join(","));
   });
@@ -195,20 +238,21 @@ export async function parseAndImportCSV(
   let addedCount = 0;
   const errors: string[] = [];
 
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   for (let idx = 0; idx < dataLines.length; idx++) {
     const line = dataLines[idx]!;
-    const parts = line.split(",").map((p) => p.trim().replace(/^"|"$/g, ""));
+    const parts = parseCsvLine(line);
     if (parts.length < 2) continue;
 
-    const rollNo = parts[0];
-    const name = parts[1];
-    if (!rollNo || !name) {
-      errors.push(`Row ${idx + 2}: Missing roll number or name.`);
+    const rollNo = (parts[0] || "").trim();
+    const name = (parts[1] || "").trim();
+    if (!rollNo || !name || name.length < 2) {
+      errors.push(`Row ${idx + 2}: Missing roll number or valid student name.`);
       continue;
     }
 
     const email = (parts[2] || "").trim().toLowerCase();
-    if (!email || !email.includes("@")) {
+    if (!email || !EMAIL_REGEX.test(email)) {
       errors.push(`Row ${idx + 2}: Valid student email is required.`);
       continue;
     }

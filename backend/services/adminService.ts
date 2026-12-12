@@ -49,6 +49,7 @@ export class AdminService {
       FROM public.users
       WHERE institution_id = ${adminUser.institutionId}
         AND role IN ('teacher', 'admin')
+        AND deleted_at IS NULL
       ORDER BY created_at DESC
       LIMIT 100
     `;

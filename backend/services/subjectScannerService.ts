@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sql } from "../../server/db/supabase";
 import { FileStorageService } from "../../server/services/fileStorageService";
 import { PythonForensicsService } from "../../server/services/pythonForensicsService";
+import { DocumentVerificationService } from "../../server/services/documentVerificationService";
 import { encryptAtRest, decryptAtRest } from "./cryptoVault";
 import { AuditLogService } from "./auditLogService";
 import type { User } from "../models/types";
@@ -114,14 +115,25 @@ function sanitizeExtractedText(raw: string): string {
     .trim();
 }
 
-function extractReadableText(buffer: Buffer, mime: string): string {
+async function extractReadableText(
+  buffer: Buffer,
+  mime: string,
+  filename: string,
+): Promise<string> {
   if (mime === "text/plain") {
     return sanitizeExtractedText(buffer.toString("utf8"));
   }
   if (mime === "image/png" || mime === "image/jpeg") {
     return `Image asset (${mime}, ${buffer.length} bytes) queued for OCR extraction and metadata verification.`;
   }
-  // Extract printable ASCII runs from PDF / DOCX streams safely
+
+  // Use real DOCX (mammoth) and PDF stream extraction before falling back to ASCII scan
+  const parsedText = await DocumentVerificationService.extractTextFromBuffer(buffer, filename);
+  const cleaned = sanitizeExtractedText(parsedText);
+  if (cleaned.length >= 10) {
+    return cleaned;
+  }
+
   const ascii = buffer.toString("latin1");
   const matches = ascii.match(/[A-Za-z0-9][A-Za-z0-9 ,.;:()\-_/]{14,}/g) || [];
   const joined = matches.slice(0, 200).join(". ");
@@ -341,7 +353,7 @@ export class SubjectScannerService {
 
     const sanitizedFilename = FileStorageService.sanitizeFilename(input.filename);
     const checksumSha256 = FileStorageService.computeChecksum(buffer);
-    const extractedText = extractReadableText(buffer, magic.detectedMime);
+    const extractedText = await extractReadableText(buffer, magic.detectedMime, sanitizedFilename);
     const analysis = analyzeForSubject(subject.name, extractedText);
 
     let forensicsVerdict = "VERIFIED_CLEAN";

@@ -18,6 +18,12 @@ export interface SpreadsheetRow {
   grade: string;
 }
 
+export function escapeCsvCell(value: string | number | null | undefined): string {
+  const raw = String(value ?? "");
+  const neutralized = /^[\t\r=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
 export function computeGrade(total: number, maxTotal = 80): string {
   const pct = maxTotal > 0 ? (total / maxTotal) * 100 : 0;
   if (pct >= 90) return "O (Outstanding)";
@@ -48,17 +54,17 @@ export function exportToCSV(section: Section | undefined, rows: SpreadsheetRow[]
 
   rows.forEach((r) => {
     const line = [
-      `"${r.rollNumber}"`,
-      `"${r.name.replace(/"/g, '""')}"`,
-      `"${r.email.replace(/"/g, '""')}"`,
-      `"${r.sectionName.replace(/"/g, '""')}"`,
-      `"${r.projectGroupName.replace(/"/g, '""')}"`,
+      escapeCsvCell(r.rollNumber),
+      escapeCsvCell(r.name),
+      escapeCsvCell(r.email),
+      escapeCsvCell(r.sectionName),
+      escapeCsvCell(r.projectGroupName),
       r.internalMarks,
       r.labRecordMarks,
       r.practicalMarks,
       r.projectMarks,
       r.total,
-      `"${r.grade}"`,
+      escapeCsvCell(r.grade),
     ];
     csvRows.push(line.join(","));
   });
