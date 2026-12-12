@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     name: Typecheck, Lint, Build, Unit Tests & Forensics Compile
@@ -31,10 +38,12 @@ jobs:
         run: npm run lint
 
       - name: Build production frontend
+        env:
+          VITE_APP_ENV: production
         run: npm run build
 
       - name: Run unit tests (DB-independent)
-        run: npx --workspace=@handover/backend vitest run tests/unit/
+        run: npm run --workspace=@handover/backend test:unit
 
       - name: Setup Python
         uses: actions/setup-python@v5

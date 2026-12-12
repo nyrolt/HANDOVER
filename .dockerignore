@@ -20,4 +20,6 @@ uploads
 **/__pycache__
 *.log
 *.zip
+batch*.txt
+*.docx
 docs

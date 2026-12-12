@@ -9,12 +9,19 @@ COPY frontend/package.json ./frontend/
 RUN npm ci --workspace=@handover/shared --workspace=@handover/backend --include-workspace-root
 
 COPY shared ./shared
-COPY backend ./backend
+COPY backend/src ./backend/src
+COPY backend/package.json ./backend/package.json
+COPY backend/tsconfig.json ./backend/tsconfig.json
 COPY database ./database
+
+RUN mkdir -p /app/uploads/submissions /app/uploads/tmp \
+    && chown -R node:node /app
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=5000
+
+USER node
 
 EXPOSE 5000
 
