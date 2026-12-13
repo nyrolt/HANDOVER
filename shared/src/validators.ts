@@ -21,6 +21,35 @@ export const LoginSchema = z.object({
   role: z.enum(["student", "teacher", "admin"]).optional(),
 });
 
+export const ForgotPasswordSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email("Please enter a valid email address").max(255),
+  })
+  .strict();
+
+export const ResendVerificationSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email("Please enter a valid email address").max(255),
+  })
+  .strict();
+
+export const ResetPasswordSchema = z
+  .object({
+    accessToken: z
+      .string()
+      .trim()
+      .min(20, "Invalid or missing password reset token")
+      .max(4096, "Invalid password reset token"),
+    newPassword: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .max(128, "Password too long")
+      .regex(/[A-Z]/, "Password must include at least one uppercase letter")
+      .regex(/[a-z]/, "Password must include at least one lowercase letter")
+      .regex(/[0-9]/, "Password must include at least one number"),
+  })
+  .strict();
+
 export const CreateSectionSchema = z
   .object({
     sectionName: z.string().trim().min(1, "Section name is required").max(100),

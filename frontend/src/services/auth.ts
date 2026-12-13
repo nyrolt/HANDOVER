@@ -256,6 +256,144 @@ export async function registerStudent(data: {
   };
 }
 
+export interface ActiveSessionInfo {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ success: boolean; message?: string; error?: string; status?: number }> {
+  const res = await api.post<{ message: string }>(
+    "/api/auth/forgot-password",
+    { email: email.trim().toLowerCase() },
+    { skipAuthExpiryNotify: true },
+  );
+  if (!res.success) {
+    return {
+      success: false,
+      status: res.status,
+      error: res.error || "Unable to send password reset link.",
+    };
+  }
+  return {
+    success: true,
+    status: res.status ?? 200,
+    message:
+      res.data?.message ||
+      "If an account exists for that email address, a password reset link has been sent.",
+  };
+}
+
+export async function confirmPasswordReset(
+  accessToken: string,
+  newPassword: string,
+): Promise<{ success: boolean; message?: string; error?: string; status?: number }> {
+  const res = await api.post<{ message: string; revokedSessions?: number }>(
+    "/api/auth/reset-password",
+    { accessToken, newPassword },
+    { skipAuthExpiryNotify: true },
+  );
+  if (!res.success) {
+    return {
+      success: false,
+      status: res.status,
+      error: res.error || "Password reset failed. Please request a new reset link.",
+    };
+  }
+  return {
+    success: true,
+    status: res.status ?? 200,
+    message: res.data?.message || "Your password has been updated. Please sign in.",
+  };
+}
+
+export async function resendVerificationEmail(
+  email: string,
+): Promise<{ success: boolean; message?: string; error?: string; status?: number }> {
+  const res = await api.post<{ message: string }>(
+    "/api/auth/resend-verification",
+    { email: email.trim().toLowerCase() },
+    { skipAuthExpiryNotify: true },
+  );
+  if (!res.success) {
+    return {
+      success: false,
+      status: res.status,
+      error: res.error || "Unable to resend verification email.",
+    };
+  }
+  return {
+    success: true,
+    status: res.status ?? 200,
+    message:
+      res.data?.message ||
+      "If an unverified account exists for that email address, a fresh verification email has been sent.",
+  };
+}
+
+export async function listActiveSessions(): Promise<{
+  success: boolean;
+  data?: ActiveSessionInfo[];
+  error?: string;
+}> {
+  const res = await api.get<ActiveSessionInfo[]>("/api/auth/sessions");
+  if (!res.success) {
+    return { success: false, error: res.error || "Failed to load active sessions." };
+  }
+  return { success: true, data: res.data || [] };
+}
+
+export async function revokeSessionById(
+  sessionId: string,
+): Promise<{ success: boolean; revokedCurrent?: boolean; error?: string }> {
+  const res = await api.delete<{ sessionId: string; revokedCurrent: boolean }>(
+    `/api/auth/sessions/${encodeURIComponent(sessionId)}`,
+  );
+  if (!res.success) {
+    return { success: false, error: res.error || "Failed to revoke session." };
+  }
+  if (res.data?.revokedCurrent) {
+    clearAllClientData();
+    authState = {
+      user: null,
+      studentProfile: null,
+      isLoading: false,
+      initialized: true,
+      sessionExpiredMessage: null,
+    };
+    notifyAuthListeners();
+  }
+  return { success: true, revokedCurrent: Boolean(res.data?.revokedCurrent) };
+}
+
+export async function logoutAllDevices(): Promise<{
+  success: boolean;
+  revokedCount?: number;
+  error?: string;
+}> {
+  const res = await api.post<{ revokedCount: number }>(
+    "/api/auth/logout-all",
+    {},
+    { skipAuthExpiryNotify: true },
+  );
+  if (!res.success) {
+    return { success: false, error: res.error || "Failed to sign out all devices." };
+  }
+  clearAllClientData();
+  authState = {
+    user: null,
+    studentProfile: null,
+    isLoading: false,
+    initialized: true,
+    sessionExpiredMessage: null,
+  };
+  notifyAuthListeners();
+  return { success: true, revokedCount: res.data?.revokedCount ?? 0 };
+}
+
 export async function logout(): Promise<void> {
   try {
     await api.post("/api/auth/logout", {}, { skipAuthExpiryNotify: true });

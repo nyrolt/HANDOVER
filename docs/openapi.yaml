@@ -303,6 +303,62 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /api/auth/sessions:
+    get:
+      tags: [Auth]
+      summary: List active non-expired sessions for the authenticated user (without exposing token hashes)
+      security:
+        - sessionCookie: []
+      responses:
+        "200": { description: Active sessions metadata }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/sessions/{sessionId}:
+    delete:
+      tags: [Auth]
+      summary: Revoke a specific active session owned by the authenticated user
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200": { description: Session revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request a Supabase Auth password recovery email (rate-limited, anti-enumeration)
+      security:
+        - csrfHeader: []
+      responses:
+        "200": { description: Generic recovery request confirmation }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Complete password reset with a verified recovery token and revoke all active sessions
+      security:
+        - csrfHeader: []
+      responses:
+        "200": { description: Password updated and all active sessions revoked }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Resend Supabase Auth signup email verification link (rate-limited, anti-enumeration)
+      security:
+        - csrfHeader: []
+      responses:
+        "200": { description: Generic verification resend confirmation }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
   /api/auth/me:
     get:
       tags: [Auth]

@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { toast } from "@/components/common/ToastProvider";
 import type { Announcement, Section } from "@/types";
 
 export function TeacherAnnouncements() {
@@ -17,6 +19,8 @@ export function TeacherAnnouncements() {
   const [isImportant, setIsImportant] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [deletingAnnouncementId, setDeletingAnnouncementId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     const [secRes, annRes] = await Promise.all([
@@ -66,14 +70,25 @@ export function TeacherAnnouncements() {
     notifyDataChanged();
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Delete this announcement?")) {
-      const res = await academicApi.deleteAnnouncement(id);
+  const handleDelete = (id: string) => {
+    setDeletingAnnouncementId(id);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingAnnouncementId) return;
+    setIsDeleting(true);
+    try {
+      const res = await academicApi.deleteAnnouncement(deletingAnnouncementId);
       if (!res.success) {
         setErrorMsg(res.error || "Failed to delete announcement.");
+        toast.error("Delete failed", res.error || "Failed to delete announcement.");
         return;
       }
+      toast.success("Announcement deleted");
       notifyDataChanged();
+    } finally {
+      setIsDeleting(false);
+      setDeletingAnnouncementId(null);
     }
   };
 
@@ -296,6 +311,16 @@ export function TeacherAnnouncements() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deletingAnnouncementId)}
+        title="Delete announcement?"
+        description="Students in this section will no longer see this bulletin on their notice board."
+        confirmLabel="Delete Announcement"
+        busy={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingAnnouncementId(null)}
+      />
     </div>
   );
 }

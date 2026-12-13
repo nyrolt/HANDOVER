@@ -39,7 +39,6 @@ vi.mock("@/services/submissionsApi", () => ({
 describe("Error banner visibility when lists are non-empty", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   it("displays AssignmentManager error banner even when assignments exist", async () => {
@@ -89,6 +88,9 @@ describe("Error banner visibility when lists are non-empty", () => {
 
     const deleteBtn = screen.getByRole("button", { name: /delete/i });
     fireEvent.click(deleteBtn);
+
+    const confirmBtn = await screen.findByRole("button", { name: /Delete Assignment/i });
+    fireEvent.click(confirmBtn);
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(
@@ -140,6 +142,9 @@ describe("Error banner visibility when lists are non-empty", () => {
 
     const deleteBtn = screen.getByTitle("Delete notice");
     fireEvent.click(deleteBtn);
+
+    const confirmBtn = await screen.findByRole("button", { name: /Delete Announcement/i });
+    fireEvent.click(confirmBtn);
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Delete announcement permission denied.");

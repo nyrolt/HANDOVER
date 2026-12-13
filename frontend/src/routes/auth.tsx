@@ -16,7 +16,13 @@ import {
   ShieldCheck,
   Loader2,
 } from "lucide-react";
-import { useAuth } from "@/services/auth";
+import {
+  useAuth,
+  requestPasswordReset,
+  confirmPasswordReset,
+  resendVerificationEmail,
+} from "@/services/auth";
+import { toast } from "@/components/common/ToastProvider";
 import { DashboardMockup } from "@/features/auth/DashboardMockup";
 
 export const Route = createFileRoute("/auth")({
@@ -33,7 +39,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-type AuthMode = "signin" | "signup";
+type AuthMode = "signin" | "signup" | "forgot" | "reset";
 type PortalRole = "teacher" | "student";
 
 function AuthPage() {
@@ -67,6 +73,16 @@ function AuthPage() {
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [isSubmittingSignUp, setIsSubmittingSignUp] = useState(false);
 
+  // Password Recovery & Verification Resend State
+  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoveryAccessToken, setRecoveryAccessToken] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+  const [isSubmittingRecovery, setIsSubmittingRecovery] = useState(false);
+  const [isResendingVerification, setIsResendingVerification] = useState(false);
+
   // Password visibility toggle
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -78,9 +94,26 @@ function AuthPage() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
+      const modeParam = params.get("mode");
       const roleParam = params.get("role");
 
-      if (tabParam === "signup") {
+      // Parse Supabase Auth password recovery hash (#access_token=...&type=recovery)
+      // and immediately scrub the token from window.location.hash so it never lingers in history.
+      const rawHash = window.location.hash.replace(/^#/, "");
+      if (rawHash) {
+        const hashParams = new URLSearchParams(rawHash);
+        const hashToken = hashParams.get("access_token");
+        const hashType = hashParams.get("type");
+        if (hashToken && (hashType === "recovery" || modeParam === "reset")) {
+          setRecoveryAccessToken(hashToken);
+          setAuthMode("reset");
+          window.history.replaceState(null, "", `${window.location.pathname}?mode=reset`);
+        }
+      } else if (modeParam === "reset") {
+        setAuthMode("reset");
+      } else if (modeParam === "forgot") {
+        setAuthMode("forgot");
+      } else if (tabParam === "signup") {
         setAuthMode("signup");
       } else if (tabParam === "signin") {
         setAuthMode("signin");
@@ -165,8 +198,97 @@ function AuthPage() {
     }
   };
 
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRecoveryError(null);
+    setRecoveryNotice(null);
+    setIsSubmittingRecovery(true);
+    try {
+      const res = await requestPasswordReset(recoveryEmail);
+      if (!res.success) {
+        setRecoveryError(res.error || "Unable to send password reset link.");
+        return;
+      }
+      const msg =
+        res.message ||
+        "If an account exists for that email address, a password reset link has been sent.";
+      setRecoveryNotice(msg);
+      toast.success("Password reset email requested");
+    } finally {
+      setIsSubmittingRecovery(false);
+    }
+  };
+
+  const handleConfirmResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRecoveryError(null);
+    setRecoveryNotice(null);
+
+    if (!recoveryAccessToken.trim()) {
+      setRecoveryError(
+        "Reset link is missing or expired. Please request a new password reset link.",
+      );
+      return;
+    }
+    if (
+      resetNewPassword.length < 8 ||
+      !/[A-Z]/.test(resetNewPassword) ||
+      !/[a-z]/.test(resetNewPassword) ||
+      !/[0-9]/.test(resetNewPassword)
+    ) {
+      setRecoveryError(
+        "New password must be at least 8 characters and include uppercase, lowercase, and a number.",
+      );
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      setRecoveryError("Passwords do not match. Please re-enter.");
+      return;
+    }
+
+    setIsSubmittingRecovery(true);
+    try {
+      const res = await confirmPasswordReset(recoveryAccessToken, resetNewPassword);
+      if (!res.success) {
+        setRecoveryError(res.error || "Password reset failed. Please request a new reset link.");
+        return;
+      }
+      const msg = res.message || "Your password has been updated. Please sign in.";
+      setRecoveryNotice(msg);
+      setRecoveryAccessToken("");
+      setResetNewPassword("");
+      setResetConfirmPassword("");
+      toast.success("Password updated", "All active sessions have been signed out.");
+    } finally {
+      setIsSubmittingRecovery(false);
+    }
+  };
+
+  const handleResendVerification = async (targetEmail: string) => {
+    const cleanEmail = targetEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setSignInError("Enter your institutional email address first to resend verification.");
+      return;
+    }
+    setIsResendingVerification(true);
+    try {
+      const res = await resendVerificationEmail(cleanEmail);
+      if (!res.success) {
+        toast.error("Resend failed", res.error || "Unable to resend verification email.");
+        return;
+      }
+      setVerificationMessage(
+        res.message ||
+          "If an unverified account exists for that email address, a fresh verification email has been sent.",
+      );
+      toast.success("Verification email requested");
+    } finally {
+      setIsResendingVerification(false);
+    }
+  };
+
   return (
-    <main className="min-h-screen bg-[#F7F7F4] text-neutral-900 flex flex-col justify-between selection:bg-neutral-900 selection:text-white">
+    <main className="min-h-screen bg-background text-foreground flex flex-col justify-between selection:bg-slate-900 selection:text-white">
       {/* Top Navbar */}
       <header className="w-full max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -212,8 +334,14 @@ function AuthPage() {
           <div className="space-y-6">
             {/* Form Header */}
             <div className="space-y-2">
-              <div className="text-[11px] font-mono tracking-widest text-neutral-400 uppercase font-semibold">
-                {authMode === "signin" ? "WELCOME BACK" : "STUDENT REGISTRATION"}
+              <div className="text-[11px] font-mono tracking-widest text-neutral-500 uppercase font-semibold">
+                {authMode === "signin"
+                  ? "WELCOME BACK"
+                  : authMode === "signup"
+                    ? "STUDENT REGISTRATION"
+                    : authMode === "forgot"
+                      ? "ACCOUNT RECOVERY"
+                      : "SET NEW PASSWORD"}
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-900 leading-[1.15]">
@@ -223,11 +351,22 @@ function AuthPage() {
                     <span className="font-serif italic font-normal text-slate-800">your</span>{" "}
                     workspace.
                   </>
-                ) : (
+                ) : authMode === "signup" ? (
                   <>
                     Create{" "}
                     <span className="font-serif italic font-normal text-slate-800">your</span>{" "}
                     student account.
+                  </>
+                ) : authMode === "forgot" ? (
+                  <>
+                    Reset <span className="font-serif italic font-normal text-slate-800">your</span>{" "}
+                    password.
+                  </>
+                ) : (
+                  <>
+                    Choose a{" "}
+                    <span className="font-serif italic font-normal text-slate-800">new</span>{" "}
+                    password.
                   </>
                 )}
               </h1>
@@ -243,6 +382,8 @@ function AuthPage() {
                         setSignInError(null);
                         setSignUpError(null);
                         setVerificationMessage(null);
+                        setRecoveryError(null);
+                        setRecoveryNotice(null);
                       }}
                       className="font-semibold text-neutral-900 hover:text-blue-600 underline underline-offset-4 transition-colors"
                     >
@@ -251,17 +392,19 @@ function AuthPage() {
                   </p>
                 ) : (
                   <p>
-                    Already registered or Faculty staff?{" "}
+                    Remember your credentials?{" "}
                     <button
                       type="button"
                       onClick={() => {
                         setAuthMode("signin");
                         setSignInError(null);
                         setSignUpError(null);
+                        setRecoveryError(null);
+                        setRecoveryNotice(null);
                       }}
                       className="font-semibold text-neutral-900 hover:text-blue-600 underline underline-offset-4 transition-colors"
                     >
-                      Sign in
+                      Back to Sign in
                     </button>
                   </p>
                 )}
@@ -346,10 +489,64 @@ function AuthPage() {
             {signInError && (
               <div
                 role="alert"
+                className="bg-rose-50 border border-rose-200/80 rounded-2xl p-3 text-xs text-rose-700 space-y-2"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle
+                    className="w-4 h-4 text-rose-600 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="flex-1 leading-relaxed">{signInError}</div>
+                </div>
+                {signInError.toLowerCase().includes("verification") && signInEmail.trim() && (
+                  <button
+                    type="button"
+                    disabled={isResendingVerification}
+                    onClick={() => void handleResendVerification(signInEmail)}
+                    className="text-xs font-semibold text-rose-900 underline underline-offset-4 hover:text-rose-700 disabled:opacity-50"
+                  >
+                    {isResendingVerification
+                      ? "Sending verification email..."
+                      : "Resend verification email"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {recoveryError && (
+              <div
+                role="alert"
                 className="bg-rose-50 border border-rose-200/80 rounded-2xl p-3 text-xs text-rose-700 flex items-start gap-2.5"
               >
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="flex-1 leading-relaxed">{signInError}</div>
+                <div className="flex-1 leading-relaxed">{recoveryError}</div>
+              </div>
+            )}
+
+            {recoveryNotice && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3.5 text-xs text-emerald-800 space-y-2"
+              >
+                <div className="flex items-start gap-2">
+                  <CheckCircle2
+                    className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span className="leading-relaxed">{recoveryNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("signin");
+                    setRecoveryNotice(null);
+                    setRecoveryError(null);
+                  }}
+                  className="text-xs font-semibold text-emerald-900 underline underline-offset-4 hover:text-emerald-700"
+                >
+                  Return to Sign In →
+                </button>
               </div>
             )}
 
@@ -373,18 +570,30 @@ function AuthPage() {
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span className="leading-relaxed">{verificationMessage}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode("signin");
-                    setSignInRole("student");
-                    setSignInEmail(signUpEmail.trim().toLowerCase());
-                    setVerificationMessage(null);
-                  }}
-                  className="text-xs font-semibold text-emerald-900 underline underline-offset-4 hover:text-emerald-700"
-                >
-                  Continue to Student Sign In →
-                </button>
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("signin");
+                      setSignInRole("student");
+                      setSignInEmail(signUpEmail.trim().toLowerCase());
+                      setVerificationMessage(null);
+                    }}
+                    className="text-xs font-semibold text-emerald-900 underline underline-offset-4 hover:text-emerald-700"
+                  >
+                    Continue to Student Sign In →
+                  </button>
+                  {signUpEmail.trim() && (
+                    <button
+                      type="button"
+                      disabled={isResendingVerification}
+                      onClick={() => void handleResendVerification(signUpEmail)}
+                      className="text-xs font-medium text-emerald-800 underline underline-offset-4 hover:text-emerald-700 disabled:opacity-50"
+                    >
+                      {isResendingVerification ? "Resending..." : "Resend verification email"}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -422,12 +631,27 @@ function AuthPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label
-                    htmlFor="auth-signin-password"
-                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
-                  >
-                    PASSWORD
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="auth-signin-password"
+                      className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                    >
+                      PASSWORD
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("forgot");
+                        setRecoveryEmail(signInEmail.trim().toLowerCase());
+                        setRecoveryError(null);
+                        setRecoveryNotice(null);
+                        setSignInError(null);
+                      }}
+                      className="text-[11px] font-medium text-slate-600 hover:text-slate-900 underline underline-offset-4"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                   <div className="relative">
                     <input
                       id="auth-signin-password"
@@ -468,6 +692,110 @@ function AuthPage() {
                       </span>
                       <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {/* MODE 3: FORGOT PASSWORD FORM */}
+            {authMode === "forgot" && (
+              <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Enter your institutional email address and we&apos;ll send a secure Supabase
+                  password recovery link if an account exists.
+                </p>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="auth-forgot-email"
+                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                  >
+                    INSTITUTIONAL EMAIL
+                  </label>
+                  <input
+                    id="auth-forgot-email"
+                    type="email"
+                    value={recoveryEmail}
+                    onChange={(e) => setRecoveryEmail(e.target.value)}
+                    placeholder="user@institution.edu"
+                    autoComplete="email"
+                    required
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingRecovery}
+                  className="w-full h-11 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
+                >
+                  {isSubmittingRecovery ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Sending Reset Link...</span>
+                    </>
+                  ) : (
+                    <span>Send Password Reset Link</span>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {/* MODE 4: COMPLETE PASSWORD RESET FORM */}
+            {authMode === "reset" && (
+              <form onSubmit={handleConfirmResetSubmit} className="space-y-4">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Choose a strong new password (8+ characters with uppercase, lowercase, and a
+                  number). Completing reset automatically signs out all active sessions.
+                </p>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="auth-reset-new-password"
+                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                  >
+                    NEW PASSWORD
+                  </label>
+                  <input
+                    id="auth-reset-new-password"
+                    type="password"
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    placeholder="Min 8 chars, upper, lower, number"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="auth-reset-confirm-password"
+                    className="block text-[11px] font-mono tracking-wider text-neutral-600 uppercase font-semibold"
+                  >
+                    CONFIRM NEW PASSWORD
+                  </label>
+                  <input
+                    id="auth-reset-confirm-password"
+                    type="password"
+                    value={resetConfirmPassword}
+                    onChange={(e) => setResetConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingRecovery}
+                  className="w-full h-11 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
+                >
+                  {isSubmittingRecovery ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Updating Password...</span>
+                    </>
+                  ) : (
+                    <span>Update Password &amp; Sign Out All Devices</span>
                   )}
                 </button>
               </form>

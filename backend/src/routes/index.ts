@@ -582,12 +582,48 @@ export const apiRoutes: RouteDefinition[] = [
     handler: (req, res) => marketplaceController.getImage(req, res),
   },
 
-  // --- AUTH SESSION HYGIENE ---
+  // --- AUTH SESSION HYGIENE & ACCOUNT RECOVERY ---
   {
     method: "POST",
     path: "/api/auth/logout-all",
     middlewares: [authenticate, csrfProtection],
     handler: (req, res) => authController.logoutAll(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/auth/sessions",
+    middlewares: [authenticate],
+    handler: (req, res) => authController.listSessions(req, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/auth/sessions/:sessionId",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => authController.revokeSessionById(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/auth/forgot-password",
+    middlewares: [csrfProtection],
+    handler: (req, res) =>
+      authController.forgotPassword(req as ControllerRequest<{ email?: string }>, res),
+  },
+  {
+    method: "POST",
+    path: "/api/auth/reset-password",
+    middlewares: [csrfProtection],
+    handler: (req, res) =>
+      authController.resetPassword(
+        req as ControllerRequest<{ accessToken?: string; newPassword?: string }>,
+        res,
+      ),
+  },
+  {
+    method: "POST",
+    path: "/api/auth/resend-verification",
+    middlewares: [csrfProtection],
+    handler: (req, res) =>
+      authController.resendVerification(req as ControllerRequest<{ email?: string }>, res),
   },
 
   // --- ADMIN FACULTY MANAGEMENT & AUDIT ROUTES ---

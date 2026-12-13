@@ -3,7 +3,13 @@ import type { Student, User, UserRole } from "@handover/shared";
 import { serverConfig } from "../../config/env";
 import { createSupabaseAuthClient, getSupabaseAdmin, sql } from "../../config/database";
 import { logger } from "../../config/logger";
-import { LoginSchema, RegisterSchema } from "@handover/shared";
+import {
+  ForgotPasswordSchema,
+  LoginSchema,
+  RegisterSchema,
+  ResendVerificationSchema,
+  ResetPasswordSchema,
+} from "@handover/shared";
 import { TokenBlacklistService } from "../security/tokenBlacklist";
 
 export interface AuthResult<T = unknown> {
@@ -32,6 +38,13 @@ export interface VerifiedSession {
   studentProfile?: Student | undefined;
 }
 
+export interface ActiveSessionSummary {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
 interface DbUserRow {
   id: string;
   institution_id: string;
@@ -50,6 +63,7 @@ interface DbSessionRow extends DbUserRow {
   session_id: string;
   expires_at: string | Date;
   revoked_at: string | Date | null;
+  is_blacklisted: boolean;
 }
 
 interface DbStudentRow {
@@ -581,17 +595,15 @@ class AuthService {
       return null;
     }
 
-    if (await TokenBlacklistService.isTokenBlacklisted(trimmed)) {
-      return null;
-    }
-
     const tokenHash = hashSessionToken(trimmed);
 
+    // Single round-trip session + user + token_blacklist lookup (eliminates extra DB hop per request)
     const rows = (await sql<DbSessionRow[]>`
       SELECT
         s.id AS session_id,
         s.expires_at,
         s.revoked_at,
+        (tb.token_hash IS NOT NULL) AS is_blacklisted,
         u.id,
         u.institution_id,
         u.email,
@@ -605,6 +617,9 @@ class AuthService {
         u.deleted_at
       FROM public.user_sessions s
       JOIN public.users u ON u.id = s.user_id
+      LEFT JOIN public.token_blacklist tb
+        ON tb.token_hash = s.token_hash
+       AND tb.expires_at > NOW()
       WHERE s.token_hash = ${tokenHash}
       LIMIT 1
     `) as DbSessionRow[];
@@ -614,7 +629,7 @@ class AuthService {
       return null;
     }
 
-    if (row.revoked_at !== null) {
+    if (row.revoked_at !== null || row.is_blacklisted) {
       return null;
     }
 
@@ -672,6 +687,246 @@ class AuthService {
       RETURNING id
     `;
     return rows.length;
+  }
+
+  /**
+   * List active, non-expired, non-revoked sessions for the authenticated user.
+   * Never selects or returns token hashes.
+   */
+  public async listActiveSessionsForUser(
+    userId: string,
+    currentSessionId?: string,
+  ): Promise<ActiveSessionSummary[]> {
+    const rows = await sql<
+      Array<{ id: string; created_at: string | Date; expires_at: string | Date }>
+    >`
+      SELECT id, created_at, expires_at
+      FROM public.user_sessions
+      WHERE user_id = ${userId}
+        AND revoked_at IS NULL
+        AND expires_at > NOW()
+      ORDER BY created_at DESC
+      LIMIT 50
+    `;
+    return rows.map((row) => ({
+      id: row.id,
+      createdAt: toIsoString(row.created_at) ?? new Date().toISOString(),
+      expiresAt: toIsoString(row.expires_at) ?? new Date().toISOString(),
+      isCurrent: Boolean(currentSessionId && row.id === currentSessionId),
+    }));
+  }
+
+  /**
+   * Revoke a single active session owned by userId (prevents cross-user IDOR).
+   */
+  public async revokeSessionByIdForUser(userId: string, sessionId: string): Promise<boolean> {
+    const trimmedId = sessionId.trim();
+    if (!trimmedId) return false;
+    const rows = await sql<Array<{ id: string }>>`
+      UPDATE public.user_sessions
+      SET revoked_at = NOW()
+      WHERE id = ${trimmedId}
+        AND user_id = ${userId}
+        AND revoked_at IS NULL
+      RETURNING id
+    `;
+    return rows.length > 0;
+  }
+
+  /**
+   * Initiates a Supabase Auth password recovery email.
+   * Always returns a generic 200 confirmation to prevent account enumeration.
+   */
+  public async requestPasswordReset(
+    rawInput: unknown,
+    hooks?: {
+      resetOverride?: (
+        email: string,
+        redirectTo: string,
+      ) => Promise<{ error: { message: string; status?: number } | null }>;
+    },
+  ): Promise<AuthResult<{ message: string }>> {
+    const parsed = ForgotPasswordSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: parsed.error.issues[0]?.message || "Please enter a valid email address",
+      };
+    }
+
+    const email = parsed.data.email;
+    const appOrigin = (
+      process.env["VITE_APP_URL"] ||
+      serverConfig.corsOrigins[0] ||
+      "http://localhost:5173"
+    ).replace(/\/+$/, "");
+    const redirectTo = `${appOrigin}/auth?mode=reset`;
+
+    const result = hooks?.resetOverride
+      ? await hooks.resetOverride(email, redirectTo)
+      : await createSupabaseAuthClient().auth.resetPasswordForEmail(email, { redirectTo });
+
+    if (result.error) {
+      const msg = result.error.message || "";
+      if (result.error.status === 429 || /rate limit|too many/i.test(msg)) {
+        return {
+          success: false,
+          statusCode: 429,
+          error: "Too many password reset requests. Please wait before trying again.",
+        };
+      }
+      logger.warn("Supabase password reset returned non-fatal error", { reason: msg });
+    }
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        message:
+          "If an account exists for that email address, a password reset link has been sent.",
+      },
+    };
+  }
+
+  /**
+   * Completes password reset using a verified Supabase recovery access token,
+   * updates the password via Supabase Auth Admin, and revokes all active Handover sessions.
+   */
+  public async confirmPasswordReset(
+    rawInput: unknown,
+    hooks?: {
+      verifyRecoveryToken?: (token: string) => Promise<{
+        user: { id: string; email?: string } | null;
+        error: { message: string } | null;
+      }>;
+      updatePasswordOverride?: (
+        authUserId: string,
+        newPassword: string,
+      ) => Promise<{ error: { message: string } | null }>;
+    },
+  ): Promise<AuthResult<{ message: string; revokedSessions: number }>> {
+    const parsed = ResetPasswordSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: parsed.error.issues[0]?.message || "Invalid password reset request",
+      };
+    }
+
+    const { accessToken, newPassword } = parsed.data;
+    const verified = hooks?.verifyRecoveryToken
+      ? await hooks.verifyRecoveryToken(accessToken)
+      : await getSupabaseAdmin()
+          .auth.getUser(accessToken)
+          .then((r) => ({ user: r.data.user, error: r.error }));
+
+    if (verified.error || !verified.user?.id) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: "Password reset link is invalid or has expired. Please request a new reset link.",
+      };
+    }
+
+    const authUserId = verified.user.id;
+    const updateRes = hooks?.updatePasswordOverride
+      ? await hooks.updatePasswordOverride(authUserId, newPassword)
+      : await getSupabaseAdmin().auth.admin.updateUserById(authUserId, {
+          password: newPassword,
+        });
+
+    if (updateRes.error) {
+      logger.warn("Password reset updateUserById failed", { reason: updateRes.error.message });
+      return {
+        success: false,
+        statusCode: 400,
+        error: "Unable to update password. Please request a new password reset link.",
+      };
+    }
+
+    // Revoke all active server-side Handover sessions across every device
+    let revokedSessions = 0;
+    const matchingUsers = await sql<Array<{ id: string }>>`
+      SELECT id
+      FROM public.users
+      WHERE auth_user_id = ${authUserId}::uuid
+        AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (matchingUsers[0]?.id) {
+      revokedSessions = await this.revokeAllSessionsForUser(matchingUsers[0].id);
+    }
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        message:
+          "Your password has been updated and all active sessions have been signed out. Please sign in with your new password.",
+        revokedSessions,
+      },
+    };
+  }
+
+  /**
+   * Resends a Supabase Auth signup verification email (anti-enumeration 200 response).
+   */
+  public async resendVerificationEmail(
+    rawInput: unknown,
+    hooks?: {
+      resendOverride?: (
+        email: string,
+        emailRedirectTo: string,
+      ) => Promise<{ error: { message: string; status?: number } | null }>;
+    },
+  ): Promise<AuthResult<{ message: string }>> {
+    const parsed = ResendVerificationSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: parsed.error.issues[0]?.message || "Please enter a valid email address",
+      };
+    }
+
+    const email = parsed.data.email;
+    const appOrigin = (
+      process.env["VITE_APP_URL"] ||
+      serverConfig.corsOrigins[0] ||
+      "http://localhost:5173"
+    ).replace(/\/+$/, "");
+    const emailRedirectTo = `${appOrigin}/auth`;
+
+    const result = hooks?.resendOverride
+      ? await hooks.resendOverride(email, emailRedirectTo)
+      : await createSupabaseAuthClient().auth.resend({
+          type: "signup",
+          email,
+          options: { emailRedirectTo },
+        });
+
+    if (result.error) {
+      const msg = result.error.message || "";
+      if (result.error.status === 429 || /rate limit|too many/i.test(msg)) {
+        return {
+          success: false,
+          statusCode: 429,
+          error: "Too many verification email requests. Please wait before trying again.",
+        };
+      }
+      logger.warn("Supabase resend verification returned non-fatal error", { reason: msg });
+    }
+
+    return {
+      success: true,
+      statusCode: 200,
+      data: {
+        message:
+          "If an unverified account exists for that email address, a fresh verification email has been sent.",
+      },
+    };
   }
 }
 

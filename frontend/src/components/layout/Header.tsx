@@ -2,6 +2,14 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LogOut, Search, ChevronRight, Menu, X, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { AccountSessionsPanel } from "@/components/common/AccountSessionsPanel";
 import { useAuth } from "@/services/auth";
 import { HandoverLogo } from "@/components/common/HandoverLogo";
 import { submissionsApi } from "@/services/submissionsApi";
@@ -47,6 +55,7 @@ export function Header({
   // Notifications State (System E)
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [sessionsDialogOpen, setSessionsDialogOpen] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     if (!user) return;
@@ -237,8 +246,14 @@ export function Header({
               )}
             </div>
 
-            {/* User Profile Info */}
-            <div className="flex items-center gap-2 px-2 py-1 rounded-md bg-slate-50 border border-slate-200">
+            {/* User Profile & Active Sessions Trigger */}
+            <button
+              type="button"
+              onClick={() => setSessionsDialogOpen(true)}
+              aria-label="Open account and active sessions"
+              title="View active sessions & account security"
+              className="flex items-center gap-2 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+            >
               <div className="w-6 h-6 rounded-md bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-semibold shrink-0">
                 {user.name.charAt(0).toUpperCase()}
               </div>
@@ -255,7 +270,26 @@ export function Header({
                       : `Student${studentProfile?.rollNumber ? ` • ${studentProfile.rollNumber}` : ""}`}
                 </div>
               </div>
-            </div>
+            </button>
+
+            <Dialog open={sessionsDialogOpen} onOpenChange={setSessionsDialogOpen}>
+              <DialogContent className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-xl w-full p-6">
+                <DialogHeader>
+                  <DialogTitle className="text-base font-semibold text-slate-900">
+                    Account Security &amp; Active Sessions
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-slate-500">
+                    Signed in as {user.name} ({user.email})
+                  </DialogDescription>
+                </DialogHeader>
+                <AccountSessionsPanel
+                  onSignedOutAll={() => {
+                    setSessionsDialogOpen(false);
+                    navigate({ to: "/auth" });
+                  }}
+                />
+              </DialogContent>
+            </Dialog>
 
             {/* Sign Out Button */}
             <Button

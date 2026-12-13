@@ -49,6 +49,20 @@
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
 
+  /* Semantic Status Tokens */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-surface: var(--success-surface);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-border: var(--warning-border);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-info-border: var(--info-border);
+  --color-surface-subtle: var(--surface-subtle);
+
   /* Charts: Clean data hierarchy */
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -110,9 +124,21 @@
   --accent: #f1f5f9;
   --accent-foreground: #0f172a;
 
-  /* Semantic Alerts */
+  /* Semantic Alerts & Status Roles (WCAG AA contrast compliant) */
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
+  --success: #047857;
+  --success-foreground: #ffffff;
+  --success-surface: #ecfdf5;
+  --success-border: #a7f3d0;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --warning-surface: #fffbeb;
+  --warning-border: #fde68a;
+  --info: #1d4ed8;
+  --info-surface: #eff6ff;
+  --info-border: #bfdbfe;
+  --surface-subtle: #f1f5f9;
 
   /* Hairline Borders & Inputs (Subtle 8-10% opacity) */
   --border: #e2e8f0;

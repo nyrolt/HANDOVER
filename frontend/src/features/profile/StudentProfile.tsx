@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { UserCheck, ShieldCheck } from "lucide-react";
 import { academicApi, subscribeData } from "@/services/academicApi";
+import { AccountSessionsPanel } from "@/components/common/AccountSessionsPanel";
 import type { ProjectGroup, Section, Student } from "@/types";
 
 interface StudentProfileProps {
@@ -105,6 +106,10 @@ export function StudentProfile({ student }: StudentProfileProps) {
             department advisor for corrections.
           </span>
         </div>
+      </div>
+
+      <div className="max-w-2xl">
+        <AccountSessionsPanel />
       </div>
     </div>
   );

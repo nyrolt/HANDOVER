@@ -1,105 +1,105 @@
-/* Executive Monochrome Design System
- * Dominant: #FFFFFF (white) + #000000 (black)
- * Balanced Accents: rgb(134, 83, 140) (plum) + rgb(246, 220, 58) (gold)
- * Ghost Layers: rgba(0, 0, 0, 0)
+/* Unified Handover Scanner Surface Theme
+ * Aligned with Handover's canonical design tokens in styles.css
+ * (Zero inline styles — fully compliant with strict nonce CSP).
  */
-:root {
-  --exec-white: #ffffff;
-  --exec-black: #000000;
-  --exec-plum: rgb(134, 83, 140);
-  --exec-gold: rgb(246, 220, 58);
-  --exec-ghost: rgba(0, 0, 0, 0);
-}
 
 .exec-canvas {
-  background-color: var(--exec-white);
-  color: var(--exec-black);
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 .exec-header {
-  background-color: var(--exec-black);
-  color: var(--exec-white);
-  border-bottom: 3px solid var(--exec-plum);
+  background-color: var(--foreground);
+  color: var(--card);
+  border-bottom: 1px solid var(--border);
 }
 
 .exec-accent-bar {
-  height: 3px;
-  background: linear-gradient(90deg, var(--exec-plum) 0%, var(--exec-gold) 100%);
+  height: 2px;
+  background-color: var(--primary);
 }
 
 .exec-card {
-  background-color: var(--exec-white);
-  color: var(--exec-black);
-  border: 1.5px solid var(--exec-black);
-  transition: border-color 150ms ease, transform 150ms ease;
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-paper);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .exec-card:hover {
-  border-color: var(--exec-plum);
+  border-color: var(--muted-foreground);
 }
 
 .exec-btn-primary {
-  background-color: var(--exec-gold);
-  color: var(--exec-black);
-  border: 1.5px solid var(--exec-black);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid var(--primary);
   font-weight: 600;
-  transition: filter 150ms ease, transform 120ms ease;
+  transition:
+    opacity 150ms ease,
+    transform 120ms ease;
 }
 
 .exec-btn-primary:hover:not(:disabled) {
-  filter: brightness(0.96);
-  transform: translateY(-1px);
+  opacity: 0.92;
 }
 
 .exec-btn-primary:focus-visible,
+.exec-btn-secondary:focus-visible,
+.exec-btn-ghost:focus-visible,
 .exec-input:focus-visible {
-  outline: 2.5px solid var(--exec-gold);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .exec-btn-secondary {
-  background-color: var(--exec-plum);
-  color: var(--exec-white);
-  border: 1.5px solid var(--exec-plum);
+  background-color: var(--foreground);
+  color: var(--card);
+  border: 1px solid var(--foreground);
   font-weight: 600;
   transition: opacity 150ms ease;
 }
 
 .exec-btn-secondary:hover:not(:disabled) {
-  opacity: 0.92;
+  opacity: 0.9;
 }
 
 .exec-btn-ghost {
-  background-color: var(--exec-ghost);
-  color: var(--exec-black);
-  border: 1px solid var(--exec-black);
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+  border: 1px solid var(--border);
 }
 
 .exec-input {
-  background-color: var(--exec-ghost);
-  color: var(--exec-black);
-  border: 1.5px solid var(--exec-black);
+  background-color: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input);
 }
 
 .exec-nav-active {
-  background-color: var(--exec-plum);
-  color: var(--exec-white);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .exec-badge-gold {
-  background-color: var(--exec-gold);
-  color: var(--exec-black);
+  background-color: var(--success-surface);
+  color: var(--success);
+  border: 1px solid var(--success-border);
 }
 
 .exec-badge-plum {
-  background-color: var(--exec-plum);
-  color: var(--exec-white);
+  background-color: var(--info-surface);
+  color: var(--info);
+  border: 1px solid var(--info-border);
 }
 
 .exec-icon-plum {
-  color: var(--exec-plum);
+  color: var(--primary);
 }
 
 .exec-icon-gold {
-  color: var(--exec-gold);
+  color: var(--primary-foreground);
 }

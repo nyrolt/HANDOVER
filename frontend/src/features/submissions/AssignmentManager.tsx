@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { academicApi, notifyDataChanged, subscribeData } from "@/services/academicApi";
 import { submissionsApi, type SubmissionDetailsResponse } from "@/services/submissionsApi";
 import { SubmissionsBulkVerificationModal } from "@/features/submissions/SubmissionsBulkVerificationModal";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { toast } from "@/components/common/ToastProvider";
 import type { Assignment, Section } from "@/types";
 
 export function AssignmentManager() {
@@ -46,6 +48,8 @@ export function AssignmentManager() {
   const [selectedSubmissionsAssignment, setSelectedSubmissionsAssignment] =
     useState<Assignment | null>(null);
   const [verificationMode, setVerificationMode] = useState<"view" | "scan">("view");
+  const [deletingAssignmentId, setDeletingAssignmentId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     const [secRes, asgRes, subRes, statsRes] = await Promise.all([
@@ -136,14 +140,25 @@ export function AssignmentManager() {
     notifyDataChanged();
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Are you sure you want to delete this assignment?")) {
-      const res = await academicApi.deleteAssignment(id);
+  const handleDelete = (id: string) => {
+    setDeletingAssignmentId(id);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingAssignmentId) return;
+    setIsDeleting(true);
+    try {
+      const res = await academicApi.deleteAssignment(deletingAssignmentId);
       if (!res.success) {
         setErrorMsg(res.error || "Failed to delete assignment.");
+        toast.error("Delete failed", res.error || "Failed to delete assignment.");
         return;
       }
+      toast.success("Assignment deleted");
       notifyDataChanged();
+    } finally {
+      setIsDeleting(false);
+      setDeletingAssignmentId(null);
     }
   };
 
@@ -612,6 +627,16 @@ export function AssignmentManager() {
           onClose={() => setSelectedSubmissionsAssignment(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(deletingAssignmentId)}
+        title="Delete assignment?"
+        description="This will archive the assignment and dismiss its pending reconciliation alerts. Existing submissions are soft-archived."
+        confirmLabel="Delete Assignment"
+        busy={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingAssignmentId(null)}
+      />
     </div>
   );
 }
