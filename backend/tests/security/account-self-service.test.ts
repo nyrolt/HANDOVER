@@ -9,6 +9,13 @@ import type {
   ControllerResponse,
 } from "../../src/modules/auth/auth.controller.js";
 
+function makeTestJwt(payload: Record<string, unknown>): string {
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = crypto.randomBytes(24).toString("base64url");
+  return `${header}.${body}.${sig}`;
+}
+
 function createMockRes() {
   const state: {
     statusCode: number;
@@ -70,6 +77,16 @@ describe("P3-2 Account Self-Service: Password Recovery, Verification Resend & Ac
   const sessAExpired = `sess_p3_aexp_${tag}`;
   const sessB1 = `sess_p3_b1_${tag}`;
   const rawTokenA1 = `tok_${crypto.randomBytes(28).toString("hex")}`;
+  const validRecoveryJwt = makeTestJwt({
+    sub: authUuidA,
+    amr: [{ method: "recovery", timestamp: Math.floor(Date.now() / 1000) }],
+    exp: Math.floor(Date.now() / 1000) + 1800,
+  });
+  const ordinaryLoginJwt = makeTestJwt({
+    sub: authUuidA,
+    amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) }],
+    exp: Math.floor(Date.now() / 1000) + 1800,
+  });
 
   beforeAll(async () => {
     await sql`
@@ -108,7 +125,13 @@ describe("P3-2 Account Self-Service: Password Recovery, Verification Resend & Ac
 
   afterAll(async () => {
     await sql`DELETE FROM public.user_sessions WHERE id IN (${sessA1}, ${sessA2}, ${sessAExpired}, ${sessB1})`;
-    await sql`DELETE FROM public.token_blacklist WHERE token_hash = ${hashSessionToken(rawTokenA1)}`;
+    await sql`
+      DELETE FROM public.token_blacklist
+      WHERE token_hash IN (
+        ${hashSessionToken(rawTokenA1)},
+        ${hashSessionToken(`recovery:${validRecoveryJwt}`)}
+      )
+    `;
     await sql`DELETE FROM public.institutions WHERE id = ${instId}`;
   });
 
@@ -141,16 +164,16 @@ describe("P3-2 Account Self-Service: Password Recovery, Verification Resend & Ac
     expect(throttled.statusCode).toBe(429);
   });
 
-  it("validates password reset strength, rejects expired/invalid tokens, and updates valid recovery tokens", async () => {
+  it("enforces password strength, rejects expired/ordinary/replayed tokens, and accepts single-use recovery JWTs", async () => {
     const weak = await authService.confirmPasswordReset({
-      accessToken: "x".repeat(40),
+      accessToken: validRecoveryJwt,
       newPassword: "weak",
     });
     expect(weak.success).toBe(false);
     expect(weak.statusCode).toBe(400);
 
     const expired = await authService.confirmPasswordReset(
-      { accessToken: "x".repeat(40), newPassword: "StrongPassword1" },
+      { accessToken: validRecoveryJwt, newPassword: "StrongPassword1" },
       {
         verifyRecoveryToken: async () => ({
           user: null,
@@ -162,15 +185,38 @@ describe("P3-2 Account Self-Service: Password Recovery, Verification Resend & Ac
     expect(expired.statusCode).toBe(400);
     expect(expired.error).toMatch(/invalid or has expired/i);
 
-    let updatedPasswordFor = "";
-    const ok = await authService.confirmPasswordReset(
-      { accessToken: "y".repeat(40), newPassword: "StrongPassword1" },
+    // Ordinary non-recovery access token MUST be rejected even if Supabase getUser succeeds
+    let ordinaryUpdateCalled = false;
+    const ordinaryRejected = await authService.confirmPasswordReset(
+      { accessToken: ordinaryLoginJwt, newPassword: "StrongPassword1" },
       {
         verifyRecoveryToken: async () => ({
-          user: { id: crypto.randomUUID(), email: userA.email },
+          user: { id: authUuidA, email: userA.email },
+          error: null,
+        }),
+        updatePasswordOverride: async () => {
+          ordinaryUpdateCalled = true;
+          return { error: null };
+        },
+      },
+    );
+    expect(ordinaryRejected.success).toBe(false);
+    expect(ordinaryRejected.statusCode).toBe(400);
+    expect(ordinaryRejected.error).toMatch(/recovery credential/i);
+    expect(ordinaryUpdateCalled).toBe(false);
+
+    // Valid recovery JWT succeeds once
+    let updateCalls = 0;
+    let updatedPasswordFor = "";
+    const ok = await authService.confirmPasswordReset(
+      { accessToken: validRecoveryJwt, newPassword: "StrongPassword1" },
+      {
+        verifyRecoveryToken: async () => ({
+          user: { id: authUuidA, email: userA.email },
           error: null,
         }),
         updatePasswordOverride: async (uid) => {
+          updateCalls += 1;
           updatedPasswordFor = uid;
           return { error: null };
         },
@@ -178,7 +224,27 @@ describe("P3-2 Account Self-Service: Password Recovery, Verification Resend & Ac
     );
     expect(ok.success).toBe(true);
     expect(ok.statusCode).toBe(200);
-    expect(updatedPasswordFor.length).toBeGreaterThan(10);
+    expect(updatedPasswordFor).toBe(authUuidA);
+    expect(updateCalls).toBe(1);
+
+    // Replaying the exact same recovery JWT MUST be blocked immediately
+    const replayed = await authService.confirmPasswordReset(
+      { accessToken: validRecoveryJwt, newPassword: "AnotherPassword2" },
+      {
+        verifyRecoveryToken: async () => ({
+          user: { id: authUuidA, email: userA.email },
+          error: null,
+        }),
+        updatePasswordOverride: async () => {
+          updateCalls += 1;
+          return { error: null };
+        },
+      },
+    );
+    expect(replayed.success).toBe(false);
+    expect(replayed.statusCode).toBe(400);
+    expect(replayed.error).toMatch(/already been used|expired/i);
+    expect(updateCalls).toBe(1);
   });
 
   it("handles resend verification email with validation and anti-enumeration 200", async () => {

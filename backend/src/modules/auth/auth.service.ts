@@ -117,6 +117,54 @@ function mapStudentRow(row: DbStudentRow): Student {
   };
 }
 
+/**
+ * Decodes the payload claims of a Supabase JWT ONLY AFTER `supabaseAdmin.auth.getUser()`
+ * has cryptographically verified the token signature, issuer, and expiry.
+ * Verifies that the JWT `amr` (Authentication Methods Reference) explicitly includes `recovery`,
+ * preventing ordinary login access tokens from being abused on `/api/auth/reset-password`.
+ */
+export function inspectVerifiedRecoveryJwt(token: string): {
+  isRecovery: boolean;
+  expiresAt: Date;
+} {
+  const defaultExpiry = new Date(Date.now() + 60 * 60 * 1000);
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) {
+    return { isRecovery: false, expiresAt: defaultExpiry };
+  }
+
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(Buffer.from(padded, "base64").toString("utf8")) as {
+      amr?: Array<string | { method?: string }>;
+      exp?: number;
+    };
+
+    const amr = Array.isArray(payload.amr) ? payload.amr : [];
+    const isRecovery = amr.some((entry) => {
+      if (typeof entry === "string") {
+        return entry.toLowerCase() === "recovery";
+      }
+      return (
+        typeof entry === "object" &&
+        entry !== null &&
+        typeof entry.method === "string" &&
+        entry.method.toLowerCase() === "recovery"
+      );
+    });
+
+    const expiresAt =
+      typeof payload.exp === "number" && Number.isFinite(payload.exp) && payload.exp > 0
+        ? new Date(Math.max(payload.exp * 1000, Date.now() + 5 * 60 * 1000))
+        : defaultExpiry;
+
+    return { isRecovery, expiresAt };
+  } catch {
+    return { isRecovery: false, expiresAt: defaultExpiry };
+  }
+}
+
 export function hashSessionToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
 }
@@ -791,6 +839,7 @@ class AuthService {
 
   /**
    * Completes password reset using a verified Supabase recovery access token,
+   * enforces recovery-only AMR claims and single-use replay protection,
    * updates the password via Supabase Auth Admin, and revokes all active Handover sessions.
    */
   public async confirmPasswordReset(
@@ -816,6 +865,20 @@ class AuthService {
     }
 
     const { accessToken, newPassword } = parsed.data;
+    const recoveryReplayKey = `recovery:${accessToken}`;
+
+    // Block replayed recovery tokens before calling Supabase Auth
+    const alreadyUsed = await TokenBlacklistService.isTokenBlacklisted(recoveryReplayKey);
+    if (alreadyUsed) {
+      logger.warn("Blocked replayed password recovery token");
+      return {
+        success: false,
+        statusCode: 400,
+        error:
+          "Password reset link is invalid, has already been used, or has expired. Please request a new reset link.",
+      };
+    }
+
     const verified = hooks?.verifyRecoveryToken
       ? await hooks.verifyRecoveryToken(accessToken)
       : await getSupabaseAdmin()
@@ -827,6 +890,20 @@ class AuthService {
         success: false,
         statusCode: 400,
         error: "Password reset link is invalid or has expired. Please request a new reset link.",
+      };
+    }
+
+    // Reject ordinary non-recovery access tokens (must carry signed amr: ["recovery"])
+    const jwtClaims = inspectVerifiedRecoveryJwt(accessToken);
+    if (!jwtClaims.isRecovery) {
+      logger.warn("Rejected non-recovery access token on password reset endpoint", {
+        authUserId: verified.user.id,
+      });
+      return {
+        success: false,
+        statusCode: 400,
+        error:
+          "Invalid recovery credential. Please open the password reset link sent to your email.",
       };
     }
 
@@ -844,6 +921,27 @@ class AuthService {
         statusCode: 400,
         error: "Unable to update password. Please request a new password reset link.",
       };
+    }
+
+    // Prevent recovery token replay immediately across all replicas
+    const ttlSeconds = Math.max(
+      300,
+      Math.ceil((jwtClaims.expiresAt.getTime() - Date.now()) / 1000),
+    );
+    await TokenBlacklistService.revokeToken(recoveryReplayKey, {
+      reason: "password_recovery_used",
+      ttlSeconds,
+    });
+
+    // Best-effort revocation of upstream Supabase Auth sessions
+    if (!hooks?.verifyRecoveryToken) {
+      try {
+        await getSupabaseAdmin().auth.admin.signOut(accessToken, "global");
+      } catch (signOutErr) {
+        logger.warn("Upstream Supabase signOut after password reset failed", {
+          reason: signOutErr instanceof Error ? signOutErr.message : String(signOutErr),
+        });
+      }
     }
 
     // Revoke all active server-side Handover sessions across every device

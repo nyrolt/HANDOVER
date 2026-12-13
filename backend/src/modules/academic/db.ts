@@ -1155,23 +1155,87 @@ class PostgresAcademicStore {
   // --- Marks ---
   public async getMarks(sectionId: string, actor: User): Promise<StudentMarks[]> {
     const institutionId = requireInstitutionId(actor);
-    await this.assertSectionAccess(sectionId, actor);
+    if (actor.role !== "teacher" && actor.role !== "admin") {
+      throw new AuthorizationError("Forbidden", "FORBIDDEN");
+    }
 
-    const rows = (await sql<MarksRow[]>`
+    const rows = (await sql<
+      Array<{
+        section_exists: boolean;
+        section_institution_id: string | null;
+        section_teacher_id: string | null;
+        marks_json: MarksRow[] | string;
+      }>
+    >`
+      WITH target_sec AS (
+        SELECT id, institution_id, teacher_id
+        FROM public.sections
+        WHERE id = ${sectionId}
+          AND deleted_at IS NULL
+        LIMIT 1
+      ),
+      authorized_sec AS (
+        SELECT id
+        FROM target_sec
+        WHERE institution_id = ${institutionId}
+          AND (${actor.role === "admin"} OR teacher_id = ${actor.id})
+      )
       SELECT
-        m.id, m.institution_id, m.section_id, m.student_id,
-        m.internal_marks, m.lab_record_marks, m.practical_marks, m.project_marks,
-        m.assignment_marks, m.total, m.max_total, m.updated_by, m.updated_at, m.deleted_at
-      FROM public.marks m
-      JOIN public.students st ON st.id = m.student_id
-      WHERE m.section_id = ${sectionId}
-        AND m.institution_id = ${institutionId}
-        AND m.deleted_at IS NULL
-        AND st.deleted_at IS NULL
-      ORDER BY st.roll_number ASC
-    `) as MarksRow[];
+        EXISTS (SELECT 1 FROM target_sec) AS section_exists,
+        (SELECT institution_id FROM target_sec LIMIT 1) AS section_institution_id,
+        (SELECT teacher_id FROM target_sec LIMIT 1) AS section_teacher_id,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.roll_number ASC)
+            FROM (
+              SELECT
+                st.roll_number,
+                jsonb_build_object(
+                  'id', m.id,
+                  'institution_id', m.institution_id,
+                  'section_id', m.section_id,
+                  'student_id', m.student_id,
+                  'internal_marks', m.internal_marks,
+                  'lab_record_marks', m.lab_record_marks,
+                  'practical_marks', m.practical_marks,
+                  'project_marks', m.project_marks,
+                  'assignment_marks', m.assignment_marks,
+                  'total', m.total,
+                  'max_total', m.max_total,
+                  'updated_by', m.updated_by,
+                  'updated_at', m.updated_at,
+                  'deleted_at', m.deleted_at
+                ) AS row_data
+              FROM public.marks m
+              JOIN public.students st ON st.id = m.student_id
+              WHERE EXISTS (SELECT 1 FROM authorized_sec)
+                AND m.section_id = ${sectionId}
+                AND m.institution_id = ${institutionId}
+                AND m.deleted_at IS NULL
+                AND st.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS marks_json
+    `) as Array<{
+      section_exists: boolean;
+      section_institution_id: string | null;
+      section_teacher_id: string | null;
+      marks_json: MarksRow[] | string;
+    }>;
 
-    return rows.map(mapMarks);
+    const result = rows[0];
+    if (!result || !result.section_exists) {
+      throw new AuthorizationError("Section not found", "NOT_FOUND");
+    }
+    if (result.section_institution_id !== institutionId) {
+      throw new AuthorizationError("Access denied across institutions", "FORBIDDEN");
+    }
+    if (actor.role === "teacher" && result.section_teacher_id !== actor.id) {
+      throw new AuthorizationError("Access denied: you do not own this section", "FORBIDDEN");
+    }
+
+    return parseJsonArray<MarksRow>(result.marks_json).map(mapMarks);
   }
 
   public async getStudentMarks(studentId: string, actor: User): Promise<StudentMarks | null> {
@@ -1539,7 +1603,7 @@ class PostgresAcademicStore {
 
   /**
    * Loads section metadata, students, marks, and project groups with a single
-   * authorization check and concurrent queries (eliminates 3 duplicate section checks).
+   * authorization check and single Postgres CTE round-trip (1 query instead of 4 across 2 RTTs).
    */
   public async getSectionSpreadsheetBundle(
     sectionId: string,
@@ -1551,50 +1615,170 @@ class PostgresAcademicStore {
     groups: ProjectGroup[];
   }> {
     const institutionId = requireInstitutionId(actor);
-    const section = await this.assertSectionAccess(sectionId, actor);
+    if (actor.role !== "teacher" && actor.role !== "admin") {
+      throw new AuthorizationError("Forbidden", "FORBIDDEN");
+    }
 
-    const [studentRows, markRows, groupRows] = await Promise.all([
-      sql<StudentRow[]>`
+    const rows = (await sql<
+      Array<{
+        section_row: SectionRow | string | null;
+        students_json: StudentRow[] | string;
+        marks_json: MarksRow[] | string;
+        groups_json: ProjectGroupRow[] | string;
+      }>
+    >`
+      WITH target_sec AS (
         SELECT
-          id, user_id, institution_id, section_id, name, roll_number, email,
-          project_group_id, created_at, updated_at, deleted_at
-        FROM public.students
-        WHERE section_id = ${sectionId}
-          AND institution_id = ${institutionId}
+          id, institution_id, section_name, course_name, academic_year,
+          teacher_id, created_at, updated_at, deleted_at
+        FROM public.sections
+        WHERE id = ${sectionId}
           AND deleted_at IS NULL
-        ORDER BY roll_number ASC, created_at ASC
-      `,
-      sql<MarksRow[]>`
-        SELECT
-          m.id, m.institution_id, m.section_id, m.student_id,
-          m.internal_marks, m.lab_record_marks, m.practical_marks, m.project_marks,
-          m.assignment_marks, m.total, m.max_total, m.updated_by, m.updated_at, m.deleted_at
-        FROM public.marks m
-        JOIN public.students st ON st.id = m.student_id
-        WHERE m.section_id = ${sectionId}
-          AND m.institution_id = ${institutionId}
-          AND m.deleted_at IS NULL
-          AND st.deleted_at IS NULL
-        ORDER BY st.roll_number ASC
-      `,
-      sql<ProjectGroupRow[]>`
-        SELECT
-          id, institution_id, section_id, group_name, project_title, project_description,
-          guide, project_marks, max_project_marks, status, approved_by, members,
-          created_at, updated_at, deleted_at
-        FROM public.project_groups
+        LIMIT 1
+      ),
+      authorized_sec AS (
+        SELECT id
+        FROM target_sec
         WHERE institution_id = ${institutionId}
-          AND section_id = ${sectionId}
-          AND deleted_at IS NULL
-        ORDER BY created_at DESC
-      `,
-    ]);
+          AND (${actor.role === "admin"} OR teacher_id = ${actor.id})
+      )
+      SELECT
+        (
+          SELECT jsonb_build_object(
+            'id', s.id,
+            'institution_id', s.institution_id,
+            'section_name', s.section_name,
+            'course_name', s.course_name,
+            'academic_year', s.academic_year,
+            'teacher_id', s.teacher_id,
+            'created_at', s.created_at,
+            'updated_at', s.updated_at,
+            'deleted_at', s.deleted_at
+          )
+          FROM target_sec s
+          LIMIT 1
+        ) AS section_row,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.roll_number ASC, sub.created_at ASC)
+            FROM (
+              SELECT
+                st.roll_number,
+                st.created_at,
+                jsonb_build_object(
+                  'id', st.id,
+                  'user_id', st.user_id,
+                  'institution_id', st.institution_id,
+                  'section_id', st.section_id,
+                  'name', st.name,
+                  'roll_number', st.roll_number,
+                  'email', st.email,
+                  'project_group_id', st.project_group_id,
+                  'created_at', st.created_at,
+                  'updated_at', st.updated_at,
+                  'deleted_at', st.deleted_at
+                ) AS row_data
+              FROM public.students st
+              WHERE EXISTS (SELECT 1 FROM authorized_sec)
+                AND st.section_id = ${sectionId}
+                AND st.institution_id = ${institutionId}
+                AND st.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS students_json,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.roll_number ASC)
+            FROM (
+              SELECT
+                st.roll_number,
+                jsonb_build_object(
+                  'id', m.id,
+                  'institution_id', m.institution_id,
+                  'section_id', m.section_id,
+                  'student_id', m.student_id,
+                  'internal_marks', m.internal_marks,
+                  'lab_record_marks', m.lab_record_marks,
+                  'practical_marks', m.practical_marks,
+                  'project_marks', m.project_marks,
+                  'assignment_marks', m.assignment_marks,
+                  'total', m.total,
+                  'max_total', m.max_total,
+                  'updated_by', m.updated_by,
+                  'updated_at', m.updated_at,
+                  'deleted_at', m.deleted_at
+                ) AS row_data
+              FROM public.marks m
+              JOIN public.students st ON st.id = m.student_id
+              WHERE EXISTS (SELECT 1 FROM authorized_sec)
+                AND m.section_id = ${sectionId}
+                AND m.institution_id = ${institutionId}
+                AND m.deleted_at IS NULL
+                AND st.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS marks_json,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.created_at DESC)
+            FROM (
+              SELECT
+                g.created_at,
+                jsonb_build_object(
+                  'id', g.id,
+                  'institution_id', g.institution_id,
+                  'section_id', g.section_id,
+                  'group_name', g.group_name,
+                  'project_title', g.project_title,
+                  'project_description', g.project_description,
+                  'guide', g.guide,
+                  'project_marks', g.project_marks,
+                  'max_project_marks', g.max_project_marks,
+                  'status', g.status,
+                  'approved_by', g.approved_by,
+                  'members', g.members,
+                  'created_at', g.created_at,
+                  'updated_at', g.updated_at,
+                  'deleted_at', g.deleted_at
+                ) AS row_data
+              FROM public.project_groups g
+              WHERE EXISTS (SELECT 1 FROM authorized_sec)
+                AND g.institution_id = ${institutionId}
+                AND g.section_id = ${sectionId}
+                AND g.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS groups_json
+    `) as Array<{
+      section_row: SectionRow | string | null;
+      students_json: StudentRow[] | string;
+      marks_json: MarksRow[] | string;
+      groups_json: ProjectGroupRow[] | string;
+    }>;
+
+    const result = rows[0];
+    const rawSec =
+      typeof result?.section_row === "string"
+        ? (JSON.parse(result.section_row) as SectionRow)
+        : result?.section_row;
+    if (!rawSec) {
+      throw new AuthorizationError("Section not found", "NOT_FOUND");
+    }
+    if (rawSec.institution_id !== institutionId) {
+      throw new AuthorizationError("Access denied across institutions", "FORBIDDEN");
+    }
+    if (actor.role === "teacher" && rawSec.teacher_id !== actor.id) {
+      throw new AuthorizationError("Access denied: you do not own this section", "FORBIDDEN");
+    }
 
     return {
-      section,
-      students: (studentRows as StudentRow[]).map(mapStudent),
-      marksList: (markRows as MarksRow[]).map(mapMarks),
-      groups: (groupRows as ProjectGroupRow[]).map(mapProjectGroup),
+      section: mapSection(rawSec),
+      students: parseJsonArray<StudentRow>(result?.students_json ?? null).map(mapStudent),
+      marksList: parseJsonArray<MarksRow>(result?.marks_json ?? null).map(mapMarks),
+      groups: parseJsonArray<ProjectGroupRow>(result?.groups_json ?? null).map(mapProjectGroup),
     };
   }
 
