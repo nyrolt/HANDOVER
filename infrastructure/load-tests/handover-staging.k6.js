@@ -126,18 +126,29 @@ function authenticate(email, password, role) {
 }
 
 export function setup() {
+  const teacherAccountsRaw = __ENV.TEACHER_ACCOUNTS_JSON;
+  let teacherAccounts = [];
+  if (teacherAccountsRaw) {
+    teacherAccounts = JSON.parse(teacherAccountsRaw);
+  }
   const teacherEmail = __ENV.TEACHER_EMAIL;
   const teacherPassword = __ENV.TEACHER_PASSWORD;
+  if (teacherAccounts.length === 0) {
+    if (!teacherEmail || !teacherPassword) {
+      throw new Error(
+        "Set TEACHER_EMAIL and TEACHER_PASSWORD (or TEACHER_ACCOUNTS_JSON) for staging load tests.",
+      );
+    }
+    teacherAccounts = [{ email: teacherEmail, password: teacherPassword }];
+  }
   const studentEmail = __ENV.STUDENT_EMAIL;
   const studentPassword = __ENV.STUDENT_PASSWORD;
-  if (!teacherEmail || !teacherPassword) {
-    throw new Error("Set TEACHER_EMAIL and TEACHER_PASSWORD for staging load tests.");
-  }
-  return { teacherEmail, teacherPassword, studentEmail, studentPassword };
+  return { teacherAccounts, studentEmail, studentPassword };
 }
 
 export default function (data) {
-  const auth = authenticate(data.teacherEmail, data.teacherPassword, "teacher");
+  const account = data.teacherAccounts[(__VU - 1) % data.teacherAccounts.length];
+  const auth = authenticate(account.email, account.password, "teacher");
   if (!auth) {
     sleep(1);
     return;

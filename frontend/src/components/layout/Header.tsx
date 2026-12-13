@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { AccountSessionsPanel } from "@/components/common/AccountSessionsPanel";
 import { useAuth } from "@/services/auth";
@@ -247,32 +248,32 @@ export function Header({
             </div>
 
             {/* User Profile & Active Sessions Trigger */}
-            <button
-              type="button"
-              onClick={() => setSessionsDialogOpen(true)}
-              aria-label="Open account and active sessions"
-              title="View active sessions & account security"
-              className="flex items-center gap-2 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
-            >
-              <div className="w-6 h-6 rounded-md bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-semibold shrink-0">
-                {user.name.charAt(0).toUpperCase()}
-              </div>
-
-              <div className="text-left text-xs leading-tight min-w-0 hidden xs:block sm:block">
-                <div className="font-medium text-slate-900 truncate max-w-[120px] sm:max-w-[160px]">
-                  {user.name}
-                </div>
-                <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
-                  {isAdmin
-                    ? "Administrator"
-                    : isTeacher
-                      ? "Faculty"
-                      : `Student${studentProfile?.rollNumber ? ` • ${studentProfile.rollNumber}` : ""}`}
-                </div>
-              </div>
-            </button>
-
             <Dialog open={sessionsDialogOpen} onOpenChange={setSessionsDialogOpen}>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Open account and active sessions"
+                  title="View active sessions & account security"
+                  className="flex items-center gap-2 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+                >
+                  <div className="w-6 h-6 rounded-md bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-semibold shrink-0">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+
+                  <div className="text-left text-xs leading-tight min-w-0 hidden xs:block sm:block">
+                    <div className="font-medium text-slate-900 truncate max-w-[120px] sm:max-w-[160px]">
+                      {user.name}
+                    </div>
+                    <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
+                      {isAdmin
+                        ? "Administrator"
+                        : isTeacher
+                          ? "Faculty"
+                          : `Student${studentProfile?.rollNumber ? ` • ${studentProfile.rollNumber}` : ""}`}
+                    </div>
+                  </div>
+                </button>
+              </DialogTrigger>
               <DialogContent className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-xl w-full p-6">
                 <DialogHeader>
                   <DialogTitle className="text-base font-semibold text-slate-900">

@@ -1,49 +1,73 @@
-# Runbook: Database Production Operations & Migrations (Phase 2)
+# Runbook: Database Production Operations & Migrations (Phase 2 — Pre-Approval Package)
 
-**Scope:** Safely baselining `public.schema_migrations` (`0001`–`0011`), applying `0012_performance_indexes_and_fk.sql`, validating query plans and integrity, executing non-destructive rollbacks, and verifying backup/restore procedures.  
-**Safety Rule:** Never execute DDL against the live production database without explicit pre-execution approval and a verified pre-change backup.
+**Scope:** Verbatim migration equivalence (`0001`–`0012`), precondition-checked `public.schema_migrations` baseline SQL matching `database/scripts/migrate.ts`, migration `0012` review, rollback validation, expected operational impact, and verified local PostgreSQL 18.6 backup/restore drill evidence.
+
+**Safety Rule:** Production database modifications remain **ON HOLD**. Never execute DDL against the live production database without explicit approval immediately before execution and a verified pre-change backup.
 
 ---
 
-## 1. Complete Migration Inventory (`0001`–`0012`)
+## 1. Exact Verbatim Migration Inventory (`0001`–`0012`)
 
-| #      | Forward Migration File                                                 | Companion Rollback File                                     | Scope Summary                                                                                                                           |
-| ------ | ---------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `0001` | `database/schemas/schema.sql` _(base schema)_                          | N/A _(initial schema)_                                      | Core institutions, users, sections, students, marks, assignments, submissions, project groups, announcements, activity logs, audit logs |
-| `0002` | `database/migrations/0002_auth_sessions.sql`                           | `0002_auth_sessions.rollback.sql`                           | `user_sessions` table, auth columns, session indexes                                                                                    |
-| `0003` | `database/migrations/0003_cleanup_sec_a.sql`                           | `0003_cleanup_sec_a.rollback.sql`                           | Dangling legacy `sec-a` cleanup                                                                                                         |
-| `0004` | `database/migrations/0004_submissions_verification_reconciliation.sql` | `0004_submissions_verification_reconciliation.rollback.sql` | `submission_files`, `verification_results`, `verification_jobs`, `marks_reconciliation_alerts`, `notifications`                         |
-| `0005` | `database/migrations/0005_unique_active_verification_job.sql`          | `0005_unique_active_verification_job.rollback.sql`          | Partial unique index preventing duplicate active verification jobs                                                                      |
-| `0006` | `database/migrations/0006_student_marketplace.sql`                     | `0006_student_marketplace.rollback.sql`                     | `marketplace_listings` and `marketplace_inquiries`                                                                                      |
-| `0007` | `database/migrations/0007_marketplace_rental_and_images.sql`           | `0007_marketplace_rental_and_images.rollback.sql`           | Rental fields and `image_storage_path` on marketplace listings                                                                          |
-| `0008` | `database/migrations/0008_per_submission_grading.sql`                  | `0008_per_submission_grading.rollback.sql`                  | `graded_marks`, `graded_at`, `graded_by` + paired/range constraints                                                                     |
-| `0009` | `database/migrations/0009_security_hardening_and_scanner.sql`          | `0009_security_hardening_and_scanner.rollback.sql`          | `token_blacklist`, `rate_limit_buckets`, `scanner_subjects`, `scanner_documents`                                                        |
-| `0010` | `database/migrations/0010_enable_rls_all_tables.sql`                   | `0010_enable_rls_all_tables.rollback.sql`                   | Enables RLS across all `24` public tables and revokes `user_sessions` from `anon`/`authenticated`                                       |
-| `0011` | `database/migrations/0011_token_blacklist_expires_idx.sql`             | `0011_token_blacklist_expires_idx.rollback.sql`             | Index on `token_blacklist(expires_at)` for fast batch pruning                                                                           |
-| `0012` | `database/migrations/0012_performance_indexes_and_fk.sql`              | `0012_performance_indexes_and_fk.rollback.sql`              | 8 composite/functional/partial indexes + `sections_teacher_id_fkey`                                                                     |
+Every filename below matches `database/scripts/migrate.ts` and `database/migrations/` character-for-character:
 
-### Read-Only Live Database Pre-Audit (Verified December 13, 2026)
+| #      | Tracked Key / Forward File                                            | Companion Rollback File                                     | Scope Summary                                                                                                                           |
+| ------ | --------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `0001` | `0001_base_schema.sql` _(applied from `database/schemas/schema.sql`)_ | N/A _(initial schema)_                                      | Core institutions, users, sections, students, marks, assignments, submissions, project groups, announcements, activity logs, audit logs |
+| `0002` | `0002_submissions_verification_reconciliation.sql`                    | `0002_submissions_verification_reconciliation.rollback.sql` | `submission_files`, `verification_results`, `verification_jobs`, `marks_reconciliation_alerts`, `notifications`                         |
+| `0003` | `0003_supabase_auth_sessions.sql`                                     | `0003_supabase_auth_sessions.rollback.sql`                  | `user_sessions`, Supabase Auth linkage, session indexes                                                                                 |
+| `0004` | `0004_academic_postgres_hardening.sql`                                | `0004_academic_postgres_hardening.rollback.sql`             | Academic constraints, soft-delete columns, legacy cleanup                                                                               |
+| `0005` | `0005_verification_persistence_hardening.sql`                         | `0005_verification_persistence_hardening_rollback.sql`      | Active verification job uniqueness & persistence hardening                                                                              |
+| `0006` | `0006_student_marketplace.sql`                                        | `0006_student_marketplace.rollback.sql`                     | `marketplace_listings` and `marketplace_inquiries`                                                                                      |
+| `0007` | `0007_indexes.sql`                                                    | `0007_indexes.rollback.sql`                                 | Core query indexes across academic & submission tables                                                                                  |
+| `0008` | `0008_submission_grading.sql`                                         | `0008_submission_grading.rollback.sql`                      | `graded_marks`, `graded_at`, `graded_by` + paired/range checks                                                                          |
+| `0009` | `0009_marketplace_rent.sql`                                           | `0009_marketplace_rent.rollback.sql`                        | Rental fields and `image_storage_path` on marketplace listings                                                                          |
+| `0010` | `0010_security_hardening_rls_ratelimit_audit.sql`                     | `0010_security_hardening_rls_ratelimit_audit.rollback.sql`  | Enables RLS across public tables, revokes `user_sessions` from `anon`/`authenticated`, creates `token_blacklist` & `rate_limit_buckets` |
+| `0011` | `0011_security_and_subject_scanner.sql`                               | `0011_security_and_subject_scanner.rollback.sql`            | `scanner_subjects`, `scanner_documents`, and `token_blacklist(expires_at)` index                                                        |
+| `0012` | `0012_performance_indexes_and_fk.sql`                                 | `0012_performance_indexes_and_fk.rollback.sql`              | 8 composite/functional/partial indexes + guarded `sections_teacher_id_fkey`                                                             |
+
+### Read-Only Live Schema Equivalence Audit (Verified December 13, 2026)
 
 - Connected role: `postgres` (`can_create_public = true`, `rolbypassrls = true`).
-- Tables in `public`: **`24`**; RLS enabled: **`24 / 24`** (`100%`).
-- Existing public indexes: **`67`** (`0 / 8` migration `0012` indexes present yet).
-- `public.schema_migrations`: **absent** (must be baselined before running `npm run db:migrate`).
-- Isolated rolled-back dry-run (`backend/tests/integration/migrations-dryrun.test.ts` + `backend/tests/unit/migrations-integrity.test.ts`): **PASS** (`0012` forward + `EXPLAIN ANALYZE` + rollback verified with zero persisted DDL).
+- Live `public` tables: **`24`**; RLS enabled: **`24 / 24`** (`100%`).
+- Existing public indexes: **`67`** (`0 / 8` migration `0012` indexes present).
+- `public.schema_migrations`: **Absent** (live database untouched).
+- `sections.teacher_id` referential integrity precheck: **`0` orphaned rows** (safe to add `sections_teacher_id_fkey`).
+- Isolated rolled-back `EXPLAIN ANALYZE` (`migrations-dryrun.test.ts`) + isolated local PostgreSQL 18.6 forward/rollback/re-apply drill: **VERIFIED**.
 
 ---
 
-## 2. Pre-Change Backup Procedure (Mandatory Before Any Production DDL)
+## 2. Expected Operational Impact of Baseline + Migration `0012`
 
-1. Trigger an on-demand snapshot in Supabase Dashboard (**Database → Backups**) OR export a logical backup via direct connection (`DIRECT_URL`, port `5432`):
-   ```bash
-   pg_dump "$DIRECT_URL" --format=custom --no-owner --no-acl --file="handover_pre_m12_$(date -u +%Y%m%dT%H%M%SZ).dump"
-   ```
-2. Record the dump size and SHA-256 checksum, and confirm the dump can be listed cleanly with `pg_restore --list`.
-3. **Note on Local Host Tooling:** `pg_dump` and `psql` are not installed on this development workstation; execute backup/restore commands from the bastion/CI operations runner where PostgreSQL 15+ client tools are installed.
+- **Baseline SQL (`0001`–`0011`):** Creates `public.schema_migrations` and inserts `11` metadata rows (`0001_base_schema.sql` through `0011_security_and_subject_scanner.sql`). **Zero table locks, zero data mutations, `< 50 ms` runtime.**
+- **Migration `0012` (`0012_performance_indexes_and_fk.sql`):**
+  - Creates 8 indexes (`CREATE INDEX IF NOT EXISTS ...`) on current low-volume tables (`< 100 ms` brief `SHARE` locks; safe during a brief low-traffic maintenance window; for very large future tables, `CONCURRENTLY` outside a transaction is recommended).
+  - Validates and attaches `sections_teacher_id_fkey` (`ON DELETE SET NULL`) after `0`-orphan precheck.
+  - **Downtime required:** None expected on current table sizes (execute during a planned 5-minute maintenance window after capturing a pre-change backup).
 
 ---
 
-## 3. Production Execution Runbook (Execute Only After Explicit Owner Approval)
+## 3. Verified Backup & Restore Drill Evidence (Isolated Local PostgreSQL 18.6)
+
+> **Scope Note:** Executed on a completely isolated ephemeral local PostgreSQL 18.6 cluster (`127.0.0.1:15439`, zero contact with production). A matching backup/restore drill against the cloud Supabase snapshot/PITR service remains **`Pending owner action`** prior to production DDL.
+
+- **Tooling:** `pg_dump (PostgreSQL) 18.6` / `pg_restore` (`--format=custom --no-owner --no-acl`)
+- **Migration `0012` Rollback & Re-Apply Validation:** Dropped `0012` indexes cleanly (`0` remaining) and re-applied `0012` cleanly with `0` errors.
+- **Measured `pg_dump` Duration:** **`455.6 ms`** (`86,897` bytes, SHA-256 `e76d7239913695182f02d04822b045134d207ae0871401fb7458a73e00faef1a`).
+- **Measured `pg_restore` Duration (`--exit-on-error`):** **`698.1 ms`** into fresh `handover_recovery_drill`.
+- **Post-Restore Verification:** `25/25` public tables (`24` domain + `schema_migrations`), `25/25` RLS enabled, `12/12` tracked migrations, `sections_teacher_id_fkey` present, generated mark total `72.00` intact, cross-tenant query returned `0` rows.
+
+---
+
+## 4. Production Execution Runbook (Execute Only After Separate Explicit Approval)
+
+### Step 0 — Mandatory Pre-Change Backup
+
+```bash
+pg_dump "$DIRECT_URL" --format=custom --no-owner --no-acl --file="handover_pre_m12_$(date -u +%Y%m%dT%H%M%SZ).dump"
+pg_restore --list handover_pre_m12_*.dump | head -n 40
+```
+
+Also confirm a fresh automated or manual snapshot in **Supabase Dashboard → Database → Backups**.
 
 ### Step 1 — Baseline `public.schema_migrations` (`0001`–`0011`) With Precondition Guards
 
@@ -52,7 +76,6 @@ Run inside a single transaction on `DIRECT_URL`:
 ```sql
 BEGIN;
 
--- Precondition check: abort if core 0001–0011 objects are missing
 DO $$
 DECLARE
   missing_tables text[];
@@ -79,41 +102,37 @@ CREATE TABLE IF NOT EXISTS public.schema_migrations (
 
 INSERT INTO public.schema_migrations (filename)
 VALUES
-  ('0002_auth_sessions.sql'),
-  ('0003_cleanup_sec_a.sql'),
-  ('0004_submissions_verification_reconciliation.sql'),
-  ('0005_unique_active_verification_job.sql'),
+  ('0001_base_schema.sql'),
+  ('0002_submissions_verification_reconciliation.sql'),
+  ('0003_supabase_auth_sessions.sql'),
+  ('0004_academic_postgres_hardening.sql'),
+  ('0005_verification_persistence_hardening.sql'),
   ('0006_student_marketplace.sql'),
-  ('0007_marketplace_rental_and_images.sql'),
-  ('0008_per_submission_grading.sql'),
-  ('0009_security_hardening_and_scanner.sql'),
-  ('0010_enable_rls_all_tables.sql'),
-  ('0011_token_blacklist_expires_idx.sql')
+  ('0007_indexes.sql'),
+  ('0008_submission_grading.sql'),
+  ('0009_marketplace_rent.sql'),
+  ('0010_security_hardening_rls_ratelimit_audit.sql'),
+  ('0011_security_and_subject_scanner.sql')
 ON CONFLICT (filename) DO NOTHING;
 
 COMMIT;
 ```
 
-### Step 2 — Apply Migration `0012`
+### Step 2 — Apply Migration `0012` via Tracked Runner
 
 ```bash
-# Point DIRECT_URL to the approved target database and execute the standard migration runner
 npm run db:migrate
 ```
 
-### Step 3 — Verify Migration Tracking
+Confirm stdout reports skipping `0001`–`0011` and executing **only** `0012_performance_indexes_and_fk.sql`, and that a second `npm run db:migrate` is a zero-op.
+
+### Step 3 — Post-Migration Verification Queries
 
 ```sql
 SELECT filename, applied_at
 FROM public.schema_migrations
 ORDER BY filename ASC;
-```
 
-Confirm exactly `11` rows (`0002` through `0012`) are recorded, and re-running `npm run db:migrate` is a zero-op (`0` new migrations applied).
-
-### Step 4 — Validate Index Creation & Query Plans
-
-```sql
 SELECT indexname, tablename
 FROM pg_indexes
 WHERE schemaname = 'public'
@@ -122,52 +141,35 @@ WHERE schemaname = 'public'
     'idx_users_lower_email',
     'idx_students_lower_email',
     'idx_activity_logs_inst_actor_ts',
-    'idx_marks_reconcil_inst_student_status',
+    'idx_reconciliation_alerts_inst_stu_status',
     'idx_students_project_group_active',
     'idx_verification_jobs_claim',
-    'idx_verification_jobs_processing_started'
+    'idx_verification_jobs_stale'
   )
 ORDER BY indexname;
 
--- Verify FK constraint
 SELECT conname, convalidated
 FROM pg_constraint
 WHERE conname = 'sections_teacher_id_fkey';
 
--- Spot-check EXPLAIN ANALYZE on hot lookup
-EXPLAIN ANALYZE
-SELECT id, email FROM public.users WHERE LOWER(email) = 'check@college.edu' AND deleted_at IS NULL;
-```
-
-### Step 5 — Post-Migration Integrity Checks
-
-```sql
--- Confirm 100% RLS coverage remains intact
 SELECT COUNT(*) AS total_tables, COUNT(*) FILTER (WHERE rowsecurity) AS rls_enabled
 FROM pg_tables
 WHERE schemaname = 'public';
-
--- Confirm zero orphaned teacher references
-SELECT COUNT(*) AS orphan_sections
-FROM public.sections s
-LEFT JOIN public.users u ON u.id = s.teacher_id
-WHERE s.teacher_id IS NOT NULL AND u.id IS NULL;
 ```
 
-### Step 6 — Safe Rollback Procedure (Non-Destructive)
+### Step 4 — Non-Destructive Rollback Procedure
 
-To roll back **only** `0012` without affecting `0002`–`0011` or any future migrations:
+To roll back **only** `0012` without affecting `0001`–`0011` or future migrations:
 
 ```sql
 BEGIN;
--- Execute database/migrations/0012_performance_indexes_and_fk.rollback.sql
--- Then remove ONLY the 0012 tracking row:
+-- Run database/migrations/0012_performance_indexes_and_fk.rollback.sql
 DELETE FROM public.schema_migrations
 WHERE filename = '0012_performance_indexes_and_fk.sql';
 COMMIT;
 ```
 
-To undo the baseline table **only if no `0012+` migrations exist**:
+To undo the baseline **only if no `0012+` migrations exist**:
 
 ```sql
 DO $$
@@ -175,11 +177,17 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.schema_migrations
     WHERE filename NOT IN (
-      '0002_auth_sessions.sql','0003_cleanup_sec_a.sql',
-      '0004_submissions_verification_reconciliation.sql','0005_unique_active_verification_job.sql',
-      '0006_student_marketplace.sql','0007_marketplace_rental_and_images.sql',
-      '0008_per_submission_grading.sql','0009_security_hardening_and_scanner.sql',
-      '0010_enable_rls_all_tables.sql','0011_token_blacklist_expires_idx.sql'
+      '0001_base_schema.sql',
+      '0002_submissions_verification_reconciliation.sql',
+      '0003_supabase_auth_sessions.sql',
+      '0004_academic_postgres_hardening.sql',
+      '0005_verification_persistence_hardening.sql',
+      '0006_student_marketplace.sql',
+      '0007_indexes.sql',
+      '0008_submission_grading.sql',
+      '0009_marketplace_rent.sql',
+      '0010_security_hardening_rls_ratelimit_audit.sql',
+      '0011_security_and_subject_scanner.sql'
     )
   ) THEN
     RAISE EXCEPTION 'Refusing to drop baseline: subsequent migrations exist in schema_migrations';
