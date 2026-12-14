@@ -61,8 +61,16 @@ function sanitizeMetadata(meta?: Record<string, unknown>): Record<string, unknow
   return clean;
 }
 
+const MAX_INFLIGHT_AUDIT_WRITES = 4;
+let inFlightAuditWrites = 0;
+
 export class AuditLogService {
   public static async record(input: AuditLogInput): Promise<void> {
+    // Backpressure guard: prevent volumetric firewall/WAF floods from saturating the DB pool
+    if (inFlightAuditWrites >= MAX_INFLIGHT_AUDIT_WRITES) {
+      return;
+    }
+    inFlightAuditWrites += 1;
     try {
       const id = `aud_${crypto.randomUUID()}`;
       const outcome = input.outcome || "SUCCESS";
@@ -90,6 +98,8 @@ export class AuditLogService {
         action: input.action,
         reason: err instanceof Error ? err.message : String(err),
       });
+    } finally {
+      inFlightAuditWrites = Math.max(0, inFlightAuditWrites - 1);
     }
   }
 
