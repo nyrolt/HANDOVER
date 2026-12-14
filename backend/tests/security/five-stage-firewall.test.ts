@@ -264,6 +264,26 @@ describe("5-Stage Server Firewall (Stages 1–5)", () => {
     expect(() => assertAllowedEgressUrl("https://evil.attacker.invalid/exfil")).toThrow(/Blocked/);
     expect(assertAllowedEgressUrl("http://127.0.0.1:8000/health").hostname).toBe("127.0.0.1");
 
+    // Configured HTTPS remote TEACHER_SCAN_URL host is allowed; plain HTTP remote host & metadata IPs stay blocked
+    const prevScanUrl = process.env["TEACHER_SCAN_URL"];
+    try {
+      process.env["TEACHER_SCAN_URL"] = "https://forensics.owner.example";
+      expect(assertAllowedEgressUrl("https://forensics.owner.example/api/inspect").hostname).toBe(
+        "forensics.owner.example",
+      );
+      process.env["TEACHER_SCAN_URL"] = "http://forensics.insecure.example";
+      expect(() => assertAllowedEgressUrl("http://forensics.insecure.example/api/inspect")).toThrow(
+        /Blocked/,
+      );
+      process.env["TEACHER_SCAN_URL"] = "http://169.254.169.254";
+      expect(() => assertAllowedEgressUrl("http://169.254.169.254/latest/meta-data")).toThrow(
+        /SSRF/,
+      );
+    } finally {
+      if (prevScanUrl !== undefined) process.env["TEACHER_SCAN_URL"] = prevScanUrl;
+      else delete process.env["TEACHER_SCAN_URL"];
+    }
+
     // Outbound DLP middleware strips forbidden keys and redacts postgres:// URIs
     const dlpMock = createMockRes();
     fivePhaseFirewall(

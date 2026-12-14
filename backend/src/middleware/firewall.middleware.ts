@@ -195,7 +195,32 @@ export function assertAllowedEgressUrl(rawUrl: string): URL {
   const supabaseHost = process.env["SUPABASE_URL"]
     ? new URL(process.env["SUPABASE_URL"]).hostname.toLowerCase()
     : "";
-  const allowedHosts = new Set(["127.0.0.1", "localhost", supabaseHost, ...configuredAllowed]);
+  let forensicsHost = "";
+  const rawForensicsUrl = process.env["TEACHER_SCAN_URL"]?.trim();
+  if (rawForensicsUrl) {
+    try {
+      const parsedForensics = new URL(rawForensicsUrl);
+      const fh = parsedForensics.hostname.toLowerCase();
+      const isLoopback = fh === "127.0.0.1" || fh === "localhost" || fh === "::1" || fh === "[::1]";
+      if (
+        parsedForensics.protocol === "https:" ||
+        (parsedForensics.protocol === "http:" &&
+          (isLoopback || process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] === "true"))
+      ) {
+        forensicsHost = fh;
+      }
+    } catch {
+      // Ignore malformed TEACHER_SCAN_URL here; caller will fail closed
+    }
+  }
+  const allowedHosts = new Set([
+    "127.0.0.1",
+    "localhost",
+    supabaseHost,
+    forensicsHost,
+    ...configuredAllowed,
+  ]);
+  allowedHosts.delete("");
   if (!allowedHosts.has(host)) {
     throw new Error(`Blocked outbound egress host: ${host}`);
   }

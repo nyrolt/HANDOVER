@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
-import { DEFAULT_TEMP_DIR, FORENSICS_SCRIPT_PATH } from "../config/paths";
+import { DEFAULT_TEMP_DIR, FORENSICS_SCRIPT_PATH, REPO_ROOT } from "../config/paths";
 import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
 import { logger } from "../config/logger";
 
@@ -124,11 +124,48 @@ export class PythonForensicsService {
     };
   }
 
+  private static isLoopbackHostname(hostname: string): boolean {
+    const h = hostname.toLowerCase();
+    return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]";
+  }
+
+  public static isRemoteServiceConfigured(): boolean {
+    try {
+      const parsed = new URL(this.getServiceBaseUrl());
+      return !this.isLoopbackHostname(parsed.hostname);
+    } catch {
+      return false;
+    }
+  }
+
+  public static hasLocalDecryptionKey(): boolean {
+    if (process.env["FORENSICS_DECRYPTION_KEY"]?.trim()) {
+      return true;
+    }
+    return fs.existsSync(path.join(REPO_ROOT, "forensics.key"));
+  }
+
   private static isCliFallbackAllowed(): boolean {
+    if (this.isRemoteServiceConfigured()) {
+      return false;
+    }
+    if (!this.hasLocalDecryptionKey()) {
+      return false;
+    }
     if (process.env["NODE_ENV"] === "production") {
       return process.env["ALLOW_FORENSICS_CLI_FALLBACK"] === "true";
     }
     return true;
+  }
+
+  private static getCliDisabledReason(): string {
+    if (this.isRemoteServiceConfigured()) {
+      return "Remote Forensics API unavailable. Verify TEACHER_SCAN_URL and network connectivity.";
+    }
+    if (!this.hasLocalDecryptionKey()) {
+      return "Local forensics decryption key not installed. Configure TEACHER_SCAN_URL to connect to the hosted Forensics API.";
+    }
+    return "Forensics HTTP service unavailable and local CLI fallback is disabled in production.";
   }
 
   public static async scanFile(
@@ -149,11 +186,7 @@ export class PythonForensicsService {
     }
 
     if (!this.isCliFallbackAllowed()) {
-      return this.createFallbackResult(
-        filename,
-        false,
-        "Forensics HTTP service unavailable and local CLI fallback is disabled in production.",
-      );
+      return this.createFallbackResult(filename, false, this.getCliDisabledReason());
     }
 
     return this.runCliInspect(filePath, filename);
@@ -178,11 +211,7 @@ export class PythonForensicsService {
     }
 
     if (!this.isCliFallbackAllowed()) {
-      return this.createFallbackResult(
-        originalFilename,
-        false,
-        "Forensics HTTP service unavailable and local CLI fallback is disabled in production.",
-      );
+      return this.createFallbackResult(originalFilename, false, this.getCliDisabledReason());
     }
 
     const tempDir = this.getTempDir();
@@ -257,6 +286,20 @@ export class PythonForensicsService {
   ): Promise<PythonForensicsResult | null> {
     const baseUrl = this.getServiceBaseUrl();
     try {
+      const parsed = new URL(baseUrl);
+      if (
+        !this.isLoopbackHostname(parsed.hostname) &&
+        parsed.protocol !== "https:" &&
+        process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] !== "true"
+      ) {
+        const reason =
+          "Remote Forensics API must use HTTPS (configure TEACHER_SCAN_URL with https://).";
+        logger.warn("PythonForensicsService rejected insecure remote URL", {
+          host: parsed.hostname,
+          protocol: parsed.protocol,
+        });
+        return this.createFallbackResult(filename, false, reason);
+      }
       assertAllowedEgressUrl(baseUrl);
     } catch (egressErr) {
       const reason =

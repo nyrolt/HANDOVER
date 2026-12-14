@@ -339,4 +339,110 @@ describe("Teacher Scan Python Forensics & Edit Prediction Integration", () => {
     expect(res.status).not.toBe(0);
     expect(res.stderr).toMatch(/Access denied|invalid forensics decryption key/i);
   });
+
+  it("supports remote HTTPS Forensics API mode for clients without local key and blocks insecure remote HTTP", async () => {
+    const { vi } = await import("vitest");
+    const { spawnSync } = await import("node:child_process");
+    const prevUrl = process.env["TEACHER_SCAN_URL"];
+    const prevToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"];
+    const prevInsecure = process.env["ALLOW_INSECURE_REMOTE_FORENSICS"];
+    const originalFetch = globalThis.fetch;
+
+    try {
+      // 1. Plain HTTP remote URL is rejected before network/CLI
+      process.env["TEACHER_SCAN_URL"] = "http://forensics.owner.example";
+      delete process.env["ALLOW_INSECURE_REMOTE_FORENSICS"];
+      const insecureRes = await PythonForensicsService.scanBuffer(
+        Buffer.from("sample text"),
+        "homework.txt",
+      );
+      expect(insecureRes.success).toBe(false);
+      expect(insecureRes.error).toMatch(/HTTPS/i);
+
+      // 2. HTTPS remote URL succeeds with X-Teacher-Scan-Token and never uses local CLI
+      process.env["TEACHER_SCAN_URL"] = "https://forensics.owner.example";
+      process.env["TEACHER_SCAN_INTERNAL_TOKEN"] = "client-api-token-for-remote-test";
+      expect(PythonForensicsService.isRemoteServiceConfigured()).toBe(true);
+
+      let capturedUrl = "";
+      let capturedToken = "";
+      globalThis.fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        capturedUrl = String(input);
+        const hdrs = (init?.headers || {}) as Record<string, string>;
+        capturedToken = hdrs["X-Teacher-Scan-Token"] || "";
+        return new Response(
+          JSON.stringify({
+            fileName: "homework.txt",
+            fileSizeBytes: 11,
+            fileSizeHuman: "11 B",
+            sha256: "a".repeat(64),
+            entropy: 3.1,
+            riskScore: 0,
+            badgeLevel: "ok",
+            verdict: "Original / Clean",
+            editPrediction: {
+              isEdited: false,
+              prediction: "ORIGINAL",
+              confidence: 95,
+              summary: "Remote scan verified original.",
+              author: "Student",
+              lastModifiedBy: "Student",
+              authorMismatch: false,
+              revisionCount: 1,
+              totalEditingTimeMinutes: 5,
+              editIndicators: [],
+            },
+            signals: [],
+            automatedAiIndicators: [],
+            warnings: [],
+            metadata: {},
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }) as unknown as typeof fetch;
+
+      const remoteOk = await PythonForensicsService.scanBuffer(
+        Buffer.from("sample text"),
+        "homework.txt",
+      );
+      expect(remoteOk.success).toBe(true);
+      expect(capturedUrl).toBe("https://forensics.owner.example/api/inspect");
+      expect(capturedToken).toBe("client-api-token-for-remote-test");
+      expect(remoteOk.editPrediction.prediction).toBe("ORIGINAL");
+
+      // 3. Remote outage returns clean error without falling back to local CLI
+      globalThis.fetch = vi.fn(async () => {
+        throw new Error("ECONNREFUSED");
+      }) as unknown as typeof fetch;
+      const remoteDown = await PythonForensicsService.scanBuffer(
+        Buffer.from("sample text"),
+        "homework.txt",
+      );
+      expect(remoteDown.success).toBe(false);
+      expect(remoteDown.error).toMatch(/Remote Forensics API unavailable/i);
+
+      // 4. Client startup script skips local Forensics cleanly (exit 0) when remote URL is configured
+      const localProdScript = path.resolve(
+        __dirname,
+        "../../../infrastructure/scripts/local-prod.js",
+      );
+      const startupRes = spawnSync(process.execPath, [localProdScript, "forensics"], {
+        env: {
+          ...process.env,
+          TEACHER_SCAN_URL: "https://forensics.owner.example",
+        },
+        encoding: "utf8",
+      });
+      expect(startupRes.status).toBe(0);
+      expect(startupRes.stdout).toMatch(/Remote Forensics API configured/i);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (prevUrl !== undefined) process.env["TEACHER_SCAN_URL"] = prevUrl;
+      else delete process.env["TEACHER_SCAN_URL"];
+      if (prevToken !== undefined) process.env["TEACHER_SCAN_INTERNAL_TOKEN"] = prevToken;
+      else delete process.env["TEACHER_SCAN_INTERNAL_TOKEN"];
+      if (prevInsecure !== undefined) process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] = prevInsecure;
+      else delete process.env["ALLOW_INSECURE_REMOTE_FORENSICS"];
+    }
+  });
 });

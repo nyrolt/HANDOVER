@@ -17,6 +17,7 @@
     "dev:frontend": "npm run --workspace=@handover/frontend dev",
     "dev:backend": "npm run --workspace=@handover/backend dev",
     "dev:forensics": "node infrastructure/scripts/local-prod.js forensics",
+    "forensics:host": "node infrastructure/scripts/local-prod.js forensics-host",
     "build": "npm run --workspace=@handover/frontend build && node infrastructure/scripts/prepare-vercel.js",
     "build:local": "node infrastructure/scripts/local-prod.js build",
     "start": "concurrently -n \"backend,frontend,forensics\" -c \"blue,green,magenta\" \"npm run start:backend\" \"npm run start:frontend\" \"npm run start:forensics\"",
