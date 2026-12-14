@@ -233,24 +233,26 @@ export function Sidebar({
           </div>
         ))}
 
-        {/* AI Document Scanner Direct Workspace Link */}
-        <div className="space-y-0.5 pt-1 border-t border-slate-100">
-          <div className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-slate-400 tracking-normal">
-            Tools
-          </div>
-          <Link
-            to="/scanner"
-            onClick={() => {
-              if (onCloseMobile) onCloseMobile();
-            }}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-normal transition-colors group"
-          >
-            <div className="flex items-center gap-2.5">
-              <ScanText className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-slate-600 transition-colors" />
-              <span>AI Document Scanner</span>
+        {/* AI Document Scanner Direct Workspace Link (hidden from Student Portal) */}
+        {role !== "student" && (
+          <div className="space-y-0.5 pt-1 border-t border-slate-100">
+            <div className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-slate-400 tracking-normal">
+              Tools
             </div>
-          </Link>
-        </div>
+            <Link
+              to="/scanner"
+              onClick={() => {
+                if (onCloseMobile) onCloseMobile();
+              }}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-normal transition-colors group"
+            >
+              <div className="flex items-center gap-2.5">
+                <ScanText className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-slate-600 transition-colors" />
+                <span>AI Document Scanner</span>
+              </div>
+            </Link>
+          </div>
+        )}
       </nav>
 
       {/* Grounded Institutional Context Footer */}

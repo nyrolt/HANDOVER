@@ -26,8 +26,14 @@ A clean, modular SaaS platform for college faculty and students to replace fragm
   - Automatic DOCX/TXT/Image conversion to PDF during submission.
 - **Academic Standing (Read-Only)**:
   - Private continuous marks breakdown (strictly scoped by `studentId` to prevent cross-student data leakage).
-- **Group Project Proposals & Announcements**:
-  - Propose collaborative teams and view faculty circulars.
+- **Group Projects, Marketplace & Announcements**:
+  - Propose collaborative teams, view faculty circulars, and use the student-only **Peer Marketplace** (buy/rent/wanted listings with image uploads, hidden from faculty).
+
+### 3. Institution Admin Console & Security Architecture
+
+- **Admin Portal (`/dashboard` & `/admin`)**: Provision faculty/admin accounts and inspect filterable **Security Audit Logs**.
+- **Account Self-Service**: Supabase-backed forgot/reset password (enforcing recovery-only `amr: recovery` JWTs and single-use replay blocking), verification email resend, and server-side Active Sessions management (`Sign Out All Devices`).
+- **5-Stage Server & Database Firewall**: NGINX + Express pre/post-parse volumetric burst, IPv4 CIDR allow/deny, URL+body WAF, scanner/anomaly guard, SSRF+response DLP, paired with a 5-stage PostgreSQL firewall (`ssl: "require"`, host allowlist, `statement_timeout`/`idle_in_transaction_session_timeout`, `24/24` RLS perimeter verification, runtime SQL/identifier guards, tenant quotas, and DB egress DLP).
 
 ---
 
@@ -58,7 +64,7 @@ handover/
 │   │   └── server.ts           # Boot validation, listener & graceful shutdown
 │   └── tests/                  # unit/, integration/, security/, and e2e/ suites (Vitest + tsx)
 ├── shared/                     # @handover/shared — Canonical types, Zod validators, RBAC can(), grading/CSV helpers
-├── database/                   # PostgreSQL / Supabase schemas, migrations (0002–0011), migrate.ts & seeds
+├── database/                   # PostgreSQL / Supabase schemas, migrations (0002–0012 + rollbacks), migrate.ts & seeds
 ├── forensics/                  # Python FastAPI & CLI document forensics engine (port 8000)
 │   ├── app.py                  # OOXML & PDF deep metadata inspector + edit prediction engine
 │   ├── index.html              # Standalone forensics inspector UI
@@ -133,20 +139,18 @@ npm run test:e2e
 # Apply pending database migrations
 npm run db:migrate
 
+# Start local multi-replica load-balanced stack (NGINX :8080 -> 2x Express + Frontend + Forensics)
+npm run dev:lb
+
+# Verify live load-balancer distribution, automatic failover & rotating CSP nonces
+npm run lb:verify
+
+# Run multi-replica local staging benchmark
+npm run load:benchmark
+
 # Production build (Vite + Nitro + Vercel output prep)
 npm run build
 ```
-
----
-
-## Demo Accounts
-
-Quick-fill buttons are available on `/auth`:
-
-| Role        | Name              | Email                             | Password       |
-| :---------- | :---------------- | :-------------------------------- | :------------- |
-| **Teacher** | Dr. Eleanor Vance | `e.vance@university.edu`          | `Faculty@2026` |
-| **Student** | Alexander Wright  | `a.wright@student.university.edu` | `Password@123` |
 
 ---
 

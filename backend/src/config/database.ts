@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 import dotenv from "dotenv";
 import { ROOT_ENV_PATH } from "./paths";
+import { validateDatabaseConnectionPolicy } from "../modules/security/databaseFirewall";
 
 if (fs.existsSync(ROOT_ENV_PATH)) {
   dotenv.config({ path: ROOT_ENV_PATH });
@@ -52,32 +53,26 @@ export function getSupabaseAdmin(): SupabaseClient {
   return supabaseAdmin;
 }
 
-// 3. Direct PostgreSQL Client (for server queries with SSL, bounded pool & statement_timeout)
-const parsedPoolMax = Number.parseInt(process.env["DB_POOL_MAX"] || "10", 10);
-const dbPoolMax = Number.isFinite(parsedPoolMax) ? Math.min(50, Math.max(2, parsedPoolMax)) : 10;
+// 3. Direct PostgreSQL Client protected by DB Stage 1 Connection Firewall
+//    (TLS enforcement, host allowlist, bounded pool, statement_timeout & idle_in_transaction_session_timeout)
+const dbConnectionPolicy = DATABASE_URL ? validateDatabaseConnectionPolicy(DATABASE_URL) : null;
 
-const parsedStatementTimeout = Number.parseInt(
-  process.env["DB_STATEMENT_TIMEOUT_MS"] || "15000",
-  10,
-);
-const dbStatementTimeoutMs = Number.isFinite(parsedStatementTimeout)
-  ? Math.min(120_000, Math.max(1_000, parsedStatementTimeout))
-  : 15_000;
-
-export const sql = DATABASE_URL
-  ? postgres(DATABASE_URL, {
-      ssl: "require",
-      prepare: false,
-      max: dbPoolMax,
-      idle_timeout: 20,
-      connect_timeout: 10,
-      connection: {
-        statement_timeout: dbStatementTimeoutMs,
-      },
-    })
-  : ((() =>
-      Promise.reject(new Error("DATABASE_URL is not configured in .env"))) as unknown as ReturnType<
-      typeof postgres
-    >);
+export const sql =
+  DATABASE_URL && dbConnectionPolicy
+    ? postgres(DATABASE_URL, {
+        ssl: "require",
+        prepare: false,
+        max: dbConnectionPolicy.maxPoolSize,
+        idle_timeout: 20,
+        connect_timeout: 10,
+        connection: {
+          statement_timeout: dbConnectionPolicy.statementTimeoutMs,
+          idle_in_transaction_session_timeout: dbConnectionPolicy.idleInTransactionTimeoutMs,
+        },
+      })
+    : ((() =>
+        Promise.reject(
+          new Error("DATABASE_URL is not configured in .env"),
+        )) as unknown as ReturnType<typeof postgres>);
 
 export default { supabase, supabaseAdmin, createSupabaseAuthClient, getSupabaseAdmin, sql };

@@ -212,4 +212,15 @@ describe("P2-4 WCAG 2.1 AA Accessibility Suite", () => {
     fireEvent.keyDown(notifBtn, { key: "Escape", code: "Escape" });
     expect(notifBtn).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("Sidebar hides Tools / AI Document Scanner in the Student Portal while keeping it for Faculty", () => {
+    const { rerender } = render(
+      <Sidebar role="student" activeTab="overview" onTabChange={vi.fn()} />,
+    );
+    expect(screen.queryByText(/AI Document Scanner/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Tools$/i)).not.toBeInTheDocument();
+
+    rerender(<Sidebar role="teacher" activeTab="overview" onTabChange={vi.fn()} />);
+    expect(screen.getByText(/AI Document Scanner/i)).toBeInTheDocument();
+  });
 });
