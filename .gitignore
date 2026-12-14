@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+forensics.key
 
 # Dependencies
 node_modules/

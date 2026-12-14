@@ -124,13 +124,21 @@ describe("Batch 1 Security Hardening: Supabase Auth, DB Sessions, CORS, CSRF, RB
     expect(localhostLookalikeRes.status).toBe(403);
     expect(localhostLookalikeRes.headers.get("access-control-allow-origin")).toBeNull();
 
-    // Verify Forensics FastAPI app removed allow_origins=["*"]
-    const scanSource = fs.readFileSync(
-      path.resolve(__dirname, "../../../forensics/app.py"),
-      "utf-8",
+    // Verify Forensics FastAPI app removed allow_origins=["*"] (supporting encrypted app.py.enc)
+    const { execFileSync } = await import("node:child_process");
+    const forensicsDir = path.resolve(__dirname, "../../../forensics");
+    const venvPy = path.join(forensicsDir, ".venv/Scripts/python.exe");
+    const pyExe = fs.existsSync(venvPy) ? venvPy : "python";
+    const corsCheckResult = execFileSync(
+      pyExe,
+      [
+        "-c",
+        `import sys, pathlib; sys.path.insert(0, sys.argv[1]); import vault; src = vault.decrypt_forensics_asset("app.py.enc").decode("utf-8"); assert 'allow_origins=["*"]' not in src; assert 'allow_origins=_load_allowed_scan_origins()' in src; print("CORS_OK")`,
+        forensicsDir,
+      ],
+      { encoding: "utf-8" },
     );
-    expect(scanSource).not.toContain('allow_origins=["*"]');
-    expect(scanSource).toContain("allow_origins=_load_allowed_scan_origins()");
+    expect(corsCheckResult.trim()).toBe("CORS_OK");
   });
 
   it("rejects missing sessions, forged identity headers, and raw ID tokens with 401", async () => {

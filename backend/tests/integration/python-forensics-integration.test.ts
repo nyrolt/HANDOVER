@@ -323,4 +323,20 @@ describe("Teacher Scan Python Forensics & Edit Prediction Integration", () => {
     );
     expect(out.trim()).toContain("500 entries limit");
   });
+
+  it("refuses to decrypt or execute forensics/app.py.enc when given a wrong decryption key", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const appScript = path.resolve(__dirname, "../../../forensics/app.py");
+    const venvPy = path.resolve(__dirname, "../../../forensics/.venv/Scripts/python.exe");
+    const pyExe = fs.existsSync(venvPy) ? venvPy : "python";
+    const res = spawnSync(pyExe, [appScript], {
+      env: {
+        ...process.env,
+        FORENSICS_DECRYPTION_KEY: "0".repeat(64),
+      },
+      encoding: "utf8",
+    });
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toMatch(/Access denied|invalid forensics decryption key/i);
+  });
 });
