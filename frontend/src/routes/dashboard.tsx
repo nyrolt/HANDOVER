@@ -58,7 +58,7 @@ function DashboardPage() {
 
           <div className="space-y-2.5">
             <Link to="/auth" search={{ tab: "signin" }} className="w-full block">
-              <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-10 font-semibold justify-between px-4 shadow-xs">
+              <Button className="w-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-10 font-semibold justify-between px-4 shadow-xs">
                 <div className="flex items-center gap-2">
                   <LogIn className="w-4 h-4" />
                   <span>Sign In to Your Account</span>

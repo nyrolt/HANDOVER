@@ -61,7 +61,7 @@ export function ConfirmDialog({
             className={
               variant === "destructive"
                 ? "text-xs bg-rose-600 hover:bg-rose-700 text-white"
-                : "text-xs bg-slate-900 hover:bg-slate-800 text-white"
+                : "text-xs bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70"
             }
           >
             {busy ? "Processing..." : confirmLabel}

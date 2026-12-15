@@ -376,7 +376,7 @@ export function TeacherOverview({
           <Button
             size="sm"
             onClick={onOpenAddStudent}
-            className="bg-slate-900 hover:bg-slate-800 text-white gap-1.5 text-xs h-9 rounded-lg px-4 font-semibold shadow-xs cursor-pointer"
+            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 gap-1.5 text-xs h-9 rounded-lg px-4 font-semibold shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Student</span>
@@ -486,7 +486,7 @@ export function TeacherOverview({
                 onClick={() => setActivePipelineStep(node.id as PipelineStep)}
                 className={`relative rounded-xl p-4 border transition-all cursor-pointer flex flex-col justify-between ${
                   isActive
-                    ? "bg-slate-900 text-white border-slate-900 shadow-md scale-[1.02]"
+                    ? "bg-[#8FD9FB] text-[#0B192C] border-[#6BC8F5] font-semibold shadow-md scale-[1.02]"
                     : "bg-slate-50/70 border-slate-200 hover:bg-white hover:border-slate-300"
                 }`}
               >
@@ -670,7 +670,7 @@ export function TeacherOverview({
                           style={{ height: `${day.pct}%` }}
                           className={`w-full rounded-t-lg transition-all duration-300 ${
                             isHovered
-                              ? "bg-indigo-600 shadow-sm"
+                              ? "bg-[#0284C7] shadow-sm"
                               : "bg-slate-800 group-hover:bg-indigo-500"
                           }`}
                         />
@@ -762,7 +762,7 @@ export function TeacherOverview({
                       <Button
                         size="sm"
                         onClick={() => onNavigate("students", section.id)}
-                        className="w-full text-xs bg-slate-900 hover:bg-slate-800 text-white font-semibold gap-1.5 h-9 rounded-xl shadow-xs cursor-pointer"
+                        className="w-full text-xs bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-semibold gap-1.5 h-9 rounded-xl shadow-xs cursor-pointer"
                       >
                         <FileSpreadsheet className="w-3.5 h-3.5" />
                         <span>Open Student Sheet</span>
@@ -859,7 +859,7 @@ export function TeacherOverview({
                   onClick={() => setActivityFilter(filter)}
                   className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
                     activityFilter === filter
-                      ? "bg-slate-900 text-white border-slate-900"
+                      ? "bg-[#8FD9FB] text-[#0B192C] border-[#6BC8F5] font-semibold"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                   }`}
                 >

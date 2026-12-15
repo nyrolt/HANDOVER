@@ -249,7 +249,7 @@ export function AddStudentModal({
               type="submit"
               size="sm"
               disabled={submitting || sections.length === 0}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs"
+              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs"
             >
               {submitting ? (
                 <>

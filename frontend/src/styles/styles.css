@@ -100,29 +100,38 @@
   /* Corner radius base (8px) */
   --radius: 0.5rem;
 
-  /* Surface Ramp (Quiet Academic Slate / Graphite) */
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  /* Brand Signature: Crisp White + Baby Blue (#8FD9FB) Unslop Palette */
+  --baby-blue: #8fd9fb;
+  --baby-blue-hover: #70ccf7;
+  --baby-blue-tint: #e9f7fe;
+  --baby-blue-wash: #f5fbff;
+  --baby-blue-border: #cbeafd;
+  --baby-blue-deep: #0369a1;
+  --baby-blue-ink: #0b192c;
 
-  /* Restrained Institutional Accent: Deep Indigo (contrast >= 5.1:1 on white) */
-  --primary: #3b49df;
-  --primary-foreground: #ffffff;
+  /* Surface Ramp (Airy White Canvas + Pure White Elevated Cards) */
+  --background: #f5fbff;
+  --foreground: #0b192c;
+  --card: #ffffff;
+  --card-foreground: #0b192c;
+  --popover: #ffffff;
+  --popover-foreground: #0b192c;
+
+  /* Signature Primary Accent: Baby Blue #8FD9FB with Deep Ink (WCAG AAA 11.5:1) */
+  --primary: #8fd9fb;
+  --primary-foreground: #0b192c;
 
   /* Raised Secondary Surface */
-  --secondary: #f1f5f9;
-  --secondary-foreground: #1e293b;
+  --secondary: #e9f7fe;
+  --secondary-foreground: #0b192c;
 
   /* Muted Surface & Subtle Text Roles */
-  --muted: #f8fafc;
-  --muted-foreground: #64748b;
+  --muted: #f0f9ff;
+  --muted-foreground: #4b647d;
 
-  /* Selection / Quiet Accent (non-glowing) */
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
+  /* Selection / Quiet Accent */
+  --accent: #e9f7fe;
+  --accent-foreground: #0b192c;
 
   /* Semantic Alerts & Status Roles (WCAG AA contrast compliant) */
   --destructive: #dc2626;
@@ -135,50 +144,50 @@
   --warning-foreground: #ffffff;
   --warning-surface: #fffbeb;
   --warning-border: #fde68a;
-  --info: #1d4ed8;
-  --info-surface: #eff6ff;
-  --info-border: #bfdbfe;
-  --surface-subtle: #f1f5f9;
+  --info: #0369a1;
+  --info-surface: #e9f7fe;
+  --info-border: #8fd9fb;
+  --surface-subtle: #f0f9ff;
 
-  /* Hairline Borders & Inputs (Subtle 8-10% opacity) */
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #0f172a;
+  /* Hairline Borders & Inputs (Crisp Sky-Tinted Hairlines) */
+  --border: #d4eefc;
+  --input: #cbeafd;
+  --ring: #0284c7;
 
-  /* Sidebar Palette: Unified with chrome */
+  /* Sidebar Palette: Pure White Chrome + Baby Blue Active Accents */
   --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #3b49df;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #0f172a;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #0f172a;
+  --sidebar-foreground: #0b192c;
+  --sidebar-primary: #8fd9fb;
+  --sidebar-primary-foreground: #0b192c;
+  --sidebar-accent: #e9f7fe;
+  --sidebar-accent-foreground: #0b192c;
+  --sidebar-border: #d4eefc;
+  --sidebar-ring: #0284c7;
 
-  /* Data Visualization Hierarchy: One Accent + Neutral Steps */
-  --chart-1: #3b49df;
-  --chart-2: #475569;
-  --chart-3: #64748b;
-  --chart-4: #94a3b8;
-  --chart-5: #cbd5e1;
+  /* Data Visualization Hierarchy: Baby Blue + Deep Sky Steps */
+  --chart-1: #8fd9fb;
+  --chart-2: #0284c7;
+  --chart-3: #0369a1;
+  --chart-4: #38bdf8;
+  --chart-5: #bae6fd;
 
-  /* Neutral Soft Shadows (No colored purple/pink glows) */
-  --shadow-paper: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
-  --shadow-action: 0 1px 2px 0 rgba(15, 23, 42, 0.06);
-  --glass-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
+  /* Soft Airy Shadows */
+  --shadow-paper: 0 1px 2px 0 rgba(11, 25, 44, 0.04), 0 1px 3px 0 rgba(143, 217, 251, 0.14);
+  --shadow-action: 0 1px 2px 0 rgba(2, 132, 199, 0.14);
+  --glass-shadow: 0 2px 8px 0 rgba(143, 217, 251, 0.18);
 
   /* Backward Compatibility Aliases */
-  --navy: #0f172a;
+  --navy: #0b192c;
   --paper: #ffffff;
-  --paper-ink: #0f172a;
+  --paper-ink: #0b192c;
   --peach: #d97706;
-  --lavender: #64748b;
-  --electric: #3b49df;
+  --lavender: #4b647d;
+  --electric: #0284c7;
   --rose: #dc2626;
   --glass: #ffffff;
-  --glass-border: #e2e8f0;
-  --gradient-dusk: #f8fafc;
-  --gradient-action: #3b49df;
+  --glass-border: #d4eefc;
+  --gradient-dusk: #f5fbff;
+  --gradient-action: #8fd9fb;
 }
 
 .dark {

@@ -133,7 +133,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </div>
             <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
               <div
-                className="h-full bg-indigo-600 rounded-full transition-all duration-500"
+                className="h-full bg-[#0284C7] rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.min(100, Math.round(((marks?.total ?? 0) / (marks?.maxTotal || 80)) * 100))}%`,
                 }}
@@ -412,7 +412,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <Button
                   size="sm"
                   onClick={() => onNavigate("group")}
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 px-3 rounded-md font-medium"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 px-3 rounded-md font-medium"
                 >
                   Propose Team & Topic
                 </Button>

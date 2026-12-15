@@ -195,7 +195,7 @@ export function AssignmentManager() {
           <Button
             size="sm"
             onClick={() => setCreateOpen(true)}
-            className="bg-slate-900 hover:bg-slate-800 text-white text-xs gap-1.5 h-8 rounded-md font-medium px-3"
+            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5 h-8 rounded-md font-medium px-3"
           >
             <Plus className="w-3.5 h-3.5" />
             Create Assignment
@@ -250,7 +250,7 @@ export function AssignmentManager() {
                 <Button
                   size="sm"
                   onClick={() => setCreateOpen(true)}
-                  className="bg-neutral-900 hover:bg-neutral-800 text-white text-xs rounded-full px-4 h-9 font-semibold gap-1.5"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs rounded-full px-4 h-9 font-semibold gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Create Assignment</span>
@@ -366,7 +366,7 @@ export function AssignmentManager() {
                         setSelectedSubmissionsAssignment(assignment);
                         setVerificationMode("scan");
                       }}
-                      className="text-xs h-7 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer shadow-2xs"
+                      className="text-xs h-7 px-3 bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-medium cursor-pointer shadow-2xs"
                     >
                       <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-100" />
                       Scan Submissions
@@ -503,7 +503,7 @@ export function AssignmentManager() {
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
                 >
                   Publish Assignment
                 </Button>
@@ -608,7 +608,7 @@ export function AssignmentManager() {
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
                 >
                   Save Changes
                 </Button>

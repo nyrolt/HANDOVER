@@ -116,7 +116,7 @@ function AdminPortalRoute() {
             <button
               type="submit"
               disabled={loggingIn}
-              className="w-full rounded-md bg-slate-900 hover:bg-slate-800 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className="w-full rounded-md bg-[#8FD9FB] hover:bg-[#70CCF7] px-4 py-2 text-sm font-semibold text-[#0B192C] border border-[#6BC8F5]/70 disabled:opacity-50"
             >
               {loggingIn ? "Signing in..." : "Sign In to Admin Console"}
             </button>

@@ -104,7 +104,7 @@ export function Header({
   };
 
   return (
-    <header className="h-14 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 md:px-6 flex items-center justify-between font-sans">
+    <header className="h-14 border-t-2 border-t-[#8FD9FB] border-b border-[#D4EEFC] bg-white sticky top-0 z-30 px-4 md:px-6 flex items-center justify-between font-sans">
       {/* Left: Mobile Toggle + Brand & Page Title Breadcrumb */}
       <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         {onToggleMobileMenu && (
@@ -152,7 +152,7 @@ export function Header({
               value={searchQuery}
               onChange={(e) => onSearch(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300 transition-colors text-slate-900 placeholder:text-slate-400"
+              className="w-full h-8 pl-8 pr-3 text-xs bg-[#F5FBFF] border border-[#CBEAFD] rounded-md focus:bg-white focus:outline-none focus:border-[#8FD9FB] focus:ring-2 focus:ring-[#8FD9FB]/40 transition-colors text-[#0B192C] placeholder:text-slate-400"
             />
           </div>
         </div>
@@ -186,7 +186,7 @@ export function Header({
                 {unreadCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-indigo-600 ring-2 ring-white animate-pulse"
+                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#0284C7] ring-2 ring-white animate-pulse"
                   />
                 )}
               </button>
@@ -196,14 +196,14 @@ export function Header({
                 <div
                   role="region"
                   aria-label="System notifications"
-                  className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100"
+                  className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-[#CBEAFD] rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-[#E9F7FE]"
                 >
-                  <div className="p-3.5 px-4 bg-slate-50 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-900">Notifications</span>
+                  <div className="p-3.5 px-4 bg-[#F5FBFF] flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#0B192C]">Notifications</span>
                     {unreadCount > 0 && (
                       <button
                         onClick={handleMarkAllRead}
-                        className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800"
+                        className="text-[11px] font-medium text-[#0369A1] hover:text-[#0B192C]"
                       >
                         Mark all as read
                       </button>
@@ -254,9 +254,9 @@ export function Header({
                   type="button"
                   aria-label="Open account and active sessions"
                   title="View active sessions & account security"
-                  className="flex items-center gap-2 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-2 py-1 rounded-md bg-[#F5FBFF] hover:bg-[#E9F7FE] border border-[#CBEAFD] transition-colors cursor-pointer"
                 >
-                  <div className="w-6 h-6 rounded-md bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-semibold shrink-0">
+                  <div className="w-6 h-6 rounded-md bg-[#8FD9FB] text-[#0B192C] flex items-center justify-center text-xs font-bold shrink-0">
                     {user.name.charAt(0).toUpperCase()}
                   </div>
 
@@ -308,7 +308,7 @@ export function Header({
           <Link to="/auth" search={{ tab: "signin" }}>
             <Button
               size="sm"
-              className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium px-3"
+              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-semibold px-3"
             >
               Sign In
             </Button>

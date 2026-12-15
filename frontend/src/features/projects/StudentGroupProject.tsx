@@ -422,7 +422,9 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                         </div>
                         <div
                           className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${
-                            isSelected ? "bg-slate-900 text-white" : "border border-slate-300"
+                            isSelected
+                              ? "bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]"
+                              : "border border-slate-300"
                           }`}
                         >
                           {isSelected && <Check className="w-3 h-3" />}
@@ -441,7 +443,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
             <Button
               type="submit"
               disabled={submittingProposal}
-              className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 px-4 font-medium rounded-md gap-1.5"
+              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 px-4 font-medium rounded-md gap-1.5"
             >
               {submittingProposal ? (
                 <>
@@ -525,7 +527,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                             key={m.studentId}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
                               m.studentId === student.id
-                                ? "bg-slate-900 text-white"
+                                ? "bg-[#8FD9FB] text-[#0B192C] font-semibold"
                                 : "bg-slate-100 text-slate-700 border border-slate-200"
                             }`}
                           >

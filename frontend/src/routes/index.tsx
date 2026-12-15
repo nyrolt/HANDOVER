@@ -179,7 +179,7 @@ interface HeroFeedItem {
 const HERO_FEED_ITEMS: HeroFeedItem[] = [
   {
     id: "1",
-    avatarBg: "bg-slate-900 text-white",
+    avatarBg: "bg-[#8FD9FB] text-[#0B192C]",
     avatarText: "E",
     author: "Prof. Vance published continuous marks",
     action: "CSE-401 • Section A • Distributed Systems",
@@ -365,7 +365,7 @@ function IndexPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-slate-900 selection:text-white antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-[#8FD9FB] selection:text-[#0B192C] antialiased overflow-x-hidden">
       {/* 1. TOP NOTCH NAVBAR */}
       <NotchNavbar userRole={user?.role} onLogout={logout} />
       <div className="h-16" />
@@ -463,7 +463,7 @@ function IndexPage() {
             {/* Primary CTA Buttons with AsciiGlitchRipple */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <Link to="/auth" search={{ tab: "signin", role: "teacher" }}>
-                <Button className="w-full sm:w-auto bg-slate-950 hover:bg-slate-800 text-white text-xs h-10 px-7 font-semibold rounded-full shadow-xs gap-2 group">
+                <Button className="w-full sm:w-auto bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-10 px-7 font-semibold rounded-full shadow-xs gap-2 group">
                   <AsciiGlitchRipple as="span" className="text-white">
                     Join Handover
                   </AsciiGlitchRipple>
@@ -534,7 +534,7 @@ function IndexPage() {
                     onClick={() => setActiveFeedIndex(i)}
                     className={`transition-all duration-200 ${
                       activeFeedIndex === i
-                        ? "w-6 h-1 rounded-full bg-slate-900"
+                        ? "w-6 h-1 rounded-full bg-[#0284C7]"
                         : "w-1.5 h-1 rounded-full bg-slate-300 hover:bg-slate-400"
                     }`}
                     aria-label={`Slide ${i + 1}`}
@@ -704,7 +704,7 @@ function IndexPage() {
                 </div>
 
                 <div className="flex items-start gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
-                  <div className="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-full bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                     4
                   </div>
                   <div>
@@ -906,29 +906,29 @@ function IndexPage() {
               </div>
             </div>
 
-            <div className="md:col-span-5 bg-slate-950 text-white border border-slate-800 rounded-2xl p-6 space-y-3 shadow-xs">
+            <div className="md:col-span-5 bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5] rounded-2xl p-6 space-y-3 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#0B192C] bg-white/80 border border-white px-2.5 py-0.5 rounded-full">
                   Admin Governance
                 </span>
-                <Lock className="w-5 h-5 text-emerald-400" />
+                <Lock className="w-5 h-5 text-[#0B192C]" />
               </div>
-              <h3 className="text-lg font-bold text-white">
+              <h3 className="text-lg font-bold text-[#0B192C]">
                 Institution Admin Console & Audit Trails
               </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[#0B192C]/80 leading-relaxed">
                 Provision verified faculty and administrator accounts centrally, enforce
                 tenant-scoped RBAC across every endpoint, and review filterable security audit logs
                 in real time.
               </p>
-              <div className="pt-2 flex flex-wrap gap-2 text-[11px] font-mono text-slate-300">
-                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+              <div className="pt-2 flex flex-wrap gap-2 text-[11px] font-mono text-[#0B192C]">
+                <span className="px-2.5 py-1 rounded-lg bg-white/85 border border-white">
                   HttpOnly JWT
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+                <span className="px-2.5 py-1 rounded-lg bg-white/85 border border-white">
                   CSRF Guarded
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+                <span className="px-2.5 py-1 rounded-lg bg-white/85 border border-white">
                   Nonce CSP
                 </span>
               </div>
@@ -1046,28 +1046,28 @@ function IndexPage() {
             {/* Studio Browser Frame */}
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
               {/* Window Header / Bezel */}
-              <div className="bg-slate-900 text-slate-300 px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800">
+              <div className="bg-[#E9F7FE] text-[#0B192C] px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#CBEAFD]">
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />
                   </div>
-                  <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 font-mono text-[11px] text-slate-300">
-                    <Lock className="w-3 h-3 text-emerald-400" />
+                  <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#CBEAFD] font-mono text-[11px] text-[#0B192C]">
+                    <Lock className="w-3 h-3 text-[#0369A1]" />
                     <span>handover.internal/cse-401/section-a/gradebook</span>
                   </div>
                 </div>
 
                 {/* View Switcher Tabs */}
-                <div className="flex items-center gap-1 bg-slate-800 p-0.5 rounded-lg text-xs">
+                <div className="flex items-center gap-1 bg-white/90 border border-[#CBEAFD] p-0.5 rounded-lg text-xs">
                   <button
                     type="button"
                     onClick={() => setActiveDemoTab("spreadsheet")}
                     className={`px-3 py-1 rounded-md transition-colors ${
                       activeDemoTab === "spreadsheet"
-                        ? "bg-slate-700 text-white font-medium shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                        ? "bg-[#8FD9FB] text-[#0B192C] font-semibold shadow-2xs"
+                        : "text-slate-600 hover:text-[#0B192C]"
                     }`}
                   >
                     Faculty Gradebook
@@ -1077,8 +1077,8 @@ function IndexPage() {
                     onClick={() => setActiveDemoTab("student")}
                     className={`px-3 py-1 rounded-md transition-colors ${
                       activeDemoTab === "student"
-                        ? "bg-slate-700 text-white font-medium shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                        ? "bg-[#8FD9FB] text-[#0B192C] font-semibold shadow-2xs"
+                        : "text-slate-600 hover:text-[#0B192C]"
                     }`}
                   >
                     Student Transcript
@@ -1088,8 +1088,8 @@ function IndexPage() {
                     onClick={() => setActiveDemoTab("groups")}
                     className={`px-3 py-1 rounded-md transition-colors ${
                       activeDemoTab === "groups"
-                        ? "bg-slate-700 text-white font-medium shadow-xs"
-                        : "text-slate-400 hover:text-slate-200"
+                        ? "bg-[#8FD9FB] text-[#0B192C] font-semibold shadow-2xs"
+                        : "text-slate-600 hover:text-[#0B192C]"
                     }`}
                   >
                     Project Groups
@@ -1424,22 +1424,22 @@ function IndexPage() {
           </div>
         </section>
 
-        {/* 9. DARK RADIAL GLOW BOTTOM CTA CARD (EXPANDED TO 6XL CONTAINER) */}
+        {/* 9. BABY BLUE + WHITE BOTTOM CTA CARD (EXPANDED TO 6XL CONTAINER) */}
         <section className="py-16 max-w-6xl mx-auto px-4 sm:px-8">
-          <div className="relative rounded-3xl bg-[#090D16] text-white p-8 sm:p-14 border border-slate-800/80 text-center space-y-6 overflow-hidden shadow-xl">
-            {/* Subtle Ambient Radial Glows */}
-            <div className="absolute -top-24 -left-24 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="relative rounded-3xl bg-[#8FD9FB] text-[#0B192C] p-8 sm:p-14 border border-[#6BC8F5] text-center space-y-6 overflow-hidden shadow-lg">
+            {/* Subtle Ambient White Sheen */}
+            <div className="absolute -top-24 -left-24 w-96 h-96 bg-white/40 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-white/30 rounded-full blur-3xl pointer-events-none" />
 
             <div className="max-w-2xl mx-auto space-y-3 relative z-10">
-              <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400 font-semibold">
+              <span className="inline-block px-3 py-1 rounded-full bg-white/80 border border-white text-[10px] font-mono uppercase tracking-widest text-[#0369A1] font-semibold">
                 CONTINUOUS ACADEMIC INTEGRITY
               </span>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0B192C] leading-tight">
                 Leave fragmented spreadsheets behind. <br />
                 Run your department on Handover.
               </h2>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-lg mx-auto">
+              <p className="text-xs sm:text-sm text-[#0B192C]/80 leading-relaxed max-w-lg mx-auto">
                 Manage continuous evaluation marks, verified coursework submissions, and student
                 project groups with multi-tenant security.
               </p>
@@ -1447,7 +1447,7 @@ function IndexPage() {
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 relative z-10">
               <Link to="/auth" search={{ tab: "signup" }}>
-                <Button className="w-full sm:w-auto bg-white hover:bg-slate-100 text-slate-950 text-xs h-10 px-7 font-semibold rounded-full shadow-md gap-2">
+                <Button className="w-full sm:w-auto bg-white hover:bg-[#F5FBFF] text-[#0B192C] border border-white text-xs h-10 px-7 font-semibold rounded-full shadow-sm gap-2">
                   <span>Join now</span>
                 </Button>
               </Link>
@@ -1455,14 +1455,14 @@ function IndexPage() {
               <Link to="/auth" search={{ tab: "signin" }}>
                 <Button
                   variant="outline"
-                  className="w-full sm:w-auto border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-white text-xs h-10 px-7 font-semibold rounded-full gap-2"
+                  className="w-full sm:w-auto border-[#0B192C]/25 bg-white/40 hover:bg-white/75 text-[#0B192C] text-xs h-10 px-7 font-semibold rounded-full gap-2"
                 >
                   <span>Sign in to workspace</span>
                 </Button>
               </Link>
             </div>
 
-            <p className="text-[11px] font-mono text-slate-500 relative z-10">
+            <p className="text-[11px] font-mono text-[#0B192C]/75 relative z-10">
               Free for open academic sections • Multi-tenant role-based access control
             </p>
           </div>

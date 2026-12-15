@@ -543,7 +543,7 @@ export function StudentSpreadsheet({
           <Button
             size="sm"
             onClick={onOpenAddStudent}
-            className="bg-slate-900 hover:bg-slate-800 text-white text-xs gap-1.5 h-8 rounded-md font-medium px-3"
+            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5 h-8 rounded-md font-medium px-3"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Student
@@ -659,7 +659,7 @@ export function StudentSpreadsheet({
                           <button
                             type="button"
                             onClick={onOpenAddStudent}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold shadow-xs transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs font-semibold shadow-2xs transition-colors"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add Student</span>
@@ -901,7 +901,7 @@ export function StudentSpreadsheet({
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
                 >
                   Save Changes
                 </Button>
@@ -1017,7 +1017,7 @@ export function StudentSpreadsheet({
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
                 >
                   Import Rows
                 </Button>
@@ -1087,7 +1087,7 @@ export function StudentSpreadsheet({
                           size="sm"
                           disabled={enrollingUserId === stu.id || !selectedSectionId}
                           onClick={() => void handleEnrollRegistered(stu.id, stu.rollNumber)}
-                          className="h-7 text-xs bg-slate-900 text-white hover:bg-slate-800"
+                          className="h-7 text-xs bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70"
                         >
                           {enrollingUserId === stu.id ? "Adding..." : "Add to Section"}
                         </Button>

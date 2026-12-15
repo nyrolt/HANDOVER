@@ -9,16 +9,19 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+        default:
+          "bg-[#8FD9FB] text-[#0B192C] font-semibold border border-[#6BC8F5]/70 shadow-2xs hover:bg-[#70CCF7]",
         glass:
-          "border border-input bg-card/60 text-foreground backdrop-blur-xl shadow-sm hover:bg-card/90",
-        violet: "bg-action text-primary-foreground shadow-action hover:opacity-90",
+          "border border-[#CBEAFD] bg-white/85 text-[#0B192C] backdrop-blur-xl shadow-2xs hover:bg-[#F0F9FF]",
+        violet:
+          "bg-[#8FD9FB] text-[#0B192C] font-semibold border border-[#6BC8F5]/70 shadow-2xs hover:bg-[#70CCF7]",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-[#CBEAFD] bg-white text-[#0B192C] shadow-2xs hover:bg-[#E9F7FE] hover:border-[#8FD9FB]",
+        secondary:
+          "bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD] shadow-2xs hover:bg-[#D5F0FD]",
+        ghost: "hover:bg-[#E9F7FE] hover:text-[#0B192C]",
+        link: "text-[#0369A1] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2",

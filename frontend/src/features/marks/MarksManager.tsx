@@ -226,7 +226,7 @@ export function MarksManager() {
           <Button
             size="sm"
             onClick={() => exportToCSV(currentSection, rows)}
-            className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md gap-1.5 px-3 font-medium"
+            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md gap-1.5 px-3 font-medium"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>

@@ -227,7 +227,7 @@ export function StudentSubmissionModal({
             onClick={() => setActiveTab("submit")}
             className={`py-3 text-xs font-medium border-b-2 transition-all mr-6 flex items-center gap-2 ${
               activeTab === "submit"
-                ? "border-slate-900 text-slate-900 font-semibold"
+                ? "border-[#0284C7] text-[#0B192C] font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
@@ -239,7 +239,7 @@ export function StudentSubmissionModal({
             onClick={() => setActiveTab("converter")}
             className={`py-3 text-xs font-medium border-b-2 transition-all mr-6 flex items-center gap-2 ${
               activeTab === "converter"
-                ? "border-slate-900 text-slate-900 font-semibold"
+                ? "border-[#0284C7] text-[#0B192C] font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
@@ -252,7 +252,7 @@ export function StudentSubmissionModal({
               onClick={() => setActiveTab("details")}
               className={`py-3 text-xs font-medium border-b-2 transition-all flex items-center gap-2 ${
                 activeTab === "details"
-                  ? "border-slate-900 text-slate-900 font-semibold"
+                  ? "border-[#0284C7] text-[#0B192C] font-semibold"
                   : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -313,7 +313,7 @@ export function StudentSubmissionModal({
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div
-                      className="bg-indigo-600 h-2 rounded-full transition-all duration-300"
+                      className="bg-[#0284C7] h-2 rounded-full transition-all duration-300"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
@@ -328,7 +328,7 @@ export function StudentSubmissionModal({
                 <Button
                   onClick={handleSubmit}
                   disabled={!selectedFile || !fileBase64 || isSubmitting}
-                  className="bg-slate-900 text-white hover:bg-slate-800"
+                  className="bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70"
                 >
                   {isSubmitting ? (
                     <>
@@ -379,7 +379,7 @@ export function StudentSubmissionModal({
                 <Button
                   onClick={handleConvertStandalone}
                   disabled={isConverting}
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white"
+                  className="w-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70"
                 >
                   {isConverting ? (
                     <>

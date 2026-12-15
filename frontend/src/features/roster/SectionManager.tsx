@@ -133,7 +133,7 @@ export function SectionManager({
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-neutral-900 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 flex items-center justify-center">
               <School className="w-4 h-4" />
             </div>
             <h2 className="text-xl font-bold text-neutral-900 tracking-tight">
@@ -148,7 +148,7 @@ export function SectionManager({
 
         <Button
           onClick={() => setCreateOpen(true)}
-          className="bg-neutral-900 hover:bg-neutral-800 text-white text-xs h-9 rounded-full px-4 font-semibold shadow-xs gap-1.5 self-start sm:self-auto"
+          className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-9 rounded-full px-4 font-semibold shadow-2xs gap-1.5 self-start sm:self-auto"
         >
           <Plus className="w-3.5 h-3.5" />
           Create New Section
@@ -274,7 +274,7 @@ export function SectionManager({
               <div className="space-y-2 pt-1">
                 <Button
                   onClick={() => onOpenSpreadsheetForSection(section.id)}
-                  className="w-full bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs h-8.5 rounded-xl justify-between shadow-2xs"
+                  className="w-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-semibold text-xs h-8.5 rounded-xl justify-between shadow-2xs"
                 >
                   <span>Open Marksheet</span>
                   <ArrowRight className="w-3.5 h-3.5 text-neutral-300" />
@@ -415,7 +415,7 @@ export function SectionManager({
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
                 >
                   Create Section
                 </Button>
@@ -479,7 +479,7 @@ export function SectionManager({
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 rounded-md font-medium"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
                 >
                   Save Changes
                 </Button>

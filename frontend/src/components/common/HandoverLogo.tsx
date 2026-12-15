@@ -18,9 +18,9 @@ export function HandoverLogo({ size = "md", showText = false, className = "" }: 
 
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      {/* Icon Mark */}
+      {/* Icon Mark — Baby Blue (#8FD9FB) + Crisp White & Deep Ink */}
       <div
-        className={`${iconSize} relative shrink-0 rounded-lg overflow-hidden border border-slate-800 bg-slate-900`}
+        className={`${iconSize} relative shrink-0 rounded-lg overflow-hidden border border-[#6BC8F5] bg-[#8FD9FB] shadow-2xs`}
         title="Handover"
       >
         <svg
@@ -29,29 +29,29 @@ export function HandoverLogo({ size = "md", showText = false, className = "" }: 
           xmlns="http://www.w3.org/2000/svg"
           className="w-full h-full"
         >
-          {/* Dark Background */}
-          <rect width="40" height="40" rx="8" fill="#0f172a" />
+          {/* Baby Blue Background */}
+          <rect width="40" height="40" rx="8" fill="#8FD9FB" />
 
           {/* Left Upright Pillar */}
-          <rect x="9.5" y="10" width="4.5" height="20" rx="2.25" fill="#f8fafc" />
+          <rect x="9.5" y="10" width="4.5" height="20" rx="2.25" fill="#0B192C" />
 
           {/* Right Upright Pillar */}
-          <rect x="26" y="10" width="4.5" height="20" rx="2.25" fill="#f8fafc" />
+          <rect x="26" y="10" width="4.5" height="20" rx="2.25" fill="#0B192C" />
 
           {/* Transfer Bridge (Handover bar) */}
-          <path d="M12 20H28" stroke="#f8fafc" strokeWidth="4.2" strokeLinecap="round" />
+          <path d="M12 20H28" stroke="#0B192C" strokeWidth="4.2" strokeLinecap="round" />
 
           {/* Handover Directional Chevron */}
           <path
             d="M17.5 16L21.5 20L17.5 24"
-            stroke="#10b981"
+            stroke="#FFFFFF"
             strokeWidth="3.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
           {/* Verified Transfer Node Dot */}
-          <circle cx="28.25" cy="11.5" r="2.25" fill="#10b981" stroke="#0f172a" strokeWidth="1" />
+          <circle cx="28.25" cy="11.5" r="2.25" fill="#FFFFFF" stroke="#0B192C" strokeWidth="1" />
         </svg>
       </div>
 

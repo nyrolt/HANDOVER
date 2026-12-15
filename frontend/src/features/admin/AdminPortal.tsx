@@ -216,7 +216,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
         {/* Header Card */}
         <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4.5 h-4.5" />
             </div>
             <div>
@@ -269,7 +269,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
             <Button
               type="submit"
               size="sm"
-              className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-8 px-3 rounded-md"
+              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 px-3 rounded-md"
             >
               Filter
             </Button>
@@ -404,7 +404,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
       {/* Header Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 flex items-center justify-center shrink-0">
             <Users className="w-4.5 h-4.5" />
           </div>
           <div>
@@ -548,7 +548,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
               type="submit"
               disabled={submitting}
               size="sm"
-              className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-9 px-4 rounded-md gap-1.5"
+              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-9 px-4 rounded-md gap-1.5"
             >
               <UserPlus className="w-3.5 h-3.5" />
               {submitting ? "Provisioning..." : "Provision Account"}
@@ -594,7 +594,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${
                           member.role === "admin"
-                            ? "bg-slate-900 text-white border-slate-900"
+                            ? "bg-[#8FD9FB] text-[#0B192C] border-[#6BC8F5] font-semibold"
                             : "bg-indigo-50 text-indigo-700 border-indigo-200"
                         }`}
                       >

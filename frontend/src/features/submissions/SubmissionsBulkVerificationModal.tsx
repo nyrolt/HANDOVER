@@ -360,7 +360,7 @@ export function SubmissionsBulkVerificationModal({
               <Button
                 onClick={handleTriggerBulkVerification}
                 disabled={isVerifying || selectedSubIds.length === 0}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 gap-1.5 shadow-xs font-medium"
+                className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-9 px-4 gap-1.5 shadow-xs font-medium"
               >
                 {isVerifying ? (
                   <>
@@ -443,30 +443,30 @@ export function SubmissionsBulkVerificationModal({
 
           {/* Live Queue Progress Banner */}
           {queueProgress && (
-            <div className="bg-slate-900 text-white p-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 animate-in fade-in">
+            <div className="bg-[#E9F7FE] text-[#0B192C] p-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#CBEAFD] animate-in fade-in">
               <div className="space-y-1 flex-1">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="flex items-center gap-1.5 text-slate-300">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span className="flex items-center gap-1.5 text-[#0B192C] font-medium">
+                    <ShieldCheck className="w-4 h-4 text-[#0369A1]" />
                     Concurrency Queue (5 parallel workers active)
                   </span>
-                  <span className="font-semibold text-emerald-400 tabular-nums">
+                  <span className="font-semibold text-[#0369A1] tabular-nums">
                     {queueProgress.percent}% ({queueProgress.processed} / {queueProgress.total})
                   </span>
                 </div>
-                <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-white border border-[#CBEAFD] rounded-full h-2 overflow-hidden">
                   <div
-                    className="bg-emerald-500 h-2 rounded-full transition-all duration-300"
+                    className="bg-[#0284C7] h-2 rounded-full transition-all duration-300"
                     style={{ width: `${queueProgress.percent}%` }}
                   />
                 </div>
               </div>
 
               <div className="flex items-center gap-3 text-xs font-mono shrink-0">
-                <span className="text-emerald-400 font-semibold">
+                <span className="text-emerald-700 font-semibold">
                   ✓ {queueProgress.verified} Verified
                 </span>
-                <span className="text-amber-400 font-semibold">
+                <span className="text-amber-700 font-semibold">
                   ⚠ {queueProgress.needsReview} Review
                 </span>
                 <span className="text-rose-400 font-semibold">✗ {queueProgress.failed} Failed</span>
@@ -513,7 +513,7 @@ export function SubmissionsBulkVerificationModal({
                   onClick={() => setActiveFilter(f.id)}
                   className={`text-xs px-2.5 py-1 rounded-md border font-medium transition-all ${
                     activeFilter === f.id
-                      ? "bg-slate-900 text-white border-slate-900"
+                      ? "bg-[#8FD9FB] text-[#0B192C] border-[#6BC8F5] font-semibold"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                   }`}
                 >
@@ -529,7 +529,7 @@ export function SubmissionsBulkVerificationModal({
                 placeholder="Search student or file..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-slate-900"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#0284C7]"
               />
             </div>
           </div>
@@ -1234,7 +1234,7 @@ export function SubmissionsBulkVerificationModal({
                     size="sm"
                     onClick={handleSaveReview}
                     disabled={submittingReview}
-                    className="bg-slate-900 hover:bg-slate-800 text-white text-xs px-4"
+                    className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs px-4"
                   >
                     {submittingReview ? "Recording Decision..." : "Save Faculty Decision"}
                   </Button>

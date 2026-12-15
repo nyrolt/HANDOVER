@@ -134,22 +134,22 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="w-64 border-r border-slate-200 bg-white flex flex-col shrink-0 h-full select-none">
+    <div className="w-64 border-r border-[#D4EEFC] bg-white flex flex-col shrink-0 h-full select-none">
       {/* Workspace Context Header */}
-      <div className="p-3.5 border-b border-slate-100">
-        <div className="flex items-center justify-between p-2.5 rounded-md bg-slate-50 border border-slate-200/60">
+      <div className="p-3.5 border-b border-[#E9F7FE]">
+        <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F5FBFF] border border-[#CBEAFD]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-md bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-[#8FD9FB] border border-[#6BC8F5] text-[#0B192C] flex items-center justify-center shrink-0">
               {role === "admin" ? (
-                <ShieldCheck className="w-4 h-4 text-slate-800" />
+                <ShieldCheck className="w-4 h-4 text-[#0B192C]" />
               ) : role === "teacher" ? (
-                <GraduationCap className="w-4 h-4 text-slate-800" />
+                <GraduationCap className="w-4 h-4 text-[#0B192C]" />
               ) : (
-                <Users className="w-4 h-4 text-slate-800" />
+                <Users className="w-4 h-4 text-[#0B192C]" />
               )}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-900 truncate">
+              <div className="text-xs font-semibold text-[#0B192C] truncate">
                 {role === "admin"
                   ? "Admin Console"
                   : role === "teacher"
@@ -157,8 +157,8 @@ export function Sidebar({
                     : "Student Portal"}
               </div>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                <span className="text-[11px] text-slate-500 truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]" />
+                <span className="text-[11px] text-slate-600 truncate">
                   {role === "admin"
                     ? "Institution Admin"
                     : role === "teacher"
@@ -203,14 +203,14 @@ export function Sidebar({
                   onClick={() => handleSelectTab(item.id)}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-colors group relative ${
                     isActive
-                      ? "bg-slate-100 text-slate-900 font-semibold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r before:bg-primary"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-normal"
+                      ? "bg-[#E9F7FE] text-[#0B192C] font-semibold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r before:bg-[#0284C7]"
+                      : "text-slate-600 hover:text-[#0B192C] hover:bg-[#F5FBFF] font-normal"
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <Icon
                       className={`w-4 h-4 shrink-0 transition-colors ${
-                        isActive ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"
+                        isActive ? "text-[#0369A1]" : "text-slate-400 group-hover:text-[#0284C7]"
                       }`}
                     />
                     <span>{item.label}</span>
@@ -221,7 +221,7 @@ export function Sidebar({
                       className={`text-[11px] font-mono font-medium px-1.5 py-0.5 rounded text-center leading-none ${
                         item.badgeVariant === "amber"
                           ? "bg-amber-50 text-amber-800 border border-amber-200/70"
-                          : "bg-slate-100 text-slate-600 border border-slate-200/60"
+                          : "bg-[#8FD9FB]/40 text-[#0B192C] border border-[#8FD9FB]"
                       }`}
                     >
                       {item.badge}
@@ -235,7 +235,7 @@ export function Sidebar({
 
         {/* AI Document Scanner Direct Workspace Link (hidden from Student Portal) */}
         {role !== "student" && (
-          <div className="space-y-0.5 pt-1 border-t border-slate-100">
+          <div className="space-y-0.5 pt-1 border-t border-[#E9F7FE]">
             <div className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-slate-400 tracking-normal">
               Tools
             </div>
@@ -244,10 +244,10 @@ export function Sidebar({
               onClick={() => {
                 if (onCloseMobile) onCloseMobile();
               }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-normal transition-colors group"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-slate-600 hover:text-[#0B192C] hover:bg-[#F5FBFF] font-normal transition-colors group"
             >
               <div className="flex items-center gap-2.5">
-                <ScanText className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-slate-600 transition-colors" />
+                <ScanText className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#0284C7] transition-colors" />
                 <span>AI Document Scanner</span>
               </div>
             </Link>
@@ -256,7 +256,7 @@ export function Sidebar({
       </nav>
 
       {/* Grounded Institutional Context Footer */}
-      <div className="p-3 border-t border-slate-100 bg-slate-50/50">
+      <div className="p-3 border-t border-[#E9F7FE] bg-[#F5FBFF]">
         <div className="flex items-center justify-between px-2 py-1 text-[11px] text-slate-500">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />

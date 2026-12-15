@@ -29,7 +29,7 @@ function NotFoundComponent() {
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 shadow-xs"
+            className="inline-flex items-center justify-center rounded-lg bg-[#8FD9FB] px-4 py-2 text-xs font-semibold text-[#0B192C] border border-[#6BC8F5]/70 transition-colors hover:bg-[#70CCF7] shadow-xs"
           >
             Return to Handover
           </Link>
@@ -58,7 +58,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 shadow-xs"
+            className="inline-flex items-center justify-center rounded-lg bg-[#8FD9FB] px-4 py-2 text-xs font-semibold text-[#0B192C] border border-[#6BC8F5]/70 transition-colors hover:bg-[#70CCF7] shadow-xs"
           >
             Try again
           </button>

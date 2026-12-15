@@ -288,12 +288,12 @@ function AuthPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground flex flex-col justify-between selection:bg-slate-900 selection:text-white">
+    <main className="min-h-screen bg-background text-foreground flex flex-col justify-between selection:bg-[#8FD9FB] selection:text-[#0B192C]">
       {/* Top Navbar */}
       <header className="w-full max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-neutral-900 text-white font-bold flex items-center justify-center text-sm shadow-xs group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 font-bold flex items-center justify-center text-sm shadow-xs group-hover:scale-105 transition-transform">
               H
             </div>
             <span className="font-bold text-base tracking-tight text-neutral-900">Handover</span>
@@ -678,7 +678,7 @@ function AuthPage() {
                 <button
                   type="submit"
                   disabled={isSubmittingSignIn}
-                  className="w-full h-11 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
+                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
                 >
                   {isSubmittingSignIn ? (
                     <>
@@ -719,13 +719,13 @@ function AuthPage() {
                     placeholder="user@institution.edu"
                     autoComplete="email"
                     required
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmittingRecovery}
-                  className="w-full h-11 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   {isSubmittingRecovery ? (
                     <>
@@ -762,7 +762,7 @@ function AuthPage() {
                     autoComplete="new-password"
                     required
                     minLength={8}
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -781,13 +781,13 @@ function AuthPage() {
                     autoComplete="new-password"
                     required
                     minLength={8}
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmittingRecovery}
-                  className="w-full h-11 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   {isSubmittingRecovery ? (
                     <>
@@ -969,7 +969,7 @@ function AuthPage() {
                 <button
                   type="submit"
                   disabled={isSubmittingSignUp}
-                  className="w-full h-11 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
+                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
                 >
                   {isSubmittingSignUp ? (
                     <>
@@ -989,7 +989,7 @@ function AuthPage() {
             {/* Footer inside Left Column */}
             <div className="pt-4 border-t border-neutral-200/60 flex items-center justify-between text-[11px] text-neutral-400">
               <div className="flex items-center gap-1.5">
-                <div className="w-4 h-4 rounded-sm bg-neutral-900 text-white font-bold flex items-center justify-center text-[9px]">
+                <div className="w-4 h-4 rounded-sm bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 font-bold flex items-center justify-center text-[9px]">
                   H
                 </div>
                 <span>© 2026 HANDOVER</span>

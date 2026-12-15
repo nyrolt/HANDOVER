@@ -123,7 +123,7 @@ export function TeacherAnnouncements() {
           <Button
             size="sm"
             onClick={() => setCreateOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5 h-8 shadow-xs"
+            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5 h-8 shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
             Post Announcement
@@ -301,7 +301,7 @@ export function TeacherAnnouncements() {
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs gap-1.5"
+                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Post Notice
