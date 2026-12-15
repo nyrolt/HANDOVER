@@ -79,17 +79,17 @@ export function TeacherReports() {
       tier: "A+",
       label: "Excellent (≥ 80%)",
       count: 0,
-      color: "bg-blue-500",
-      text: "text-blue-700",
-      badgeBg: "bg-blue-50 border-blue-200",
+      color: "bg-[#0369A1]",
+      text: "text-[#0369A1]",
+      badgeBg: "bg-[#E9F7FE] border-[#CBEAFD]",
     },
     {
       tier: "A",
       label: "Very Good (≥ 70%)",
       count: 0,
-      color: "bg-indigo-500",
-      text: "text-indigo-700",
-      badgeBg: "bg-indigo-50 border-indigo-200",
+      color: "bg-[#0369A1]",
+      text: "text-[#0369A1]",
+      badgeBg: "bg-[#E9F7FE] border-[#CBEAFD]",
     },
     {
       tier: "B+",
@@ -213,7 +213,7 @@ export function TeacherReports() {
       {/* Grade Tier Distribution Visualization */}
       {totalStudents === 0 ? (
         <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-50/80 border border-indigo-100/60 flex items-center justify-center mx-auto mb-4 text-indigo-600">
+          <div className="w-14 h-14 rounded-2xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center mx-auto mb-4 text-[#0369A1]">
             <Users className="w-7 h-7" />
           </div>
           <h3 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">

@@ -133,7 +133,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </div>
             <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
               <div
-                className="h-full bg-[#0284C7] rounded-full transition-all duration-500"
+                className="h-full bg-[#0369A1] rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.min(100, Math.round(((marks?.total ?? 0) / (marks?.maxTotal || 80)) * 100))}%`,
                 }}
@@ -182,7 +182,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Project Group</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100/60 text-blue-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0369A1] flex items-center justify-center">
               <Layers className="w-4 h-4" />
             </div>
           </div>
@@ -198,7 +198,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                     ? "Awaiting review"
                     : "Propose team"}
               </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-600 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-[#0369A1] transition-colors" />
             </div>
           </div>
         </div>

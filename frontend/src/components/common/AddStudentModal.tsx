@@ -108,7 +108,7 @@ export function AddStudentModal({
       <DialogContent className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-6">
         <DialogHeader className="text-left">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] text-[#0369A1] flex items-center justify-center">
               <UserPlus className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -134,10 +134,10 @@ export function AddStudentModal({
           )}
 
           {registeredStudents.length > 0 && (
-            <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-2.5">
+            <div className="rounded-lg border border-[#CBEAFD] bg-[#E9F7FE] p-2.5">
               <label
                 htmlFor="add-student-sync-select"
-                className="block text-xs font-semibold text-indigo-900 mb-1"
+                className="block text-xs font-semibold text-[#0369A1] mb-1"
               >
                 Sync from Signed-Up Students
               </label>
@@ -145,7 +145,7 @@ export function AddStudentModal({
                 id="add-student-sync-select"
                 value={selectedUserId}
                 onChange={(e) => handleSelectRegistered(e.target.value)}
-                className="w-full text-xs h-9 bg-white border border-indigo-200 rounded-md px-2 font-medium"
+                className="w-full text-xs h-9 bg-white border border-[#CBEAFD] rounded-md px-2 font-medium"
               >
                 <option value="">-- Select a registered student (auto-fills details) --</option>
                 {registeredStudents.map((stu) => {

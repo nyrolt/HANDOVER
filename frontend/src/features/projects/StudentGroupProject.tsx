@@ -121,7 +121,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
   if (loading && sectionGroups.length === 0 && !approvedGroup && !myCreatedRequest) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#0369A1]" />
         <span>Loading section project teams...</span>
       </div>
     );
@@ -144,7 +144,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
       <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
+            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0369A1]">
               <Layers className="w-4 h-4" />
             </div>
             <h2 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
@@ -262,14 +262,14 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                     className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3 text-xs shadow-2xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0 font-mono">
+                      <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0369A1] flex items-center justify-center font-bold text-xs shrink-0 font-mono">
                         {m.studentName.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-900 truncate">
                           {m.studentName}{" "}
                           {isYou && (
-                            <span className="text-indigo-600 font-medium text-[11px]">(You)</span>
+                            <span className="text-[#0369A1] font-medium text-[11px]">(You)</span>
                           )}
                         </div>
                         <div className="text-[10px] font-mono text-slate-600">

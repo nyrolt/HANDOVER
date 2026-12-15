@@ -461,7 +461,7 @@ export function StudentMarketplace({ currentUserId }: StudentMarketplaceProps) {
                         <button
                           type="button"
                           onClick={() => void toggleSellerInquiries(item.id)}
-                          className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
+                          className="inline-flex items-center gap-1 text-[#0369A1] hover:underline"
                         >
                           <Inbox className="h-3.5 w-3.5" />
                           Inquiries

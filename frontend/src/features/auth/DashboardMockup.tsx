@@ -27,7 +27,7 @@ export function DashboardMockup() {
   return (
     <div className="relative w-full max-w-[820px] transition-all duration-300">
       {/* Ambient background glow */}
-      <div className="absolute -inset-1.5 bg-gradient-to-r from-sky-200/40 via-indigo-200/30 to-purple-200/40 rounded-[32px] blur-xl opacity-70 pointer-events-none" />
+      <div className="absolute -inset-1.5 bg-gradient-to-r from-[#8FD9FB]/40 via-[#CBEAFD]/30 to-[#E9F7FE]/40 rounded-[32px] blur-xl opacity-70 pointer-events-none" />
 
       {/* Main Floating App Window */}
       <div className="relative bg-white rounded-[26px] border border-neutral-200/80 shadow-[0_24px_50px_-12px_rgba(0,0,0,0.12),0_0_1px_1px_rgba(0,0,0,0.03)] overflow-hidden font-sans text-neutral-800 animate-float-subtle">
@@ -39,7 +39,7 @@ export function DashboardMockup() {
               H
             </div>
             <span className="font-bold text-sm tracking-tight text-neutral-900">Handover</span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100 font-medium">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#E9F7FE] text-[#0369A1] border border-[#CBEAFD] font-medium">
               BETA v2.4
             </span>
           </div>
@@ -96,7 +96,7 @@ export function DashboardMockup() {
 
             {/* Profile Avatar */}
             <div className="flex items-center gap-2 pl-1 border-l border-neutral-200">
-              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white text-[11px] font-semibold flex items-center justify-center ring-2 ring-white shadow-2xs">
+              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#0369A1] to-violet-500 text-white text-[11px] font-semibold flex items-center justify-center ring-2 ring-white shadow-2xs">
                 {activeTab === "faculty" ? "EV" : "AW"}
               </div>
             </div>
@@ -126,8 +126,8 @@ export function DashboardMockup() {
         <div className="grid grid-cols-12 min-h-[460px] bg-neutral-50/30 text-xs">
           {/* Left Micro Sidebar */}
           <div className="hidden lg:block lg:col-span-3 border-r border-neutral-100 p-3.5 space-y-1 bg-white/70">
-            <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-blue-50/80 text-blue-700 font-semibold text-xs shadow-2xs">
-              <Table className="w-4 h-4 text-blue-600" />
+            <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#E9F7FE] text-[#0369A1] font-semibold text-xs shadow-2xs">
+              <Table className="w-4 h-4 text-[#0369A1]" />
               <span>Overview & Feed</span>
             </div>
             <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-neutral-600 hover:bg-neutral-100/70 cursor-pointer transition-colors">
@@ -181,7 +181,7 @@ export function DashboardMockup() {
               <div className="flex items-center justify-between pt-1 border-t border-neutral-100 text-[11px]">
                 <div className="flex items-center gap-2 text-neutral-500">
                   <span className="flex items-center gap-1 hover:text-neutral-900 cursor-pointer">
-                    <Table className="w-3.5 h-3.5 text-blue-500" /> Marks
+                    <Table className="w-3.5 h-3.5 text-[#0369A1]" /> Marks
                   </span>
                   <span className="flex items-center gap-1 hover:text-neutral-900 cursor-pointer">
                     <Code className="w-3.5 h-3.5 text-emerald-500" /> Code
@@ -203,7 +203,7 @@ export function DashboardMockup() {
             <div className="bg-white border border-neutral-200/80 rounded-2xl p-3.5 shadow-2xs space-y-2.5 transition-all hover:shadow-xs">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-semibold flex items-center justify-center text-xs">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0369A1] to-[#8FD9FB] text-white font-semibold flex items-center justify-center text-xs">
                     EV
                   </div>
                   <div>
@@ -271,7 +271,7 @@ export function DashboardMockup() {
                       onMouseEnter={() => setHoveredRow(idx)}
                       onMouseLeave={() => setHoveredRow(null)}
                       className={`px-3 py-1.5 flex items-center justify-between transition-colors ${
-                        hoveredRow === idx ? "bg-blue-50/60" : ""
+                        hoveredRow === idx ? "bg-[#E9F7FE]" : ""
                       }`}
                     >
                       <div className="flex items-center gap-2">
@@ -299,7 +299,7 @@ export function DashboardMockup() {
                 <span className="flex items-center gap-1 hover:text-neutral-600 cursor-pointer">
                   <Users className="w-3.5 h-3.5" /> 42 Students Synced
                 </span>
-                <span className="flex items-center gap-1 text-blue-600 font-medium hover:underline cursor-pointer">
+                <span className="flex items-center gap-1 text-[#0369A1] font-medium hover:underline cursor-pointer">
                   1-Click UTF-8 CSV <ExternalLink className="w-3 h-3" />
                 </span>
               </div>
@@ -324,8 +324,8 @@ export function DashboardMockup() {
                     </div>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200/70">
-                  <Award className="w-3 h-3 text-blue-600" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#E9F7FE] text-[#0369A1] border border-[#CBEAFD]">
+                  <Award className="w-3 h-3 text-[#0369A1]" />
                   Guide Approved
                 </span>
               </div>
@@ -342,10 +342,10 @@ export function DashboardMockup() {
               <div className="p-3 bg-neutral-50/80 rounded-xl border border-neutral-200/70 space-y-2">
                 <div className="flex justify-between text-[11px]">
                   <span className="text-neutral-600 font-medium">Milestone Sprint 3</span>
-                  <span className="text-blue-600 font-mono font-semibold">75% Complete</span>
+                  <span className="text-[#0369A1] font-mono font-semibold">75% Complete</span>
                 </div>
                 <div className="w-full bg-neutral-200 h-1.5 rounded-full overflow-hidden">
-                  <div className="bg-gradient-to-r from-blue-600 to-indigo-600 h-full rounded-full w-[75%]" />
+                  <div className="bg-gradient-to-r from-[#0369A1] to-[#8FD9FB] h-full rounded-full w-[75%]" />
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <span className="px-2 py-0.5 rounded-md bg-white border border-neutral-200 text-[10px] font-mono text-neutral-600">
@@ -370,7 +370,7 @@ export function DashboardMockup() {
                 <span className="font-semibold text-neutral-900 tracking-tight">
                   CSE-401 Activity
                 </span>
-                <span className="text-blue-600 text-[10px] hover:underline cursor-pointer">
+                <span className="text-[#0369A1] text-[10px] hover:underline cursor-pointer">
                   Live
                 </span>
               </div>

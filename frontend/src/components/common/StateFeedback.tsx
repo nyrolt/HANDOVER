@@ -8,7 +8,7 @@ export function LoadingState({ message = "Loading..." }: { message?: string }) {
       aria-live="polite"
       className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-600 flex items-center justify-center gap-2.5"
     >
-      <Loader2 className="w-4 h-4 animate-spin text-indigo-600 shrink-0" aria-hidden="true" />
+      <Loader2 className="w-4 h-4 animate-spin text-[#0369A1] shrink-0" aria-hidden="true" />
       <span>{message}</span>
     </div>
   );

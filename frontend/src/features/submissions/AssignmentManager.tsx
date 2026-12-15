@@ -236,7 +236,7 @@ export function AssignmentManager() {
         ) : assignments.length === 0 ? (
           <div className="bg-white border border-neutral-200/80 rounded-2xl p-12 text-center shadow-2xs">
             <div className="max-w-md mx-auto space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto shadow-xs border border-indigo-100">
+              <div className="w-12 h-12 rounded-2xl bg-[#E9F7FE] text-[#0369A1] flex items-center justify-center mx-auto shadow-xs border border-[#CBEAFD]">
                 <BookOpen className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-neutral-900">
@@ -368,7 +368,7 @@ export function AssignmentManager() {
                       }}
                       className="text-xs h-7 px-3 bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-medium cursor-pointer shadow-2xs"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-100" />
+                      <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
                       Scan Submissions
                     </Button>
                   </div>

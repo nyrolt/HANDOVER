@@ -309,7 +309,7 @@ function AuthPage() {
             onClick={() => setShowMobilePreview(!showMobilePreview)}
             className="xl:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-200/80 text-neutral-700 font-medium hover:bg-neutral-300 transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+            <Sparkles className="w-3.5 h-3.5 text-[#0369A1]" />
             <span>{showMobilePreview ? "Show Form" : "Preview Dashboard"}</span>
           </button>
 
@@ -385,7 +385,7 @@ function AuthPage() {
                         setRecoveryError(null);
                         setRecoveryNotice(null);
                       }}
-                      className="font-semibold text-neutral-900 hover:text-blue-600 underline underline-offset-4 transition-colors"
+                      className="font-semibold text-neutral-900 hover:text-[#0369A1] underline underline-offset-4 transition-colors"
                     >
                       Register a Student Account
                     </button>
@@ -402,7 +402,7 @@ function AuthPage() {
                         setRecoveryError(null);
                         setRecoveryNotice(null);
                       }}
-                      className="font-semibold text-neutral-900 hover:text-blue-600 underline underline-offset-4 transition-colors"
+                      className="font-semibold text-neutral-900 hover:text-[#0369A1] underline underline-offset-4 transition-colors"
                     >
                       Back to Sign in
                     </button>
@@ -445,7 +445,7 @@ function AuthPage() {
                       : "text-neutral-600 hover:text-neutral-900"
                   }`}
                 >
-                  <GraduationCap className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+                  <GraduationCap className="w-3.5 h-3.5 text-[#0369A1]" aria-hidden="true" />
                   <span>Faculty</span>
                 </button>
 
@@ -476,7 +476,7 @@ function AuthPage() {
               </div>
             ) : (
               <div className="bg-white border border-neutral-200/90 rounded-2xl p-3 text-xs text-neutral-600 flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                <ShieldCheck className="w-4 h-4 text-[#0369A1] shrink-0 mt-0.5" />
                 <span>
                   Public signup is restricted to students and requires email verification before
                   accessing enrolled rosters. Faculty accounts are provisioned by institution
@@ -719,7 +719,7 @@ function AuthPage() {
                     placeholder="user@institution.edu"
                     autoComplete="email"
                     required
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0369A1]/15"
                   />
                 </div>
                 <button
@@ -762,7 +762,7 @@ function AuthPage() {
                     autoComplete="new-password"
                     required
                     minLength={8}
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0369A1]/15"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -781,7 +781,7 @@ function AuthPage() {
                     autoComplete="new-password"
                     required
                     minLength={8}
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284C7]/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0369A1]/15"
                   />
                 </div>
                 <button

@@ -26,7 +26,7 @@ function DashboardPage() {
     return (
       <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-sans">
         <div className="flex items-center gap-2.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 px-4 py-3 rounded-xl shadow-2xs">
-          <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#0369A1]" />
           <span>Verifying active session...</span>
         </div>
       </main>

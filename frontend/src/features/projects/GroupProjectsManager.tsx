@@ -376,7 +376,7 @@ export function GroupProjectsManager() {
       {/* Project Group Cards Grid */}
       {filteredGroups.length === 0 ? (
         <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-50/80 border border-indigo-100/60 flex items-center justify-center mx-auto mb-4 text-indigo-600">
+          <div className="w-14 h-14 rounded-2xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center mx-auto mb-4 text-[#0369A1]">
             <Layers className="w-7 h-7" />
           </div>
           <h3 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
@@ -414,7 +414,7 @@ export function GroupProjectsManager() {
                       className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
                         group.status === "Completed"
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-blue-50 text-blue-700 border-blue-200"
+                          : "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
                       }`}
                     >
                       {group.status}
@@ -587,7 +587,7 @@ export function GroupProjectsManager() {
                     }}
                     className="h-8 text-xs bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-medium rounded-md cursor-pointer shadow-2xs"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-100" />
+                    <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
                     <span>Scan Project Files</span>
                   </Button>
                 </div>

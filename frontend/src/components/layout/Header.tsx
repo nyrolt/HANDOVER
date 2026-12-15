@@ -186,7 +186,7 @@ export function Header({
                 {unreadCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#0284C7] ring-2 ring-white animate-pulse"
+                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#0369A1] ring-2 ring-white animate-pulse"
                   />
                 )}
               </button>
@@ -226,7 +226,7 @@ export function Header({
                               if (unread) void handleMarkRead(n.id);
                             }}
                             className={`w-full text-left p-3.5 text-xs space-y-1 transition-colors hover:bg-slate-50/80 ${
-                              unread ? "bg-indigo-50/20" : ""
+                              unread ? "bg-[#E9F7FE]" : ""
                             }`}
                           >
                             <div className="flex items-center justify-between">

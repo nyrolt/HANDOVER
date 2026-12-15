@@ -47,8 +47,8 @@ const PIPELINE_NODES = [
     label: "INTERNAL THEORY",
     marks: "/20",
     icon: BookOpen,
-    color: "text-blue-500",
-    bg: "bg-blue-50 border-blue-200",
+    color: "text-[#0369A1]",
+    bg: "bg-[#E9F7FE] border-[#CBEAFD]",
   },
   {
     id: "lab",
@@ -63,8 +63,8 @@ const PIPELINE_NODES = [
     label: "PRACTICAL VIVA",
     marks: "/20",
     icon: Binary,
-    color: "text-indigo-500",
-    bg: "bg-indigo-50 border-indigo-200",
+    color: "text-[#0369A1]",
+    bg: "bg-[#E9F7FE] border-[#CBEAFD]",
   },
   {
     id: "project",
@@ -266,8 +266,8 @@ export function TeacherOverview({
       icon: Users,
       actionTab: "students",
       color: "indigo",
-      badgeColor: "bg-indigo-50 border-indigo-100 text-indigo-700",
-      iconColor: "text-indigo-600 bg-indigo-50 border-indigo-100",
+      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0369A1]",
+      iconColor: "text-[#0369A1] bg-[#E9F7FE] border-[#CBEAFD]",
     },
     {
       title: "Active Sections",
@@ -286,8 +286,8 @@ export function TeacherOverview({
       icon: BookOpen,
       actionTab: "assignments",
       color: "blue",
-      badgeColor: "bg-blue-50 border-blue-200 text-blue-700",
-      iconColor: "text-blue-600 bg-blue-50 border-blue-100",
+      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0369A1]",
+      iconColor: "text-[#0369A1] bg-[#E9F7FE] border-[#CBEAFD]",
     },
     {
       title: "Project Groups",
@@ -604,12 +604,12 @@ export function TeacherOverview({
                       title={`Outstanding (O): ${cohortDistribution.oCount} (${cohortDistribution.oPct}%)`}
                     />
                     <div
-                      className="bg-blue-500 h-full transition-all duration-300"
+                      className="bg-[#0369A1] h-full transition-all duration-300"
                       style={{ width: `${cohortDistribution.aPlusPct}%` }}
                       title={`Excellent (A+): ${cohortDistribution.aPlusCount} (${cohortDistribution.aPlusPct}%)`}
                     />
                     <div
-                      className="bg-indigo-500 h-full transition-all duration-300"
+                      className="bg-[#0369A1] h-full transition-all duration-300"
                       style={{ width: `${cohortDistribution.aPct}%` }}
                       title={`Very Good (A): ${cohortDistribution.aCount} (${cohortDistribution.aPct}%)`}
                     />
@@ -626,10 +626,10 @@ export function TeacherOverview({
                   <span className="w-2 h-2 rounded-full bg-emerald-500" /> O (Outstanding ≥90%)
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" /> A+ (Excellent ≥80%)
+                  <span className="w-2 h-2 rounded-full bg-[#0369A1]" /> A+ (Excellent ≥80%)
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-indigo-500" /> A (Very Good ≥70%)
+                  <span className="w-2 h-2 rounded-full bg-[#0369A1]" /> A (Very Good ≥70%)
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-400" /> B/C (Passing)
@@ -672,7 +672,7 @@ export function TeacherOverview({
                       onMouseLeave={() => setHoveredDay(null)}
                       className="flex flex-col items-center gap-2 h-full justify-end cursor-pointer group"
                     >
-                      <div className="text-[10px] font-mono font-semibold text-slate-500 group-hover:text-indigo-600 transition-colors">
+                      <div className="text-[10px] font-mono font-semibold text-slate-500 group-hover:text-[#0369A1] transition-colors">
                         {day.count}
                       </div>
                       <div className="w-full bg-slate-100 rounded-t-lg overflow-hidden h-24 flex items-end">
@@ -680,8 +680,8 @@ export function TeacherOverview({
                           style={{ height: `${day.pct}%` }}
                           className={`w-full rounded-t-lg transition-all duration-300 ${
                             isHovered
-                              ? "bg-[#0284C7] shadow-sm"
-                              : "bg-slate-800 group-hover:bg-indigo-500"
+                              ? "bg-[#0369A1] shadow-sm"
+                              : "bg-slate-800 group-hover:bg-[#0369A1]"
                           }`}
                         />
                       </div>
@@ -808,7 +808,7 @@ export function TeacherOverview({
                   className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-slate-300 transition-all cursor-pointer group space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-xs text-slate-900 group-hover:text-indigo-600 transition-colors">
+                    <span className="font-semibold text-xs text-slate-900 group-hover:text-[#0369A1] transition-colors">
                       {res.title}
                     </span>
                     <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
@@ -896,7 +896,7 @@ export function TeacherOverview({
                       key={log.id}
                       className="py-3 first:pt-0 last:pb-0 flex items-start gap-2.5"
                     >
-                      <div className="w-2 h-2 rounded-full bg-[#0284C7] mt-1.5 shrink-0" />
+                      <div className="w-2 h-2 rounded-full bg-[#0369A1] mt-1.5 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-900 truncate">

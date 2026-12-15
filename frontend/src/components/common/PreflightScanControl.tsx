@@ -108,12 +108,12 @@ export function PreflightScanControl({
           onClick={() => fileInputRef.current?.click()}
           className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
             isDragging
-              ? "border-blue-500 bg-blue-50/50 scale-[0.99]"
+              ? "border-[#0369A1] bg-[#E9F7FE] scale-[0.99]"
               : "border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300"
           }`}
         >
           <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center mx-auto mb-2 text-slate-700">
-            <Upload className="w-5 h-5 text-blue-600" />
+            <Upload className="w-5 h-5 text-[#0369A1]" />
           </div>
 
           <div className="text-sm font-semibold text-slate-800">
@@ -144,7 +144,7 @@ export function PreflightScanControl({
         <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 flex items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0 shadow-2xs">
-              <FileText className="w-4.5 h-4.5 text-blue-600" />
+              <FileText className="w-4.5 h-4.5 text-[#0369A1]" />
             </div>
             <div className="min-w-0">
               <div className="text-xs font-semibold text-slate-800 truncate">

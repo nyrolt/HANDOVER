@@ -97,7 +97,7 @@ export function TeacherAnnouncements() {
       <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-indigo-600" />
+            <Bell className="w-5 h-5 text-[#0369A1]" />
             <h2 className="text-base font-bold text-slate-800">Class Announcements</h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -110,7 +110,7 @@ export function TeacherAnnouncements() {
           <select
             value={selectedSectionId}
             onChange={(e) => setSelectedSectionId(e.target.value)}
-            className="h-8 px-3 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="h-8 px-3 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0369A1]"
           >
             <option value="all">All Sections</option>
             {sections.map((s) => (
@@ -283,7 +283,7 @@ export function TeacherAnnouncements() {
                   type="checkbox"
                   checked={isImportant}
                   onChange={(e) => setIsImportant(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500"
+                  className="rounded text-[#0369A1] focus:ring-[#0369A1]"
                 />
                 <span className="font-semibold">Mark as High Priority / Important</span>
               </label>

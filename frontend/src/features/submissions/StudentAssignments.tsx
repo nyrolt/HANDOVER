@@ -76,7 +76,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
       {/* Top Header */}
       <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0369A1] shrink-0">
             <BookOpen className="w-4.5 h-4.5" />
           </div>
           <div>
@@ -158,7 +158,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                                 ? "bg-amber-50 text-amber-700 border-amber-200"
                                 : submission.status === "Rejected"
                                   ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                  : "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
                           }`}
                         >
                           {submission.status === "Verified" ? (
@@ -166,7 +166,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                           ) : submission.status === "Needs Teacher Review" ? (
                             <AlertTriangle className="w-3 h-3 text-amber-600" />
                           ) : (
-                            <Clock className="w-3 h-3 text-indigo-600 animate-pulse" />
+                            <Clock className="w-3 h-3 text-[#0369A1] animate-pulse" />
                           )}
                           {submission.status} (v
                           {submission.submission_version || submission.submissionVersion || 1})
@@ -241,7 +241,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                     >
                       {submission ? (
                         <>
-                          <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
+                          <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-[#0369A1]" />
                           View Submission & Report
                         </>
                       ) : isClosed ? (

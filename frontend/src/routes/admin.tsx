@@ -51,7 +51,7 @@ function AdminPortalRoute() {
           aria-live="polite"
           className="flex items-center gap-2.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 px-4 py-3 rounded-xl shadow-2xs"
         >
-          <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#0369A1]" />
           <span>Checking admin session...</span>
         </div>
       </main>
@@ -126,7 +126,7 @@ function AdminPortalRoute() {
               Faculty / Student Sign In
             </Link>
             {user && (
-              <Link to="/dashboard" className="text-xs text-indigo-600 hover:underline">
+              <Link to="/dashboard" className="text-xs text-[#0369A1] hover:underline">
                 Return to Dashboard
               </Link>
             )}

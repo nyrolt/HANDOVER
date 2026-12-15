@@ -152,7 +152,7 @@
   /* Hairline Borders & Inputs (Crisp Sky-Tinted Hairlines) */
   --border: #d4eefc;
   --input: #cbeafd;
-  --ring: #0284c7;
+  --ring: #0369a1;
 
   /* Sidebar Palette: Deep Sky Blue Chrome with Crisp White Text */
   --sidebar: #0369a1;
@@ -166,7 +166,7 @@
 
   /* Data Visualization Hierarchy: Baby Blue + Deep Sky Steps */
   --chart-1: #8fd9fb;
-  --chart-2: #0284c7;
+  --chart-2: #0369a1;
   --chart-3: #0369a1;
   --chart-4: #38bdf8;
   --chart-5: #bae6fd;
@@ -182,7 +182,7 @@
   --paper-ink: #0b192c;
   --peach: #d97706;
   --lavender: #4b647d;
-  --electric: #0284c7;
+  --electric: #0369a1;
   --rose: #dc2626;
   --glass: #ffffff;
   --glass-border: #d4eefc;
