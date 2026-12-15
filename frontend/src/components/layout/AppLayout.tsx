@@ -224,7 +224,7 @@ export function AppLayout() {
       />
 
       {/* Main Body */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex items-stretch min-h-[calc(100vh-3.5rem)]">
         {/* Sidebar */}
         <Sidebar
           role={user.role}

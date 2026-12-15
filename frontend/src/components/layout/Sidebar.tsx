@@ -185,11 +185,11 @@ export function Sidebar({
       {/* Navigation Sections */}
       <nav
         aria-label="Workspace navigation"
-        className="flex-1 px-3 py-2 space-y-5 overflow-y-auto scrollbar-thin scrollbar-thumb-white/25"
+        className="flex-1 px-3 py-4 space-y-6 overflow-y-auto scrollbar-thin scrollbar-thumb-white/25"
       >
         {navGroups.map((g) => (
-          <div key={g.group} className="space-y-0.5">
-            <div className="px-3 pb-1.5 pt-2 text-[11px] font-semibold text-[#BAE6FD] tracking-normal">
+          <div key={g.group} className="space-y-1">
+            <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold text-[#BAE6FD] tracking-normal">
               {g.group}
             </div>
             {g.items.map((item) => {
@@ -201,7 +201,7 @@ export function Sidebar({
                   key={item.id}
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => handleSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-colors group relative cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-md text-xs transition-colors group relative cursor-pointer ${
                     isActive
                       ? "bg-white text-[#0B192C] font-semibold shadow-sm before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r before:bg-[#8FD9FB]"
                       : "text-white/90 hover:text-white hover:bg-white/15 font-medium"
@@ -237,8 +237,8 @@ export function Sidebar({
 
         {/* AI Document Scanner Direct Workspace Link (hidden from Student Portal) */}
         {role !== "student" && (
-          <div className="space-y-0.5 pt-1 border-t border-white/15">
-            <div className="px-3 pb-1.5 pt-2 text-[11px] font-semibold text-[#BAE6FD] tracking-normal">
+          <div className="space-y-1 pt-2 border-t border-white/15">
+            <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold text-[#BAE6FD] tracking-normal">
               Tools
             </div>
             <Link
@@ -246,7 +246,7 @@ export function Sidebar({
               onClick={() => {
                 if (onCloseMobile) onCloseMobile();
               }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-white/90 hover:text-white hover:bg-white/15 font-medium transition-colors group"
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-md text-xs text-white/90 hover:text-white hover:bg-white/15 font-medium transition-colors group"
             >
               <div className="flex items-center gap-2.5">
                 <ScanText className="w-4 h-4 shrink-0 text-[#BAE6FD] group-hover:text-white transition-colors" />
@@ -258,13 +258,13 @@ export function Sidebar({
       </nav>
 
       {/* Grounded Institutional Context Footer */}
-      <div className="p-3 border-t border-white/15 bg-[#025483]">
-        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-[#E0F4FE]">
+      <div className="p-3 border-t border-white/15 bg-[#025483] shrink-0">
+        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-white">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[#8FD9FB]" />
             <span>Multi-tenant scoped</span>
           </div>
-          <span className="text-[10px] font-mono text-slate-400">RBAC v2.1</span>
+          <span className="text-[10px] font-mono text-[#BAE6FD]">RBAC v2.1</span>
         </div>
       </div>
     </div>
@@ -272,8 +272,10 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop Persistent Sidebar */}
-      <aside className="hidden md:block shrink-0 h-full">{sidebarContent}</aside>
+      {/* Desktop Persistent Sidebar — full viewport height below sticky h-14 Header */}
+      <aside className="hidden md:flex shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] self-start">
+        {sidebarContent}
+      </aside>
 
       {/* Mobile Drawer Overlay */}
       {mobileOpen && (
