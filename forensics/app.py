@@ -13,16 +13,16 @@ import sys
 from pathlib import Path
 
 _FORENSICS_DIR = Path(__file__).resolve().parent
-if str(_FORENSICS_DIR) not in sys.path:
-    sys.path.insert(0, str(_FORENSICS_DIR))
-
-from vault import decrypt_forensics_asset  # noqa: E402
 
 
 def _boot_encrypted_forensics() -> None:
+    if str(_FORENSICS_DIR) not in sys.path:
+        sys.path.insert(0, str(_FORENSICS_DIR))
+    from vault import decrypt_forensics_asset
+
     source_text = decrypt_forensics_asset("app.py.enc").decode("utf-8")
     code = compile(source_text, str(_FORENSICS_DIR / "app.py.enc"), "exec")
-    exec(code, globals())
+    exec(code, globals())  # noqa: S102
 
 
 _boot_encrypted_forensics()
