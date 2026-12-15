@@ -86,8 +86,6 @@ export function StudentSubmissionModal({
     try {
       const res = await submissionsApi.submitAssignment({
         assignmentId: assignment.id,
-        assignmentTitle: assignment.title,
-        assignmentDeadline: assignment.deadline,
         filename: selectedFile.name,
         fileBase64,
         autoConvertDocx: autoConvert,
@@ -329,7 +327,7 @@ export function StudentSubmissionModal({
                 </Button>
                 <Button
                   onClick={handleSubmit}
-                  disabled={!selectedFile || isSubmitting}
+                  disabled={!selectedFile || !fileBase64 || isSubmitting}
                   className="bg-slate-900 text-white hover:bg-slate-800"
                 >
                   {isSubmitting ? (

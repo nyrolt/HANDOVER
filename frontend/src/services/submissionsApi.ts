@@ -137,14 +137,7 @@ export const submissionsApi = {
     filename: string;
     fileBase64: string;
     assignmentId?: string;
-    assignmentTitle?: string;
-    assignmentDeadline?: string;
     projectId?: string;
-    sectionId?: string;
-    studentId?: string;
-    studentName?: string;
-    studentEmail?: string;
-    userId?: string;
   }): Promise<ApiResponse<{ scanResult: PreflightScanResult }>> {
     return api.post("/api/submissions/preflight-scan", payload);
   },
@@ -154,14 +147,6 @@ export const submissionsApi = {
    */
   async submitAssignment(payload: {
     assignmentId: string;
-    assignmentTitle?: string;
-    assignmentDeadline?: string;
-    sectionId?: string;
-    studentId?: string;
-    studentName?: string;
-    studentEmail?: string;
-    studentRollNumber?: string;
-    userId?: string;
     filename: string;
     fileBase64: string;
     autoConvertDocx?: boolean;
