@@ -451,6 +451,145 @@ describe("Security Audit Regression Suite", () => {
       expect(prodConf).not.toMatch(/add_header\s+Content-Security-Policy/i);
       expect(prodConf).not.toContain("X-LB-Upstream");
       expect(prodConf).not.toContain("$upstream_addr");
+      expect(prodConf).toContain("include ../firewall/stage1-edge/cloudflare-real-ip.conf;");
+      expect(prodConf).toContain("include ../firewall/stage3-nginx-waf/waf-zones.conf;");
+      expect(prodConf).toContain("include ../firewall/stage3-nginx-waf/waf-rules.conf;");
+    });
+  });
+
+  describe("5-Stage Firewall Directory Layout, NGINX Includes & Stage 4 Express Guards", () => {
+    const repoRoot = path.resolve(__dirname, "../../..");
+
+    it("verifies all 5 firewall stage directories, NGINX include targets, and ModSecurity/RLS artifacts", () => {
+      const requiredFiles = [
+        "infrastructure/firewall/README.md",
+        "infrastructure/firewall/stage1-edge/cloudflare-real-ip.conf",
+        "infrastructure/firewall/stage1-edge/edge-rules.md",
+        "infrastructure/firewall/stage2-network/ufw-setup.sh",
+        "infrastructure/firewall/stage2-network/fail2ban-jail.local",
+        "infrastructure/firewall/stage3-nginx-waf/waf-zones.conf",
+        "infrastructure/firewall/stage3-nginx-waf/waf-rules.conf",
+        "infrastructure/firewall/stage3-nginx-waf/modsecurity.conf",
+        "infrastructure/firewall/stage5-data-zerotrust/rls-verification.sql",
+        "infrastructure/firewall/stage5-data-zerotrust/internal-boundaries.md",
+        "backend/src/middleware/stage4-app-firewall/index.ts",
+        "backend/src/middleware/stage4-app-firewall/content-type.guard.ts",
+        "backend/src/middleware/stage4-app-firewall/payload-hygiene.guard.ts",
+        "backend/src/middleware/stage4-app-firewall/firewall-audit.ts",
+      ];
+      for (const rel of requiredFiles) {
+        expect(fs.existsSync(path.join(repoRoot, rel)), `Missing required file: ${rel}`).toBe(true);
+      }
+
+      const localConf = fs.readFileSync(
+        path.join(repoRoot, "infrastructure", "nginx", "nginx.local.conf"),
+        "utf8",
+      );
+      expect(localConf).toContain("include ../firewall/stage3-nginx-waf/waf-zones.conf;");
+      expect(localConf).toContain("include ../firewall/stage3-nginx-waf/waf-rules.conf;");
+
+      const wafRules = fs.readFileSync(
+        path.join(repoRoot, "infrastructure", "firewall", "stage3-nginx-waf", "waf-rules.conf"),
+        "utf8",
+      );
+      expect(wafRules).toContain("return 405;");
+      expect(wafRules).toContain("return 403;");
+      expect(wafRules).not.toMatch(/add_header\s+Content-Security-Policy/i);
+
+      const modsec = fs.readFileSync(
+        path.join(repoRoot, "infrastructure", "firewall", "stage3-nginx-waf", "modsecurity.conf"),
+        "utf8",
+      );
+      expect(modsec).toContain("SecRuleEngine DetectionOnly");
+      expect(modsec).toContain("SecRequestBodyLimit 31457280");
+    });
+
+    it("enforces Stage 4 Content-Type (415), prototype pollution, null bytes, nesting depth (>12), and allows multipart code/SQL uploads without false positives", async () => {
+      const { contentTypeGuard, payloadHygieneGuard } =
+        await import("../../src/middleware/stage4-app-firewall");
+
+      // 1. Live HTTP check through Express app: unsupported write Content-Type -> 415
+      const server = http.createServer(app);
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+      const addr = server.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+
+      try {
+        const res415 = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "text/plain",
+            Origin: "http://localhost:5173",
+          },
+          body: "hello=world",
+        });
+        expect(res415.status).toBe(415);
+
+        // 2. Prototype pollution payload -> 400
+        const resProto = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "http://localhost:5173",
+          },
+          body: '{"__proto__":{"polluted":true}}',
+        });
+        expect(resProto.status).toBe(400);
+
+        // 3. Deep JSON nesting (>12 levels) -> 400
+        let deep: Record<string, unknown> = { leaf: 1 };
+        for (let i = 0; i < 15; i++) deep = { nested: deep };
+        const resDeep = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "http://localhost:5173",
+          },
+          body: JSON.stringify(deep),
+        });
+        expect(resDeep.status).toBe(400);
+
+        // 4. Null byte in JSON body -> 400
+        const resNull = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "http://localhost:5173",
+          },
+          body: JSON.stringify({ email: "student\u0000@example.com", password: "Password123!" }),
+        });
+        expect(resNull.status).toBe(400);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+
+      // 5. Direct guard check: legitimate multipart/form-data upload containing SQL/code passes both guards with zero false positives
+      let ctNextCalled = false;
+      let hygieneNextCalled = false;
+      const multipartReq = {
+        method: "POST",
+        path: "/api/submissions",
+        originalUrl: "/api/submissions",
+        ip: "127.0.0.1",
+        headers: {
+          "content-type": "multipart/form-data; boundary=----HandoverTestBoundary",
+          "content-length": "256",
+        },
+        query: {},
+        body: {
+          codeSnippet: "SELECT * FROM students; DROP TABLE temp_scratch; const x = '<script>';",
+        },
+      } as unknown as Parameters<typeof contentTypeGuard>[0];
+      const mockRes = createMockRes().res as unknown as Parameters<typeof contentTypeGuard>[1];
+
+      contentTypeGuard(multipartReq, mockRes, () => {
+        ctNextCalled = true;
+      });
+      payloadHygieneGuard(multipartReq, mockRes, () => {
+        hygieneNextCalled = true;
+      });
+      expect(ctNextCalled).toBe(true);
+      expect(hygieneNextCalled).toBe(true);
     });
   });
 });

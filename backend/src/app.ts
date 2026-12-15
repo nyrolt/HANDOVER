@@ -7,7 +7,8 @@ import { logger } from "./config/logger";
 import { runWithRequestContext, sanitizeInboundRequestId } from "./config/requestContext";
 import { apiRoutes } from "./routes/index";
 import { errorHandler } from "./middleware/error.middleware";
-import { preParseFirewall, postParseFirewall } from "./middleware/firewall.middleware";
+import { preParseFirewall } from "./middleware/firewall.middleware";
+import { stage4AppFirewall } from "./middleware/stage4-app-firewall";
 
 export interface ReadinessResult {
   ready: boolean;
@@ -180,7 +181,7 @@ app.use((req, res, next) => {
   return defaultJsonParser(req, res, next);
 });
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
-app.use(postParseFirewall);
+app.use(stage4AppFirewall);
 app.use(cookieParser());
 app.use("/api", (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");

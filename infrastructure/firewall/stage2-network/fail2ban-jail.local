@@ -1,0 +1,36 @@
+# Handover Stage 2 — Fail2Ban Production Jail Template
+# Copy to /etc/fail2ban/jail.d/handover.local and reload fail2ban.
+# Automatically bans IPs hammering SSH or triggering repeated NGINX Stage 3 WAF 403/429 blocks.
+
+[DEFAULT]
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+banaction = ufw
+ignoreip = 127.0.0.1/8 ::1
+
+[sshd]
+enabled  = true
+port     = ssh
+filter   = sshd
+logpath  = /var/log/auth.log
+maxretry = 4
+bantime  = 2h
+
+[handover-nginx-waf]
+enabled  = true
+port     = http,https
+filter   = nginx-botsearch
+logpath  = /var/log/nginx/access.log
+maxretry = 10
+findtime = 5m
+bantime  = 1h
+
+[handover-nginx-ratelimit]
+enabled  = true
+port     = http,https
+filter   = nginx-limit-req
+logpath  = /var/log/nginx/error.log
+maxretry = 15
+findtime = 2m
+bantime  = 30m

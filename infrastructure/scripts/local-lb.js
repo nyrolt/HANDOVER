@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 
@@ -470,6 +471,51 @@ async function runVerifyMode() {
     }
     console.log(
       `[lb:verify] PASS proxied frontend / -> 200 OK with rotating CSP nonces (${nonce1} != ${nonce2}) and X-Frame-Options: DENY`,
+    );
+
+    // 5. Live Stage 3 (NGINX WAF) & Stage 4 (Express App Firewall) enforcement through :8080
+    const traceStatus = await new Promise((resolve, reject) => {
+      const req = http.request(
+        { hostname: "127.0.0.1", port: 8080, path: "/api/health", method: "TRACE" },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode || 0);
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+    if (traceStatus !== 405) {
+      throw new Error(`Stage 3 WAF TRACE expected 405, got ${traceStatus}`);
+    }
+    const dotfileRes = await fetch("http://127.0.0.1:8080/.env");
+    if (dotfileRes.status !== 403) {
+      throw new Error(`Stage 3 WAF /.env dotfile expected 403, got ${dotfileRes.status}`);
+    }
+    const scannerRes = await fetch("http://127.0.0.1:8080/api/health", {
+      headers: { "User-Agent": "sqlmap/1.7" },
+    });
+    if (scannerRes.status !== 403) {
+      throw new Error(`Stage 3 WAF scanner UA expected 403, got ${scannerRes.status}`);
+    }
+    const badCtRes = await fetch("http://127.0.0.1:8080/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain", Origin: "http://localhost:8080" },
+      body: "plain-text-body",
+    });
+    if (badCtRes.status !== 415) {
+      throw new Error(`Stage 4 Content-Type guard expected 415, got ${badCtRes.status}`);
+    }
+    const protoRes = await fetch("http://127.0.0.1:8080/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "http://localhost:8080" },
+      body: '{"__proto__":{"isAdmin":true}}',
+    });
+    if (protoRes.status !== 400 && protoRes.status !== 403) {
+      throw new Error(`Stage 4 prototype-pollution guard expected 400/403, got ${protoRes.status}`);
+    }
+    console.log(
+      `[lb:verify] PASS live 5-stage firewall checks: TRACE=${traceStatus}, /.env=${dotfileRes.status}, sqlmap=${scannerRes.status}, text/plain=${badCtRes.status}, __proto__=${protoRes.status}`,
     );
   } finally {
     if (nginxStarted) stopNginx(nginxBin);

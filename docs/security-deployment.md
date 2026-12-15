@@ -93,3 +93,25 @@ Run Handover locally behind a real native NGINX load balancer (no Docker require
 - **TLS & Headers**: Provision TLS 1.3 certificates at `/etc/nginx/certs/fullchain.pem` and `privkey.pem`, set `TRUST_PROXY_HOPS` to match your proxy hop count (`1` for NGINX → Express, `2` for Cloudflare → NGINX → Express), and keep `Content-Security-Policy` emitted dynamically with per-request nonces by Node (`frontend/src/server.ts` / `backend/src/middleware/firewall.middleware.ts`) rather than statically in `nginx.conf`.
 - **No Debug Headers**: Never copy `X-LB-Upstream` from `nginx.local.conf` into production `nginx.conf`.
 
+## 6. 5-Stage Firewall Architecture Layout
+
+All firewall controls are organized into five self-documenting stage directories (see `infrastructure/firewall/README.md` for the full port matrix and deterministic status codes):
+
+1. **Stage 1 — Edge (`infrastructure/firewall/stage1-edge/`)**:
+   - `cloudflare-real-ip.conf`: Included by `infrastructure/nginx/nginx.conf` to restore real client IPs from `CF-Connecting-IP` strictly from Cloudflare CIDR ranges.
+   - `edge-rules.md`: Production Cloudflare / Cloud LB DDoS, TLS 1.2/1.3, Bot Fight, and `TRUST_PROXY_HOPS=2` configuration.
+2. **Stage 2 — Host Network (`infrastructure/firewall/stage2-network/`)**:
+   - `ufw-setup.sh`: Default-deny host firewall allowing only TCP `80`/`443` and rate-limited SSH while keeping `:3000`, `:5000–5002`, `:5173`, `:8000`, and `:5432/:6543` private/loopback-only.
+   - `fail2ban-jail.local`: Production Fail2Ban jails for SSH and repeated NGINX `403`/`429` scanners.
+3. **Stage 3 — NGINX WAF (`infrastructure/firewall/stage3-nginx-waf/`)**:
+   - `waf-zones.conf` & `waf-rules.conf`: Included by both `infrastructure/nginx/nginx.local.conf` and `infrastructure/nginx/nginx.conf` to enforce the HTTP method allowlist (`405`), dotfile/scanner/URI/query traps (`403`), and `limit_req` / `limit_conn` caps (`429`) without adding any static CSP header.
+   - `modsecurity.conf`: Production OWASP ModSecurity v3 + CRS template (`SecRuleEngine DetectionOnly`, `SecRequestBodyLimit 31457280`).
+4. **Stage 4 — Express Application Firewall (`backend/src/middleware/stage4-app-firewall/`)**:
+   - `index.ts`: Ordered Stage 4 middleware chain wired into `backend/src/app.ts` immediately after JSON/urlencoded body parsing.
+   - `content-type.guard.ts`: Enforces allowed write Content-Types (`application/json`, `multipart/form-data`, `application/x-www-form-urlencoded`) and rejects unsupported write media types with `415`.
+   - `payload-hygiene.guard.ts`: Blocks prototype pollution (`__proto__`, `constructor`, `prototype`), null bytes (`\0` / `%00`), and JSON nesting deeper than 12 levels while exempting legitimate multipart file uploads.
+   - `firewall-audit.ts`: Non-blocking structured `WAF_BLOCKED` logger & `security_audit_logs` writer.
+5. **Stage 5 — Data & Internal Zero-Trust (`infrastructure/firewall/stage5-data-zerotrust/` + `backend/src/modules/security/databaseFirewall.ts`)**:
+   - `rls-verification.sql`: Read-only SQL verification query confirming RLS across all `public` tenant tables.
+   - `internal-boundaries.md`: PostgreSQL TLS (`sslmode=require`), `VAULT_ENCRYPTION_KEY`, private `STORAGE_DRIVER=supabase`, and `TEACHER_SCAN_INTERNAL_TOKEN` boundary policies.
+
