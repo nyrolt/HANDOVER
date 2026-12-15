@@ -182,7 +182,7 @@ export function StudentSubmissionModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
-      <DialogContent className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
+      <DialogContent className="bg-white rounded-2xl shadow-2xl border border-[#CBEAFD] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
         {/* Header */}
         <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/50">
           <div>
@@ -215,7 +215,7 @@ export function StudentSubmissionModal({
             type="button"
             aria-label="Close submission dialog"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-slate-600 hover:text-slate-600 hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -458,7 +458,7 @@ export function StudentSubmissionModal({
 
                 {existingSubmission.verification_score !== undefined && (
                   <div className="text-right">
-                    <div className="text-[10px] text-slate-400 font-mono">Verification Score</div>
+                    <div className="text-[10px] text-slate-600 font-mono">Verification Score</div>
                     <div className="text-lg font-bold text-slate-900 tabular-nums">
                       {existingSubmission.verification_score} / 100
                     </div>
@@ -492,7 +492,7 @@ export function StudentSubmissionModal({
                               <div className="text-[11px] text-slate-500 mt-0.5">{chk.details}</div>
                             </div>
                           </div>
-                          <span className="font-mono text-[10px] text-slate-400 font-semibold tabular-nums">
+                          <span className="font-mono text-[10px] text-slate-600 font-semibold tabular-nums">
                             {chk.score} pts
                           </span>
                         </div>

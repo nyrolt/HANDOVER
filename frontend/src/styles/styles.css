@@ -154,15 +154,15 @@
   --input: #cbeafd;
   --ring: #0284c7;
 
-  /* Sidebar Palette: Pure White Chrome + Baby Blue Active Accents */
-  --sidebar: #ffffff;
-  --sidebar-foreground: #0b192c;
+  /* Sidebar Palette: Deep Sky Blue Chrome with Crisp White Text */
+  --sidebar: #0369a1;
+  --sidebar-foreground: #ffffff;
   --sidebar-primary: #8fd9fb;
   --sidebar-primary-foreground: #0b192c;
-  --sidebar-accent: #e9f7fe;
+  --sidebar-accent: #ffffff;
   --sidebar-accent-foreground: #0b192c;
-  --sidebar-border: #d4eefc;
-  --sidebar-ring: #0284c7;
+  --sidebar-border: #025483;
+  --sidebar-ring: #8fd9fb;
 
   /* Data Visualization Hierarchy: Baby Blue + Deep Sky Steps */
   --chart-1: #8fd9fb;

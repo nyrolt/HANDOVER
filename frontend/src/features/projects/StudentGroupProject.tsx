@@ -141,7 +141,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
@@ -183,7 +183,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
 
       {/* STATE 1: STUDENT HAS AN OFFICIAL APPROVED GROUP */}
       {approvedGroup ? (
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-mono font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -197,12 +197,12 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
             </div>
 
             <div className="sm:text-right bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-mono shrink-0 shadow-2xs">
-              <div className="text-[10px] font-medium uppercase text-slate-400">
+              <div className="text-[10px] font-medium uppercase text-slate-600">
                 Project Milestone Score
               </div>
               <div className="text-2xl font-bold text-slate-900 tabular-nums">
                 {approvedGroup.projectMarks}
-                <span className="text-xs font-normal text-slate-400 font-sans">
+                <span className="text-xs font-normal text-slate-600 font-sans">
                   {" "}
                   / {approvedGroup.maxProjectMarks || 20}
                 </span>
@@ -219,7 +219,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
           {/* Project Details Bar */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs text-slate-600 p-4 bg-slate-50/80 rounded-xl border border-slate-200">
             <div>
-              <span className="text-slate-400 block text-[10px] uppercase font-mono tracking-wider">
+              <span className="text-slate-600 block text-[10px] uppercase font-mono tracking-wider">
                 Faculty Guide
               </span>
               <strong className="text-slate-900 font-medium mt-0.5 block">
@@ -227,7 +227,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
               </strong>
             </div>
             <div>
-              <span className="text-slate-400 block text-[10px] uppercase font-mono tracking-wider">
+              <span className="text-slate-600 block text-[10px] uppercase font-mono tracking-wider">
                 Authorized By
               </span>
               <strong className="text-slate-900 font-medium mt-0.5 block">
@@ -235,7 +235,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
               </strong>
             </div>
             <div>
-              <span className="text-slate-400 block text-[10px] uppercase font-mono tracking-wider">
+              <span className="text-slate-600 block text-[10px] uppercase font-mono tracking-wider">
                 Status
               </span>
               <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 mt-0.5 font-mono">
@@ -272,7 +272,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                             <span className="text-indigo-600 font-medium text-[11px]">(You)</span>
                           )}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-400">
+                        <div className="text-[10px] font-mono text-slate-600">
                           Roll {m.rollNumber}
                         </div>
                       </div>
@@ -325,7 +325,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                   key={i}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white text-xs font-mono text-slate-700 border border-amber-200 shadow-2xs"
                 >
-                  <Users className="w-3 h-3 text-slate-400" />
+                  <Users className="w-3 h-3 text-slate-600" />
                   <span>{member}</span>
                 </span>
               ))}
@@ -334,7 +334,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
         </div>
       ) : (
         /* STATE 3: NO GROUP YET -> PROPOSAL FORM */
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
           <div className="space-y-1.5">
             <h3 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
               Propose a Project Group
@@ -394,7 +394,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
             <div className="space-y-2">
               <label className="text-xs font-medium text-slate-700 flex items-center justify-between">
                 <span>Select Classmates from {section?.sectionName}</span>
-                <span className="text-[11px] font-mono text-slate-400">
+                <span className="text-[11px] font-mono text-slate-600">
                   {availableClassmates.length} available
                 </span>
               </label>
@@ -416,7 +416,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                       >
                         <div className="min-w-0 pr-2">
                           <div className="truncate font-medium">{cm.name}</div>
-                          <div className="text-[10px] font-mono text-slate-400">
+                          <div className="text-[10px] font-mono text-slate-600">
                             Roll {cm.rollNumber}
                           </div>
                         </div>
@@ -474,7 +474,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
           </div>
 
           <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-slate-600 absolute left-2.5 top-2.5" />
             <Input
               value={searchDirectoryQuery}
               onChange={(e) => setSearchDirectoryQuery(e.target.value)}

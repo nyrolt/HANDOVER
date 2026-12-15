@@ -343,30 +343,30 @@ export function MarksManager() {
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 shadow-xs">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             CLASS AVERAGE
           </span>
           <div className="text-2xl font-bold text-slate-900 mt-1 font-mono tabular-nums">
             <AsciiGlitchRipple as="span">{classAvg}</AsciiGlitchRipple>{" "}
-            <span className="text-xs font-normal text-slate-400 font-sans">/{maxTotal}</span>
+            <span className="text-xs font-normal text-slate-600 font-sans">/{maxTotal}</span>
           </div>
           <div className="text-xs text-slate-500 mt-0.5">Mean student performance</div>
         </div>
 
-        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 shadow-xs">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             HIGHEST TOTAL
           </span>
           <div className="text-2xl font-bold text-emerald-600 mt-1 font-mono tabular-nums">
             <AsciiGlitchRipple as="span">{String(highestScore)}</AsciiGlitchRipple>{" "}
-            <span className="text-xs font-normal text-slate-400 font-sans">/{maxTotal}</span>
+            <span className="text-xs font-normal text-slate-600 font-sans">/{maxTotal}</span>
           </div>
           <div className="text-xs text-slate-500 mt-0.5">Section top performer</div>
         </div>
 
-        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 shadow-xs">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             PASS RATE
           </span>
           <div className="text-2xl font-bold text-slate-900 mt-1 font-mono tabular-nums">
@@ -377,8 +377,8 @@ export function MarksManager() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200/90 rounded-xl p-4 flex flex-col justify-between shadow-xs">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 flex flex-col justify-between shadow-xs">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             SYNC STATUS
           </span>
           <div className="flex items-center gap-1.5 mt-2">
@@ -387,7 +387,7 @@ export function MarksManager() {
               <AsciiGlitchRipple as="span">{statusMsg}</AsciiGlitchRipple>
             </span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5 font-mono">Continuous save active</div>
+          <div className="text-[11px] text-slate-600 mt-0.5 font-mono">Continuous save active</div>
         </div>
       </div>
 
@@ -459,7 +459,7 @@ export function MarksManager() {
       <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-slate-600 absolute left-2.5 top-2.5" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -529,7 +529,7 @@ export function MarksManager() {
                       </td>
                       <td className="py-2 px-4">
                         <div className="font-medium text-slate-900">{r.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono truncate max-w-[150px]">
+                        <div className="text-[10px] text-slate-600 font-mono truncate max-w-[150px]">
                           {r.email}
                         </div>
                       </td>

@@ -74,7 +74,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
             <BookOpen className="w-4.5 h-4.5" />
@@ -114,13 +114,13 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
       {/* Assignment List */}
       <div className="space-y-4">
         {loading && assignments.length === 0 ? (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-500 shadow-xs space-y-2">
-            <Clock className="w-6 h-6 text-slate-400 mx-auto animate-spin" />
+          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-12 text-center text-slate-500 shadow-xs space-y-2">
+            <Clock className="w-6 h-6 text-slate-600 mx-auto animate-spin" />
             <p className="text-xs font-medium">Loading assignments...</p>
           </div>
         ) : assignments.length === 0 ? (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-400 shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
+          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-12 text-center text-slate-600 shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-600">
               <BookOpen className="w-6 h-6" />
             </div>
             <p className="text-sm font-semibold text-slate-800">
@@ -139,7 +139,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
             return (
               <div
                 key={assignment.id}
-                className="bg-white border border-slate-200/90 rounded-xl p-5 sm:p-6 space-y-4 shadow-xs hover:border-slate-300 transition-all"
+                className="bg-white border border-[#CBEAFD] rounded-xl p-5 sm:p-6 space-y-4 shadow-xs hover:border-slate-300 transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div>
@@ -185,7 +185,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                   <div className="flex items-center gap-2.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs self-start shrink-0 font-mono">
                     <Calendar className="w-3.5 h-3.5 text-slate-500" />
                     <div>
-                      <div className="text-[10px] text-slate-400 font-sans font-medium">
+                      <div className="text-[10px] text-slate-600 font-sans font-medium">
                         Due Date
                       </div>
                       <div className="font-semibold text-slate-800 tabular-nums">
@@ -208,7 +208,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                   <div className="text-xs text-slate-500 flex items-center gap-2">
                     {submission ? (
                       <>
-                        <FileText className="w-4 h-4 text-slate-400" />
+                        <FileText className="w-4 h-4 text-slate-600" />
                         <span>
                           Submitted file:{" "}
                           <span className="font-semibold text-slate-700">

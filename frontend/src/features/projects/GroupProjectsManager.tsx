@@ -316,7 +316,7 @@ export function GroupProjectsManager() {
                 </div>
 
                 <div className="space-y-1">
-                  <div className="text-[11px] font-medium text-slate-400">Proposed Members:</div>
+                  <div className="text-[11px] font-medium text-slate-600">Proposed Members:</div>
                   <div className="flex flex-wrap gap-1.5">
                     {req.proposedMembers.map((m, i) => (
                       <span
@@ -363,7 +363,7 @@ export function GroupProjectsManager() {
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-slate-600 absolute left-2.5 top-2.5" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -375,7 +375,7 @@ export function GroupProjectsManager() {
 
       {/* Project Group Cards Grid */}
       {filteredGroups.length === 0 ? (
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
           <div className="w-14 h-14 rounded-2xl bg-indigo-50/80 border border-indigo-100/60 flex items-center justify-center mx-auto mb-4 text-indigo-600">
             <Layers className="w-7 h-7" />
           </div>
@@ -404,7 +404,7 @@ export function GroupProjectsManager() {
           {filteredGroups.map((group) => (
             <div
               key={group.id}
-              className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 hover:shadow-xs transition-shadow"
+              className="bg-white border border-[#CBEAFD] rounded-xl p-5 space-y-4 hover:shadow-xs transition-shadow"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -426,12 +426,12 @@ export function GroupProjectsManager() {
                 </div>
 
                 <div className="text-right shrink-0 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
-                  <div className="text-[10px] font-medium text-slate-400 uppercase font-mono">
+                  <div className="text-[10px] font-medium text-slate-600 uppercase font-mono">
                     Score
                   </div>
                   <div className="text-base font-semibold text-slate-900 font-mono tabular-nums">
                     {group.projectMarks}
-                    <span className="text-xs font-normal text-slate-400 font-sans">
+                    <span className="text-xs font-normal text-slate-600 font-sans">
                       {" "}
                       / {group.maxProjectMarks || 20}
                     </span>
@@ -488,7 +488,7 @@ export function GroupProjectsManager() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono text-slate-400">{m.role}</span>
+                        <span className="text-[10px] font-mono text-slate-600">{m.role}</span>
                         {m.role === "Leader" ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-medium text-amber-700">
                             <Crown className="w-2.5 h-2.5" />
@@ -498,7 +498,7 @@ export function GroupProjectsManager() {
                         <button
                           type="button"
                           onClick={() => void handleRemoveMember(group.id, m.studentId)}
-                          className="text-slate-400 hover:text-rose-600 p-0.5 rounded transition-colors cursor-pointer"
+                          className="text-slate-600 hover:text-rose-600 p-0.5 rounded transition-colors cursor-pointer"
                           title="Remove member"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -610,7 +610,7 @@ export function GroupProjectsManager() {
                     size="sm"
                     variant="ghost"
                     onClick={() => setDeletingGroup(group)}
-                    className="h-8 text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
+                    className="h-8 text-xs text-slate-600 hover:text-rose-600 hover:bg-rose-50 px-2 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5 mr-1" />
                     <span>Delete</span>
@@ -649,7 +649,7 @@ export function GroupProjectsManager() {
               <h3 className="text-base font-semibold text-slate-900">Create New Project Group</h3>
               <button
                 onClick={() => setCreateModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-600 hover:text-slate-600"
               >
                 ✕
               </button>
@@ -705,7 +705,7 @@ export function GroupProjectsManager() {
                 </label>
                 <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-md p-1.5 space-y-1">
                   {unassignedStudents.length === 0 ? (
-                    <div className="text-xs text-slate-400 p-2 text-center">
+                    <div className="text-xs text-slate-600 p-2 text-center">
                       No unassigned students in this section.
                     </div>
                   ) : (
@@ -772,7 +772,7 @@ export function GroupProjectsManager() {
               </h3>
               <button
                 onClick={() => setEditingGroup(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-600 hover:text-slate-600"
               >
                 ✕
               </button>
@@ -874,7 +874,7 @@ export function GroupProjectsManager() {
               <h3 className="text-sm font-semibold text-slate-900">Add Student to Group</h3>
               <button
                 onClick={() => setAddMemberGroupId(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-600 hover:text-slate-600"
               >
                 ✕
               </button>

@@ -306,7 +306,7 @@ export function AssignmentManager() {
                   <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded text-xs self-start shrink-0">
                     <Calendar className="w-3.5 h-3.5 text-slate-500" />
                     <div>
-                      <div className="text-[10px] text-slate-400 font-mono">Due Date</div>
+                      <div className="text-[10px] text-slate-600 font-mono">Due Date</div>
                       <div className="font-mono tabular-nums font-medium text-slate-800">
                         {assignment.deadline}
                       </div>
@@ -346,7 +346,7 @@ export function AssignmentManager() {
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400 pt-2 border-t border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 pt-2 border-t border-slate-100">
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
@@ -374,7 +374,7 @@ export function AssignmentManager() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-slate-600">
                       Created by {assignment.createdBy}
                     </span>
                     <div className="flex items-center gap-2">

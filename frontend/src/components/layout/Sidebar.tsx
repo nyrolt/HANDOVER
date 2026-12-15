@@ -134,12 +134,12 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="w-64 border-r border-[#D4EEFC] bg-white flex flex-col shrink-0 h-full select-none">
+    <div className="w-64 border-r border-[#025483] bg-[#0369A1] text-white flex flex-col shrink-0 h-full select-none">
       {/* Workspace Context Header */}
-      <div className="p-3.5 border-b border-[#E9F7FE]">
-        <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#F5FBFF] border border-[#CBEAFD]">
+      <div className="p-3.5 border-b border-white/15">
+        <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/12 border border-white/20">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-md bg-[#8FD9FB] border border-[#6BC8F5] text-[#0B192C] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-[#8FD9FB] border border-white/40 text-[#0B192C] flex items-center justify-center shrink-0 shadow-2xs">
               {role === "admin" ? (
                 <ShieldCheck className="w-4 h-4 text-[#0B192C]" />
               ) : role === "teacher" ? (
@@ -149,7 +149,7 @@ export function Sidebar({
               )}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#0B192C] truncate">
+              <div className="text-xs font-semibold text-white truncate">
                 {role === "admin"
                   ? "Admin Console"
                   : role === "teacher"
@@ -157,8 +157,8 @@ export function Sidebar({
                     : "Student Portal"}
               </div>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7]" />
-                <span className="text-[11px] text-slate-600 truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8FD9FB]" />
+                <span className="text-[11px] text-[#E0F4FE] truncate">
                   {role === "admin"
                     ? "Institution Admin"
                     : role === "teacher"
@@ -173,7 +173,7 @@ export function Sidebar({
           {onCloseMobile && (
             <button
               onClick={onCloseMobile}
-              className="md:hidden p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100"
+              className="md:hidden p-1 text-white/80 hover:text-white rounded-md hover:bg-white/15"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
@@ -185,11 +185,11 @@ export function Sidebar({
       {/* Navigation Sections */}
       <nav
         aria-label="Workspace navigation"
-        className="flex-1 px-3 py-2 space-y-5 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200"
+        className="flex-1 px-3 py-2 space-y-5 overflow-y-auto scrollbar-thin scrollbar-thumb-white/25"
       >
         {navGroups.map((g) => (
           <div key={g.group} className="space-y-0.5">
-            <div className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-slate-500 tracking-normal">
+            <div className="px-3 pb-1.5 pt-2 text-[11px] font-semibold text-[#BAE6FD] tracking-normal">
               {g.group}
             </div>
             {g.items.map((item) => {
@@ -201,16 +201,16 @@ export function Sidebar({
                   key={item.id}
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => handleSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-colors group relative ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs transition-colors group relative cursor-pointer ${
                     isActive
-                      ? "bg-[#E9F7FE] text-[#0B192C] font-semibold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r before:bg-[#0284C7]"
-                      : "text-slate-600 hover:text-[#0B192C] hover:bg-[#F5FBFF] font-normal"
+                      ? "bg-white text-[#0B192C] font-semibold shadow-sm before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r before:bg-[#8FD9FB]"
+                      : "text-white/90 hover:text-white hover:bg-white/15 font-medium"
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <Icon
                       className={`w-4 h-4 shrink-0 transition-colors ${
-                        isActive ? "text-[#0369A1]" : "text-slate-400 group-hover:text-[#0284C7]"
+                        isActive ? "text-[#0369A1]" : "text-[#BAE6FD] group-hover:text-white"
                       }`}
                     />
                     <span>{item.label}</span>
@@ -218,10 +218,12 @@ export function Sidebar({
 
                   {item.badge && (
                     <span
-                      className={`text-[11px] font-mono font-medium px-1.5 py-0.5 rounded text-center leading-none ${
+                      className={`text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded text-center leading-none ${
                         item.badgeVariant === "amber"
-                          ? "bg-amber-50 text-amber-800 border border-amber-200/70"
-                          : "bg-[#8FD9FB]/40 text-[#0B192C] border border-[#8FD9FB]"
+                          ? "bg-amber-200 text-[#0B192C] border border-amber-300"
+                          : isActive
+                            ? "bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]"
+                            : "bg-white/20 text-white border border-white/25"
                       }`}
                     >
                       {item.badge}
@@ -235,8 +237,8 @@ export function Sidebar({
 
         {/* AI Document Scanner Direct Workspace Link (hidden from Student Portal) */}
         {role !== "student" && (
-          <div className="space-y-0.5 pt-1 border-t border-[#E9F7FE]">
-            <div className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-slate-400 tracking-normal">
+          <div className="space-y-0.5 pt-1 border-t border-white/15">
+            <div className="px-3 pb-1.5 pt-2 text-[11px] font-semibold text-[#BAE6FD] tracking-normal">
               Tools
             </div>
             <Link
@@ -244,10 +246,10 @@ export function Sidebar({
               onClick={() => {
                 if (onCloseMobile) onCloseMobile();
               }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-slate-600 hover:text-[#0B192C] hover:bg-[#F5FBFF] font-normal transition-colors group"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-white/90 hover:text-white hover:bg-white/15 font-medium transition-colors group"
             >
               <div className="flex items-center gap-2.5">
-                <ScanText className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-[#0284C7] transition-colors" />
+                <ScanText className="w-4 h-4 shrink-0 text-[#BAE6FD] group-hover:text-white transition-colors" />
                 <span>AI Document Scanner</span>
               </div>
             </Link>
@@ -256,8 +258,8 @@ export function Sidebar({
       </nav>
 
       {/* Grounded Institutional Context Footer */}
-      <div className="p-3 border-t border-[#E9F7FE] bg-[#F5FBFF]">
-        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-slate-500">
+      <div className="p-3 border-t border-white/15 bg-[#025483]">
+        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-[#E0F4FE]">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
             <span>Multi-tenant scoped</span>

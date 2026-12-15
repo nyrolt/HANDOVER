@@ -143,11 +143,11 @@ export function TeacherAnnouncements() {
 
       <div className="space-y-3.5">
         {loading && announcements.length === 0 ? (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-8 text-center text-xs text-slate-500">
+          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 text-center text-xs text-slate-500">
             Loading announcements...
           </div>
         ) : announcements.length === 0 ? (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center shadow-xs">
+          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
             <div className="w-14 h-14 rounded-2xl bg-amber-50/80 border border-amber-100/60 flex items-center justify-center mx-auto mb-4 text-amber-600">
               <Megaphone className="w-7 h-7" />
             </div>
@@ -183,7 +183,7 @@ export function TeacherAnnouncements() {
             return (
               <div
                 key={ann.id}
-                className="bg-white border border-slate-200/90 rounded-xl p-5 hover:border-slate-300 transition-all space-y-3 shadow-xs"
+                className="bg-white border border-[#CBEAFD] rounded-xl p-5 hover:border-slate-300 transition-all space-y-3 shadow-xs"
               >
                 <div className="flex items-start justify-between">
                   <div>
@@ -203,7 +203,7 @@ export function TeacherAnnouncements() {
 
                   <button
                     onClick={() => handleDelete(ann.id)}
-                    className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                    className="p-1 text-slate-600 hover:text-rose-600 rounded transition-colors cursor-pointer"
                     title="Delete notice"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -214,7 +214,7 @@ export function TeacherAnnouncements() {
                   {ann.message}
                 </p>
 
-                <div className="flex items-center justify-between text-xs text-slate-400 pt-1 font-mono text-[11px]">
+                <div className="flex items-center justify-between text-xs text-slate-600 pt-1 font-mono text-[11px]">
                   <span>
                     Instructor:{" "}
                     <strong className="font-sans text-slate-700">{ann.teacherName}</strong>

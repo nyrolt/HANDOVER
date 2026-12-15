@@ -394,36 +394,36 @@ export function StudentSpreadsheet({
       {/* Quick Summary KPI Ticker */}
       {totalStudentsCount > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
               ENROLLED ROSTER
             </span>
             <div className="text-xl font-bold text-slate-900 font-mono mt-0.5">
               <AsciiGlitchRipple as="span">{String(totalStudentsCount)}</AsciiGlitchRipple>{" "}
-              <span className="text-xs font-sans font-normal text-slate-400">students</span>
+              <span className="text-xs font-sans font-normal text-slate-600">students</span>
             </div>
           </div>
-          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
               CLASS AVERAGE
             </span>
             <div className="text-xl font-bold text-slate-900 font-mono mt-0.5">
               <AsciiGlitchRipple as="span">{classAvgScore}</AsciiGlitchRipple>{" "}
-              <span className="text-xs font-sans font-normal text-slate-400">/80</span>
+              <span className="text-xs font-sans font-normal text-slate-600">/80</span>
             </div>
           </div>
-          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
               HIGHEST TOTAL
             </span>
             <div className="text-xl font-bold text-emerald-600 font-mono mt-0.5">
               <AsciiGlitchRipple as="span">{String(highestScorerScore)}</AsciiGlitchRipple>{" "}
-              <span className="text-xs font-sans font-normal text-slate-400">/80</span>
+              <span className="text-xs font-sans font-normal text-slate-600">/80</span>
             </div>
           </div>
-          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs flex items-center justify-between">
+          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs flex items-center justify-between">
             <div>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
                 EVALUATION
               </span>
               <div className="text-xs font-bold text-slate-900 mt-1 flex items-center gap-1.5">
@@ -483,7 +483,7 @@ export function StudentSpreadsheet({
             ))}
           </select>
 
-          <span className="text-xs text-slate-400 font-mono hidden sm:inline">
+          <span className="text-xs text-slate-600 font-mono hidden sm:inline">
             • {filteredRows.length} enrolled
           </span>
         </div>
@@ -492,7 +492,7 @@ export function StudentSpreadsheet({
         <div className="flex flex-wrap items-center gap-2">
           {/* Search box */}
           <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-600" />
             <input
               type="text"
               value={searchQuery}
@@ -586,7 +586,7 @@ export function StudentSpreadsheet({
                 >
                   <div className="flex items-center gap-1">
                     <span>Roll</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600" />
                   </div>
                 </th>
                 <th
@@ -595,7 +595,7 @@ export function StudentSpreadsheet({
                 >
                   <div className="flex items-center gap-1">
                     <span>Student Name</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600" />
                   </div>
                 </th>
                 <th className="py-2.5 px-3 font-medium text-[11px] min-w-[170px] text-slate-500">
@@ -605,16 +605,16 @@ export function StudentSpreadsheet({
                   Project Group
                 </th>
                 <th className="py-2.5 px-3 font-medium text-[11px] text-right w-24 text-slate-600">
-                  Internal <span className="text-[10px] text-slate-400 font-mono">/20</span>
+                  Internal <span className="text-[10px] text-slate-600 font-mono">/20</span>
                 </th>
                 <th className="py-2.5 px-3 font-medium text-[11px] text-right w-24 text-slate-600">
-                  Lab <span className="text-[10px] text-slate-400 font-mono">/20</span>
+                  Lab <span className="text-[10px] text-slate-600 font-mono">/20</span>
                 </th>
                 <th className="py-2.5 px-3 font-medium text-[11px] text-right w-24 text-slate-600">
-                  Practical <span className="text-[10px] text-slate-400 font-mono">/20</span>
+                  Practical <span className="text-[10px] text-slate-600 font-mono">/20</span>
                 </th>
                 <th className="py-2.5 px-3 font-medium text-[11px] text-right w-24 text-slate-600">
-                  Project <span className="text-[10px] text-slate-400 font-mono">/20</span>
+                  Project <span className="text-[10px] text-slate-600 font-mono">/20</span>
                 </th>
                 <th
                   onClick={() => toggleSort("total")}
@@ -623,7 +623,7 @@ export function StudentSpreadsheet({
                   <div className="flex items-center justify-end gap-1">
                     <span>Total</span>
                     <span className="text-[10px] text-slate-500 font-mono">/80</span>
-                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                    <ArrowUpDown className="w-3 h-3 text-slate-600" />
                   </div>
                 </th>
                 <th className="py-2.5 px-3 font-medium text-[11px] text-center w-24 text-slate-600">
@@ -713,7 +713,7 @@ export function StudentSpreadsheet({
                           className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono ${
                             row.projectGroupName !== "Unassigned"
                               ? "bg-slate-100 text-slate-800 border border-slate-200"
-                              : "text-slate-400"
+                              : "text-slate-600"
                           }`}
                         >
                           {row.projectGroupName}
@@ -792,14 +792,14 @@ export function StudentSpreadsheet({
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => handleStartEditStudent(row)}
-                            className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                            className="p-1 rounded text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-colors"
                             title="Edit student profile"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => setDeletingStudentId(row.studentId)}
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                            className="p-1 rounded text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                             title="Remove student from section"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -838,7 +838,7 @@ export function StudentSpreadsheet({
               </span>
             </div>
 
-            <div className="text-[11px] text-slate-400 font-sans">
+            <div className="text-[11px] text-slate-600 font-sans">
               Enter or Tab to move • Auto-persisted to store
             </div>
           </div>
@@ -956,7 +956,7 @@ export function StudentSpreadsheet({
               </div>
               <button
                 onClick={() => setImportModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm"
+                className="text-slate-600 hover:text-slate-600 text-sm"
               >
                 ✕
               </button>

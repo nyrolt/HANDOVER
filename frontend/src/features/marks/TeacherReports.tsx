@@ -185,7 +185,7 @@ export function TeacherReports() {
           <div className="text-[11px] font-medium text-slate-500">Section Average</div>
           <div className="text-2xl font-semibold text-slate-900 mt-1 font-mono tabular-nums">
             {avgMarks}{" "}
-            <span className="text-xs font-normal text-slate-400 font-sans">/{maxTotal}</span>
+            <span className="text-xs font-normal text-slate-600 font-sans">/{maxTotal}</span>
           </div>
           <div className="text-xs text-slate-500 mt-0.5">
             {((parseFloat(avgMarks) / maxTotal) * 100).toFixed(0)}% mean grade score
@@ -195,8 +195,8 @@ export function TeacherReports() {
         <div className="bg-white border border-slate-200 rounded-lg p-4">
           <div className="text-[11px] font-medium text-slate-500">Score Range</div>
           <div className="text-2xl font-semibold text-slate-900 mt-1 font-mono tabular-nums">
-            {highest} <span className="text-xs font-normal text-slate-400 font-sans">high</span> •{" "}
-            {lowest} <span className="text-xs font-normal text-slate-400 font-sans">low</span>
+            {highest} <span className="text-xs font-normal text-slate-600 font-sans">high</span> •{" "}
+            {lowest} <span className="text-xs font-normal text-slate-600 font-sans">low</span>
           </div>
           <div className="text-xs text-slate-500 mt-0.5">Continuous evaluation spread</div>
         </div>
@@ -212,7 +212,7 @@ export function TeacherReports() {
 
       {/* Grade Tier Distribution Visualization */}
       {totalStudents === 0 ? (
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
           <div className="w-14 h-14 rounded-2xl bg-indigo-50/80 border border-indigo-100/60 flex items-center justify-center mx-auto mb-4 text-indigo-600">
             <Users className="w-7 h-7" />
           </div>
@@ -225,7 +225,7 @@ export function TeacherReports() {
           </p>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-xl p-5 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Grade Tier Distribution</h3>
@@ -297,7 +297,7 @@ export function TeacherReports() {
           </div>
 
           <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-slate-600 absolute left-2.5 top-2.5" />
             <Input
               value={searchRoster}
               onChange={(e) => setSearchRoster(e.target.value)}

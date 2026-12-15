@@ -277,7 +277,7 @@ export function SectionManager({
                   className="w-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-semibold text-xs h-8.5 rounded-xl justify-between shadow-2xs"
                 >
                   <span>Open Marksheet</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-neutral-300" />
+                  <ArrowRight className="w-3.5 h-3.5 text-[#0B192C]" />
                 </Button>
 
                 <div className="flex items-center justify-between pt-1 text-xs">

@@ -49,7 +49,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
   if (loading && !data) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#0369A1]" />
         <span>Loading academic overview...</span>
       </div>
     );
@@ -79,9 +79,9 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
   return (
     <div className="space-y-6">
       {/* Student Overview Banner */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
         <div className="flex items-start gap-4">
-          <div className="w-13 h-13 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center font-mono font-bold text-indigo-700 text-lg shrink-0 shadow-2xs">
+          <div className="w-13 h-13 rounded-2xl bg-[#8FD9FB] border border-[#6BC8F5] flex items-center justify-center font-mono font-bold text-[#0B192C] text-lg shrink-0 shadow-2xs">
             {student.name
               .split(" ")
               .map((n) => n[0])
@@ -94,7 +94,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Active Student
               </span>
-              <span className="text-xs font-mono text-slate-400">ID: {student.id.slice(0, 8)}</span>
+              <span className="text-xs font-mono text-slate-600">ID: {student.id.slice(0, 8)}</span>
             </div>
             <h2 className="font-serif text-2xl sm:text-3xl font-normal text-slate-900 tracking-tight">
               {student.name}
@@ -120,14 +120,14 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
         </div>
 
         {/* Quick Marks Summary */}
-        <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 flex items-center gap-5 self-start md:self-auto shrink-0 shadow-2xs">
+        <div className="bg-slate-50/80 border border-[#CBEAFD] rounded-xl p-4 flex items-center gap-5 self-start md:self-auto shrink-0 shadow-2xs">
           <div>
-            <div className="text-[10px] uppercase font-medium text-slate-400 font-mono tracking-wider">
+            <div className="text-[10px] uppercase font-medium text-slate-600 font-mono tracking-wider">
               Continuous Score
             </div>
             <div className="text-3xl font-semibold text-slate-900 font-mono tabular-nums tracking-tight mt-0.5">
               {marks?.total ?? 0}
-              <span className="text-xs font-normal text-slate-400 font-sans">
+              <span className="text-xs font-normal text-slate-600 font-sans">
                 /{marks?.maxTotal || 80}
               </span>
             </div>
@@ -142,13 +142,13 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
           </div>
           <div className="h-10 w-px bg-slate-200" />
           <div>
-            <div className="text-[10px] uppercase font-medium text-slate-400 font-mono tracking-wider">
+            <div className="text-[10px] uppercase font-medium text-slate-600 font-mono tracking-wider">
               Grade Tier
             </div>
-            <div className="text-xl font-bold font-mono text-indigo-600 mt-1">
+            <div className="text-xl font-bold font-mono text-[#0369A1] mt-1">
               <AsciiGlitchRipple as="span">{grade.split(" ")[0] || "N/A"}</AsciiGlitchRipple>
             </div>
-            <div className="text-[10px] font-mono text-slate-400 mt-1">{percentage}% aggregate</div>
+            <div className="text-[10px] font-mono text-slate-600 mt-1">{percentage}% aggregate</div>
           </div>
         </div>
       </div>
@@ -157,11 +157,11 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div
           onClick={() => onNavigate("assignments")}
-          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Active Coursework</span>
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100/60 text-indigo-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0369A1] flex items-center justify-center">
               <BookOpen className="w-4 h-4" />
             </div>
           </div>
@@ -171,14 +171,14 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </div>
             <div className="mt-1 text-[11px] text-slate-500 flex items-center justify-between font-normal">
               <span>{assignments.length} total assignments</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#0369A1] transition-colors" />
             </div>
           </div>
         </div>
 
         <div
           onClick={() => onNavigate("group")}
-          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Project Group</span>
@@ -198,14 +198,14 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                     ? "Awaiting review"
                     : "Propose team"}
               </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-600 transition-colors" />
             </div>
           </div>
         </div>
 
         <div
           onClick={() => onNavigate("marks")}
-          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Evaluation Standing</span>
@@ -221,14 +221,14 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
               <span>
                 <AsciiGlitchRipple as="span">Verified Scorecard</AsciiGlitchRipple>
               </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-600 transition-colors" />
             </div>
           </div>
         </div>
 
         <div
           onClick={() => onNavigate("announcements")}
-          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Class Notices</span>
@@ -242,7 +242,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </div>
             <div className="mt-1 text-[11px] text-slate-500 flex items-center justify-between font-normal">
               <span>Section bulletins</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-amber-600 transition-colors" />
             </div>
           </div>
         </div>
@@ -267,7 +267,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
 
           <div className="space-y-3">
             {assignments.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-lg p-6 text-center text-slate-400 text-xs">
+              <div className="bg-white border border-slate-200 rounded-lg p-6 text-center text-slate-600 text-xs">
                 No active assignments for your section.
               </div>
             ) : (
@@ -290,7 +290,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                   </div>
 
                   <div className="sm:text-right shrink-0">
-                    <div className="text-[10px] text-slate-400 font-mono">Deadline</div>
+                    <div className="text-[10px] text-slate-600 font-mono">Deadline</div>
                     <div className="text-xs font-mono font-medium text-slate-800 tabular-nums">
                       {a.deadline}
                     </div>
@@ -307,7 +307,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <Award className="w-4 h-4 text-slate-600" />
                 Academic Evaluation Breakdown
               </h3>
-              <span className="text-[11px] font-mono text-slate-400">Teacher verified</span>
+              <span className="text-[11px] font-mono text-slate-600">Teacher verified</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-center font-mono">
@@ -315,7 +315,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <div className="text-[10px] text-slate-500 font-sans">Internal</div>
                 <div className="text-lg font-semibold text-slate-900 mt-0.5 tabular-nums">
                   {marks?.internalMarks ?? 0}
-                  <span className="text-xs font-normal text-slate-400">/20</span>
+                  <span className="text-xs font-normal text-slate-600">/20</span>
                 </div>
               </div>
 
@@ -323,7 +323,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <div className="text-[10px] text-slate-500 font-sans">Lab Record</div>
                 <div className="text-lg font-semibold text-slate-900 mt-0.5 tabular-nums">
                   {marks?.labRecordMarks ?? 0}
-                  <span className="text-xs font-normal text-slate-400">/20</span>
+                  <span className="text-xs font-normal text-slate-600">/20</span>
                 </div>
               </div>
 
@@ -331,7 +331,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <div className="text-[10px] text-slate-500 font-sans">Practical</div>
                 <div className="text-lg font-semibold text-slate-900 mt-0.5 tabular-nums">
                   {marks?.practicalMarks ?? 0}
-                  <span className="text-xs font-normal text-slate-400">/20</span>
+                  <span className="text-xs font-normal text-slate-600">/20</span>
                 </div>
               </div>
 
@@ -339,7 +339,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <div className="text-[10px] text-slate-500 font-sans">Project</div>
                 <div className="text-lg font-semibold text-slate-900 mt-0.5 tabular-nums">
                   {marks?.projectMarks ?? 0}
-                  <span className="text-xs font-normal text-slate-400">/20</span>
+                  <span className="text-xs font-normal text-slate-600">/20</span>
                 </div>
               </div>
             </div>
@@ -373,7 +373,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 )}
 
                 <div className="pt-2 border-t border-slate-100">
-                  <div className="text-[11px] font-medium text-slate-400 font-mono mb-1">
+                  <div className="text-[11px] font-medium text-slate-600 font-mono mb-1">
                     Teammates
                   </div>
                   <div className="space-y-1">
@@ -385,7 +385,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                         <span>
                           {m.studentName} ({m.role})
                         </span>
-                        <span className="font-mono text-slate-400 text-[11px]">
+                        <span className="font-mono text-slate-600 text-[11px]">
                           Roll {m.rollNumber}
                         </span>
                       </div>
@@ -428,7 +428,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </h3>
 
             {announcements.length === 0 ? (
-              <p className="text-xs text-slate-400 py-2">No announcements for your section.</p>
+              <p className="text-xs text-slate-600 py-2">No announcements for your section.</p>
             ) : (
               <div className="space-y-2">
                 {announcements.slice(0, 2).map((ann) => (
@@ -438,7 +438,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                   >
                     <div className="font-medium text-slate-900">{ann.title}</div>
                     <p className="text-slate-600 text-[11px] leading-relaxed">{ann.message}</p>
-                    <div className="text-[10px] font-mono text-slate-400 pt-0.5">
+                    <div className="text-[10px] font-mono text-slate-600 pt-0.5">
                       Faculty Announcement
                     </div>
                   </div>

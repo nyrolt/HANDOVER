@@ -49,7 +49,7 @@ export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
             <Bell className="w-4.5 h-4.5" />
@@ -71,8 +71,8 @@ export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
 
       <div className="space-y-4">
         {announcements.length === 0 ? (
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-400 shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
+          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-12 text-center text-slate-600 shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-600">
               <Bell className="w-6 h-6" />
             </div>
             <p className="text-sm font-semibold text-slate-800">
@@ -94,7 +94,7 @@ export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
             return (
               <div
                 key={ann.id}
-                className="bg-white border border-slate-200/90 rounded-xl p-5 sm:p-6 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
+                className="bg-white border border-[#CBEAFD] rounded-xl p-5 sm:p-6 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
               >
                 <div className="flex items-start justify-between">
                   <div>
@@ -107,14 +107,14 @@ export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
                     <h3 className="text-base font-semibold text-slate-900">{ann.title}</h3>
                   </div>
 
-                  <span className="text-xs font-mono text-slate-400">{date}</span>
+                  <span className="text-xs font-mono text-slate-600">{date}</span>
                 </div>
 
                 <p className="text-xs text-slate-600 leading-relaxed bg-slate-50/70 p-3.5 rounded-lg border border-slate-100">
                   {ann.message}
                 </p>
 
-                <div className="text-xs text-slate-400 pt-1 font-mono text-[11px]">
+                <div className="text-xs text-slate-600 pt-1 font-mono text-[11px]">
                   Instructor:{" "}
                   <strong className="font-sans text-slate-700">{ann.teacherName}</strong>
                 </div>

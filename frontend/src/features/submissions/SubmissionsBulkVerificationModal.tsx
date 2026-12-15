@@ -336,7 +336,7 @@ export function SubmissionsBulkVerificationModal({
           if (!nextOpen && !inspectingSub) onClose();
         }}
       >
-        <DialogContent className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-[calc(100vw-2rem)] max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
+        <DialogContent className="bg-white rounded-2xl shadow-2xl border border-[#CBEAFD] w-[calc(100vw-2rem)] max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
           {/* Header */}
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-slate-50/70">
             <div>
@@ -379,7 +379,7 @@ export function SubmissionsBulkVerificationModal({
                 type="button"
                 aria-label="Close verification dialog"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-600 hover:text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -410,7 +410,7 @@ export function SubmissionsBulkVerificationModal({
           {/* Real-time Summary Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 px-6 bg-white border-b border-slate-100 text-xs">
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase font-mono text-slate-400 font-semibold">
+              <div className="text-[10px] uppercase font-mono text-slate-600 font-semibold">
                 Total Submissions
               </div>
               <div className="text-lg font-bold text-slate-800 font-mono mt-0.5">{totalCount}</div>
@@ -485,7 +485,7 @@ export function SubmissionsBulkVerificationModal({
                 eligibleSubmissions.length > 0 ? (
                   <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
                 ) : (
-                  <Square className="w-3.5 h-3.5 text-slate-400" />
+                  <Square className="w-3.5 h-3.5 text-slate-600" />
                 )}
                 <span>Select All Eligible ({eligibleSubmissions.length})</span>
               </button>
@@ -523,7 +523,7 @@ export function SubmissionsBulkVerificationModal({
             </div>
 
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
               <input
                 type="text"
                 placeholder="Search student or file..."
@@ -537,12 +537,12 @@ export function SubmissionsBulkVerificationModal({
           {/* Submissions Table */}
           <div className="overflow-y-auto flex-1 p-6">
             {loading ? (
-              <div className="p-12 text-center text-slate-400">
+              <div className="p-12 text-center text-slate-600">
                 <RefreshCw className="w-8 h-8 animate-spin mx-auto mb-2 text-slate-300" />
                 <p className="text-xs">Loading submission roster...</p>
               </div>
             ) : filteredSubmissions.length === 0 ? (
-              <div className="p-12 text-center text-slate-400 bg-slate-50/50 rounded-xl border border-slate-200">
+              <div className="p-12 text-center text-slate-600 bg-slate-50/50 rounded-xl border border-slate-200">
                 <FileText className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                 <p className="text-sm font-semibold text-slate-700">No submissions found</p>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -563,7 +563,7 @@ export function SubmissionsBulkVerificationModal({
                       <div className="flex items-center gap-3 min-w-0">
                         <button
                           onClick={() => handleToggleSub(sub.id)}
-                          className="text-slate-400 hover:text-blue-600 transition-colors cursor-pointer shrink-0"
+                          className="text-slate-600 hover:text-blue-600 transition-colors cursor-pointer shrink-0"
                         >
                           {isSelected ? (
                             <CheckSquare className="w-4 h-4 text-blue-600" />
@@ -648,7 +648,7 @@ export function SubmissionsBulkVerificationModal({
                             {sub.status}
                           </span>
                           {sub.verification_score !== undefined && (
-                            <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                            <div className="text-[10px] font-mono text-slate-600 mt-0.5">
                               Score: {sub.verification_score}%
                             </div>
                           )}
@@ -706,7 +706,7 @@ export function SubmissionsBulkVerificationModal({
                 type="button"
                 aria-label="Close document forensics dialog"
                 onClick={() => setInspectingSub(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-slate-600 hover:text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -893,7 +893,7 @@ export function SubmissionsBulkVerificationModal({
                     <div className="space-y-3">
                       <div className="grid grid-cols-3 gap-2.5 text-xs">
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] uppercase font-mono text-slate-400">
+                          <div className="text-[10px] uppercase font-mono text-slate-600">
                             Text Similarity
                           </div>
                           <div className="text-base font-bold text-slate-900 font-mono mt-0.5">
@@ -906,7 +906,7 @@ export function SubmissionsBulkVerificationModal({
                           </div>
                         </div>
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] uppercase font-mono text-slate-400">
+                          <div className="text-[10px] uppercase font-mono text-slate-600">
                             Forensics Risk
                           </div>
                           <div className="text-base font-bold text-slate-900 font-mono mt-0.5">
@@ -917,7 +917,7 @@ export function SubmissionsBulkVerificationModal({
                           </div>
                         </div>
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] uppercase font-mono text-slate-400">
+                          <div className="text-[10px] uppercase font-mono text-slate-600">
                             Verification Score
                           </div>
                           <div className="text-base font-bold text-slate-900 font-mono mt-0.5">
@@ -1104,7 +1104,7 @@ export function SubmissionsBulkVerificationModal({
                 <div className="space-y-2 text-xs">
                   <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-slate-400 uppercase text-[10px]">Author / Creator</div>
+                      <div className="text-slate-600 uppercase text-[10px]">Author / Creator</div>
                       <div className="text-slate-800 font-semibold mt-0.5 truncate">
                         {inspectingSub.edit_prediction?.author ||
                           inspectingSub.student_name ||
@@ -1112,19 +1112,19 @@ export function SubmissionsBulkVerificationModal({
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-slate-400 uppercase text-[10px]">Last Modified By</div>
+                      <div className="text-slate-600 uppercase text-[10px]">Last Modified By</div>
                       <div className="text-slate-800 font-semibold mt-0.5 truncate">
                         {inspectingSub.edit_prediction?.lastModifiedBy || "Not recorded"}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-slate-400 uppercase text-[10px]">File Size</div>
+                      <div className="text-slate-600 uppercase text-[10px]">File Size</div>
                       <div className="text-slate-800 font-semibold mt-0.5">
                         {(Number(inspectingSub.file_size || 0) / 1024).toFixed(1)} KB
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="text-slate-400 uppercase text-[10px]">Editing Duration</div>
+                      <div className="text-slate-600 uppercase text-[10px]">Editing Duration</div>
                       <div className="text-slate-800 font-semibold mt-0.5">
                         {inspectingSub.edit_prediction?.totalEditingTimeMinutes !== null &&
                         inspectingSub.edit_prediction?.totalEditingTimeMinutes !== undefined
@@ -1158,7 +1158,7 @@ export function SubmissionsBulkVerificationModal({
                                     key={k}
                                     className="p-1.5 rounded bg-white border border-slate-200/60 truncate"
                                   >
-                                    <span className="text-slate-400 block">{k}:</span>
+                                    <span className="text-slate-600 block">{k}:</span>
                                     <span className="text-slate-800 font-medium">{String(v)}</span>
                                   </div>
                                 ))}

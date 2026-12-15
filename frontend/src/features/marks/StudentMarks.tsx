@@ -120,7 +120,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
@@ -154,7 +154,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
       </div>
 
       {/* Main Grade Summary Card */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-5 shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 space-y-5 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
             <div className="text-[11px] font-mono uppercase font-semibold text-indigo-600 tracking-wider mb-1">
@@ -175,21 +175,21 @@ export function StudentMarks({ student }: StudentMarksProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-5 bg-slate-50/90 border border-slate-200/90 p-4.5 rounded-xl self-start lg:self-auto shrink-0 font-mono shadow-2xs">
+          <div className="flex items-center gap-5 bg-slate-50/90 border border-[#CBEAFD] p-4.5 rounded-xl self-start lg:self-auto shrink-0 font-mono shadow-2xs">
             <div>
-              <div className="text-[10px] font-medium uppercase text-slate-400 tracking-wider">
+              <div className="text-[10px] font-medium uppercase text-slate-600 tracking-wider">
                 Continuous Total
               </div>
               <div className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight mt-0.5">
                 {total}
-                <span className="text-xs font-normal text-slate-400 font-sans"> / {maxTotal}</span>
+                <span className="text-xs font-normal text-slate-600 font-sans"> / {maxTotal}</span>
               </div>
             </div>
 
             <div className="h-10 w-px bg-slate-200" />
 
             <div>
-              <div className="text-[10px] font-medium uppercase text-slate-400 tracking-wider">
+              <div className="text-[10px] font-medium uppercase text-slate-600 tracking-wider">
                 Aggregate
               </div>
               <div className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">
@@ -234,7 +234,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
           return (
             <div
               key={c.title}
-              className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
+              className="bg-white border border-[#CBEAFD] rounded-xl p-5 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
@@ -252,14 +252,14 @@ export function StudentMarks({ student }: StudentMarksProps) {
                 <div className="text-right shrink-0 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 font-mono">
                   <div className="text-base font-semibold text-slate-900 tabular-nums">
                     {c.score}
-                    <span className="text-xs font-normal text-slate-400">/{c.max}</span>
+                    <span className="text-xs font-normal text-slate-600">/{c.max}</span>
                   </div>
                   <span className="text-[10px] font-medium text-slate-500">{c.weightage}</span>
                 </div>
               </div>
 
               <div className="space-y-1 pt-1">
-                <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                <div className="flex items-center justify-between text-[11px] text-slate-600 font-mono">
                   <span>Score Weightage</span>
                   <span className="font-semibold text-slate-700">{compPct}% achieved</span>
                 </div>
@@ -284,7 +284,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
             {section?.courseName ? ` • ${section.courseName}` : ""}
           </span>
         </div>
-        <div className="text-[11px] font-mono text-slate-400">
+        <div className="text-[11px] font-mono text-slate-600">
           Last Synced:{" "}
           {new Date().toLocaleDateString("en-US", {
             month: "short",

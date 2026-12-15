@@ -214,7 +214,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
     return (
       <div className="space-y-6">
         {/* Header Card */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4.5 h-4.5" />
@@ -243,10 +243,10 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
         </div>
 
         {/* Filter & Pagination Toolbar */}
-        <div className="bg-white border border-slate-200/90 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <form onSubmit={handleApplyActionFilter} className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 max-w-sm">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 aria-label="Filter security audit logs by action"
@@ -259,7 +259,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
                 <button
                   type="button"
                   onClick={handleClearActionFilter}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-700"
                   aria-label="Clear filter"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -313,7 +313,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
         )}
 
         {/* Audit Logs Table */}
-        <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-xs">
+        <div className="bg-white border border-[#CBEAFD] rounded-xl overflow-hidden shadow-xs">
           {loadingLogs && auditLogs.length === 0 ? (
             <div
               role="status"
@@ -402,7 +402,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
   return (
     <div className="space-y-6">
       {/* Header Card */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 flex items-center justify-center shrink-0">
             <Users className="w-4.5 h-4.5" />
@@ -436,7 +436,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
       </div>
 
       {/* Provision Faculty / Admin Form */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2">
           <UserPlus className="w-4 h-4 text-slate-700" />
           <h3 className="text-sm font-semibold text-slate-900">Provision Faculty / Admin</h3>
@@ -558,7 +558,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
+      <div className="bg-white border border-[#CBEAFD] rounded-2xl overflow-hidden shadow-xs">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
           <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider font-mono">
             Institution Faculty & Admin Directory
