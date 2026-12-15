@@ -376,7 +376,7 @@ export function GroupProjectsManager() {
       {/* Project Group Cards Grid */}
       {filteredGroups.length === 0 ? (
         <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
-          <div className="w-14 h-14 rounded-2xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center mx-auto mb-4 text-[#0369A1]">
+          <div className="w-14 h-14 rounded-2xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center mx-auto mb-4 text-[#0B192C]">
             <Layers className="w-7 h-7" />
           </div>
           <h3 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
@@ -414,7 +414,7 @@ export function GroupProjectsManager() {
                       className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
                         group.status === "Completed"
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
+                          : "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
                       }`}
                     >
                       {group.status}

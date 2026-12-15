@@ -51,7 +51,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
   if (loading && !dashboard) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#0369A1]" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#0B192C]" />
         <span>Loading verified academic marksheet...</span>
       </div>
     );
@@ -81,8 +81,8 @@ export function StudentMarks({ student }: StudentMarksProps) {
       max: 20,
       weightage: "25%",
       icon: BookOpen,
-      color: "text-[#0369A1] bg-[#E9F7FE] border-[#CBEAFD]",
-      barColor: "bg-[#0369A1]",
+      color: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
+      barColor: "bg-[#8FD9FB]",
       description: "Mid-term written theory assessments and periodic unit examinations.",
     },
     {
@@ -101,8 +101,8 @@ export function StudentMarks({ student }: StudentMarksProps) {
       max: 20,
       weightage: "25%",
       icon: Binary,
-      color: "text-[#0369A1] bg-[#E9F7FE] border-[#CBEAFD]",
-      barColor: "bg-[#0369A1]",
+      color: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
+      barColor: "bg-[#8FD9FB]",
       description: "Live terminal execution, algorithmic problem-solving and oral viva voce.",
     },
     {
@@ -123,7 +123,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
       <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0369A1]">
+            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0B192C]">
               <Award className="w-4 h-4" />
             </div>
             <h2 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
@@ -157,7 +157,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
       <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 space-y-5 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
-            <div className="text-[11px] font-mono uppercase font-semibold text-[#0369A1] tracking-wider mb-1">
+            <div className="text-[11px] font-mono uppercase font-semibold text-[#0B192C] tracking-wider mb-1">
               Official Transcript Record • {section?.sectionName || "Section"}
             </div>
             <h3 className="font-serif text-2xl sm:text-3xl font-normal text-slate-900 tracking-tight">
@@ -195,7 +195,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
               <div className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">
                 {percentage}%
               </div>
-              <div className="text-xs font-bold text-[#0369A1] mt-0.5">
+              <div className="text-xs font-bold text-[#0B192C] mt-0.5">
                 Grade {grade.split(" ")[0]}
               </div>
             </div>

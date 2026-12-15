@@ -313,7 +313,7 @@ export function MarksManager() {
                       setSearchQuery(alt.studentName || "");
                       setShowReconciliationDrawer(false);
                     }}
-                    className="text-xs font-semibold text-[#0369A1] hover:underline"
+                    className="text-xs font-semibold text-[#0B192C] hover:underline"
                   >
                     Award Marks in Grid →
                   </button>
@@ -408,14 +408,14 @@ export function MarksManager() {
             )}
             {gradeAPlus > 0 && (
               <div
-                className="bg-[#0369A1] h-full transition-all"
+                className="bg-[#8FD9FB] h-full transition-all"
                 style={{ width: pctWidth(gradeAPlus) }}
                 title={`A+ (Excellent ≥80%): ${gradeAPlus}`}
               />
             )}
             {gradeA > 0 && (
               <div
-                className="bg-[#0369A1] h-full transition-all"
+                className="bg-[#8FD9FB] h-full transition-all"
                 style={{ width: pctWidth(gradeA) }}
                 title={`A (Very Good ≥70%): ${gradeA}`}
               />
@@ -440,10 +440,10 @@ export function MarksManager() {
               <span className="w-2 h-2 rounded-full bg-emerald-500" /> O (≥90%): {gradeO}
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#0369A1]" /> A+ (≥80%): {gradeAPlus}
+              <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A+ (≥80%): {gradeAPlus}
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#0369A1]" /> A (≥70%): {gradeA}
+              <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A (≥70%): {gradeA}
             </span>
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-amber-400" /> B/C (≥40%): {gradePass}
@@ -641,9 +641,9 @@ export function MarksManager() {
                             r.grade.startsWith("O")
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : r.grade.startsWith("A+")
-                                ? "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
+                                ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
                                 : r.grade.startsWith("A")
-                                  ? "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
+                                  ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
                                   : r.grade.startsWith("B+")
                                     ? "bg-purple-50 text-purple-700 border-purple-200"
                                     : r.grade.startsWith("B")

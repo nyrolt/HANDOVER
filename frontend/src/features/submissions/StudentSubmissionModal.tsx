@@ -227,7 +227,7 @@ export function StudentSubmissionModal({
             onClick={() => setActiveTab("submit")}
             className={`py-3 text-xs font-medium border-b-2 transition-all mr-6 flex items-center gap-2 ${
               activeTab === "submit"
-                ? "border-[#0369A1] text-[#0B192C] font-semibold"
+                ? "border-[#8FD9FB] text-[#0B192C] font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
@@ -239,11 +239,11 @@ export function StudentSubmissionModal({
             onClick={() => setActiveTab("converter")}
             className={`py-3 text-xs font-medium border-b-2 transition-all mr-6 flex items-center gap-2 ${
               activeTab === "converter"
-                ? "border-[#0369A1] text-[#0B192C] font-semibold"
+                ? "border-[#8FD9FB] text-[#0B192C] font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#0369A1]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#0B192C]" />
             File Converter Tool
           </button>
 
@@ -252,7 +252,7 @@ export function StudentSubmissionModal({
               onClick={() => setActiveTab("details")}
               className={`py-3 text-xs font-medium border-b-2 transition-all flex items-center gap-2 ${
                 activeTab === "details"
-                  ? "border-[#0369A1] text-[#0B192C] font-semibold"
+                  ? "border-[#8FD9FB] text-[#0B192C] font-semibold"
                   : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
@@ -299,7 +299,7 @@ export function StudentSubmissionModal({
                   type="checkbox"
                   checked={autoConvert}
                   onChange={(e) => setAutoConvert(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#0369A1] focus:ring-[#0369A1]"
+                  className="w-4 h-4 rounded border-slate-300 text-[#0B192C] focus:ring-[#8FD9FB]"
                 />
                 <span>Automatically convert DOCX/TXT to verified PDF during submission</span>
               </label>
@@ -313,7 +313,7 @@ export function StudentSubmissionModal({
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div
-                      className="bg-[#0369A1] h-2 rounded-full transition-all duration-300"
+                      className="bg-[#8FD9FB] h-2 rounded-full transition-all duration-300"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
@@ -347,9 +347,9 @@ export function StudentSubmissionModal({
           {/* TAB 2: SMART FILE CONVERTER */}
           {activeTab === "converter" && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-[#E9F7FE] border border-[#CBEAFD] text-xs text-[#0369A1]">
+              <div className="p-4 rounded-xl bg-[#E9F7FE] border border-[#CBEAFD] text-xs text-[#0B192C]">
                 <div className="font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#0369A1]" /> Smart Academic Document
+                  <Sparkles className="w-3.5 h-3.5 text-[#0B192C]" /> Smart Academic Document
                   Converter
                 </div>
                 <p className="mt-1 text-slate-600 leading-relaxed text-[11.5px]">
@@ -445,7 +445,7 @@ export function StudentSubmissionModal({
                           ? "bg-emerald-500"
                           : existingSubmission.status === "Needs Teacher Review"
                             ? "bg-amber-500"
-                            : "bg-[#0369A1]"
+                            : "bg-[#8FD9FB]"
                       }`}
                     />
                     {existingSubmission.status} (v
@@ -471,7 +471,7 @@ export function StudentSubmissionModal({
                 existingSubmission.verification_checks.length > 0 && (
                   <div className="space-y-2">
                     <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#0369A1]" /> Automated Verification
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#0B192C]" /> Automated Verification
                       Pipeline Checks
                     </div>
 

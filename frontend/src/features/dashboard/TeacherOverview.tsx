@@ -47,7 +47,7 @@ const PIPELINE_NODES = [
     label: "INTERNAL THEORY",
     marks: "/20",
     icon: BookOpen,
-    color: "text-[#0369A1]",
+    color: "text-[#0B192C]",
     bg: "bg-[#E9F7FE] border-[#CBEAFD]",
   },
   {
@@ -63,7 +63,7 @@ const PIPELINE_NODES = [
     label: "PRACTICAL VIVA",
     marks: "/20",
     icon: Binary,
-    color: "text-[#0369A1]",
+    color: "text-[#0B192C]",
     bg: "bg-[#E9F7FE] border-[#CBEAFD]",
   },
   {
@@ -266,8 +266,8 @@ export function TeacherOverview({
       icon: Users,
       actionTab: "students",
       color: "indigo",
-      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0369A1]",
-      iconColor: "text-[#0369A1] bg-[#E9F7FE] border-[#CBEAFD]",
+      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0B192C]",
+      iconColor: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
     },
     {
       title: "Active Sections",
@@ -286,8 +286,8 @@ export function TeacherOverview({
       icon: BookOpen,
       actionTab: "assignments",
       color: "blue",
-      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0369A1]",
-      iconColor: "text-[#0369A1] bg-[#E9F7FE] border-[#CBEAFD]",
+      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0B192C]",
+      iconColor: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
     },
     {
       title: "Project Groups",
@@ -360,7 +360,7 @@ export function TeacherOverview({
 
           <h2 className="font-serif text-2xl sm:text-3xl font-normal text-slate-900 tracking-tight">
             Faculty Command{" "}
-            <AsciiGlitchRipple as="span" className="font-serif italic font-normal text-[#0369A1]">
+            <AsciiGlitchRipple as="span" className="font-serif italic font-normal text-[#0B192C]">
               Overview
             </AsciiGlitchRipple>
           </h2>
@@ -446,7 +446,7 @@ export function TeacherOverview({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0369A1]">
+              <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0B192C]">
                 <Activity className="w-4 h-4" />
               </div>
               <h3 className="font-serif text-xl font-normal text-slate-900 tracking-tight">
@@ -462,7 +462,7 @@ export function TeacherOverview({
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono font-medium px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
               Active Stage:{" "}
-              <strong className="text-[#0369A1] uppercase">{activePipelineStep}</strong>
+              <strong className="text-[#0B192C] uppercase">{activePipelineStep}</strong>
             </span>
             <Button
               size="sm"
@@ -493,7 +493,7 @@ export function TeacherOverview({
                 <div className="flex items-center justify-between mb-2">
                   <span
                     className={`text-[10px] font-mono tracking-wider font-semibold ${
-                      isActive ? "text-[#0369A1]" : "text-slate-600"
+                      isActive ? "text-[#0B192C]" : "text-slate-600"
                     }`}
                   >
                     STAGE 0{i + 1}
@@ -501,7 +501,7 @@ export function TeacherOverview({
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center ${
                       isActive
-                        ? "bg-white text-[#0369A1] border border-white/80 shadow-2xs"
+                        ? "bg-white text-[#0B192C] border border-white/80 shadow-2xs"
                         : node.bg + " " + node.color
                     }`}
                   >
@@ -556,7 +556,7 @@ export function TeacherOverview({
           <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0369A1] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] flex items-center justify-center">
                   <Award className="w-4 h-4" />
                 </div>
                 <div>
@@ -578,7 +578,7 @@ export function TeacherOverview({
                 </div>
                 <button
                   onClick={() => onNavigate("marks")}
-                  className="text-[#0369A1] hover:text-[#0B192C] font-semibold text-xs flex items-center gap-1 cursor-pointer"
+                  className="text-[#0B192C] hover:text-[#0B192C] font-semibold text-xs flex items-center gap-1 cursor-pointer"
                 >
                   Gradebook <ArrowRight className="w-3 h-3" />
                 </button>
@@ -604,12 +604,12 @@ export function TeacherOverview({
                       title={`Outstanding (O): ${cohortDistribution.oCount} (${cohortDistribution.oPct}%)`}
                     />
                     <div
-                      className="bg-[#0369A1] h-full transition-all duration-300"
+                      className="bg-[#8FD9FB] h-full transition-all duration-300"
                       style={{ width: `${cohortDistribution.aPlusPct}%` }}
                       title={`Excellent (A+): ${cohortDistribution.aPlusCount} (${cohortDistribution.aPlusPct}%)`}
                     />
                     <div
-                      className="bg-[#0369A1] h-full transition-all duration-300"
+                      className="bg-[#8FD9FB] h-full transition-all duration-300"
                       style={{ width: `${cohortDistribution.aPct}%` }}
                       title={`Very Good (A): ${cohortDistribution.aCount} (${cohortDistribution.aPct}%)`}
                     />
@@ -626,10 +626,10 @@ export function TeacherOverview({
                   <span className="w-2 h-2 rounded-full bg-emerald-500" /> O (Outstanding ≥90%)
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#0369A1]" /> A+ (Excellent ≥80%)
+                  <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A+ (Excellent ≥80%)
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#0369A1]" /> A (Very Good ≥70%)
+                  <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A (Very Good ≥70%)
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-400" /> B/C (Passing)
@@ -643,7 +643,7 @@ export function TeacherOverview({
             <div className="flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-[#0369A1]" />
+                  <Calendar className="w-4 h-4 text-[#0B192C]" />
                   <h3 className="text-sm font-bold text-slate-900">
                     Weekly Grading & Assessment Velocity
                   </h3>
@@ -653,7 +653,7 @@ export function TeacherOverview({
                 </p>
               </div>
 
-              <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-[#E9F7FE] text-[#0369A1] border border-[#CBEAFD] font-semibold">
+              <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD] font-semibold">
                 {totalLast7Days > 0
                   ? `Peak: ${peakVelocityDay.fullDay} (${peakVelocityDay.count} Submission${peakVelocityDay.count === 1 ? "" : "s"})`
                   : "No submissions in last 7 days"}
@@ -672,7 +672,7 @@ export function TeacherOverview({
                       onMouseLeave={() => setHoveredDay(null)}
                       className="flex flex-col items-center gap-2 h-full justify-end cursor-pointer group"
                     >
-                      <div className="text-[10px] font-mono font-semibold text-slate-500 group-hover:text-[#0369A1] transition-colors">
+                      <div className="text-[10px] font-mono font-semibold text-slate-500 group-hover:text-[#0B192C] transition-colors">
                         {day.count}
                       </div>
                       <div className="w-full bg-slate-100 rounded-t-lg overflow-hidden h-24 flex items-end">
@@ -680,8 +680,8 @@ export function TeacherOverview({
                           style={{ height: `${day.pct}%` }}
                           className={`w-full rounded-t-lg transition-all duration-300 ${
                             isHovered
-                              ? "bg-[#0369A1] shadow-sm"
-                              : "bg-slate-800 group-hover:bg-[#0369A1]"
+                              ? "bg-[#8FD9FB] shadow-sm"
+                              : "bg-slate-800 group-hover:bg-[#8FD9FB]"
                           }`}
                         />
                       </div>
@@ -792,10 +792,10 @@ export function TeacherOverview({
           <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#0369A1]" />
+                <BookOpen className="w-4 h-4 text-[#0B192C]" />
                 <span>Knowledge Base & Rubrics</span>
               </h3>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E9F7FE] text-[#0369A1] border border-[#CBEAFD] font-semibold">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD] font-semibold">
                 4 Blueprints
               </span>
             </div>
@@ -808,7 +808,7 @@ export function TeacherOverview({
                   className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-slate-300 transition-all cursor-pointer group space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-xs text-slate-900 group-hover:text-[#0369A1] transition-colors">
+                    <span className="font-semibold text-xs text-slate-900 group-hover:text-[#0B192C] transition-colors">
                       {res.title}
                     </span>
                     <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
@@ -896,7 +896,7 @@ export function TeacherOverview({
                       key={log.id}
                       className="py-3 first:pt-0 last:pb-0 flex items-start gap-2.5"
                     >
-                      <div className="w-2 h-2 rounded-full bg-[#0369A1] mt-1.5 shrink-0" />
+                      <div className="w-2 h-2 rounded-full bg-[#8FD9FB] mt-1.5 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-900 truncate">

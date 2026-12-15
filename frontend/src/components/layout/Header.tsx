@@ -186,7 +186,7 @@ export function Header({
                 {unreadCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#0369A1] ring-2 ring-white animate-pulse"
+                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#8FD9FB] ring-2 ring-white animate-pulse"
                   />
                 )}
               </button>
@@ -203,7 +203,7 @@ export function Header({
                     {unreadCount > 0 && (
                       <button
                         onClick={handleMarkAllRead}
-                        className="text-[11px] font-medium text-[#0369A1] hover:text-[#0B192C]"
+                        className="text-[11px] font-medium text-[#0B192C] hover:text-[#0B192C]"
                       >
                         Mark all as read
                       </button>

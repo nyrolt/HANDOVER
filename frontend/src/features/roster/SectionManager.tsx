@@ -222,7 +222,7 @@ export function SectionManager({
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs shadow-2xs ${
                         idx % 3 === 0
-                          ? "bg-[#0369A1] text-white"
+                          ? "bg-[#8FD9FB] text-white"
                           : idx % 3 === 1
                             ? "bg-purple-600 text-white"
                             : "bg-emerald-600 text-white"

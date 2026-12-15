@@ -108,7 +108,7 @@ export function AddStudentModal({
       <DialogContent className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-6">
         <DialogHeader className="text-left">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] text-[#0369A1] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] text-[#0B192C] flex items-center justify-center">
               <UserPlus className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -137,7 +137,7 @@ export function AddStudentModal({
             <div className="rounded-lg border border-[#CBEAFD] bg-[#E9F7FE] p-2.5">
               <label
                 htmlFor="add-student-sync-select"
-                className="block text-xs font-semibold text-[#0369A1] mb-1"
+                className="block text-xs font-semibold text-[#0B192C] mb-1"
               >
                 Sync from Signed-Up Students
               </label>

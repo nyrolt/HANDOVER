@@ -595,7 +595,7 @@ export function AdminPortal({ activeTab }: AdminPortalProps) {
                         className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${
                           member.role === "admin"
                             ? "bg-[#8FD9FB] text-[#0B192C] border-[#6BC8F5] font-semibold"
-                            : "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
+                            : "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
                         }`}
                       >
                         {member.role}

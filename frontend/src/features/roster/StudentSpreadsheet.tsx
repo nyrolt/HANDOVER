@@ -433,7 +433,7 @@ export function StudentSpreadsheet({
             </div>
             <button
               onClick={() => exportToCSV(currentSection, rows)}
-              className="text-xs font-semibold text-[#0369A1] hover:text-[#0369A1] bg-[#E9F7FE] border border-[#CBEAFD] px-3 py-1 rounded-md cursor-pointer"
+              className="text-xs font-semibold text-[#0B192C] hover:text-[#0B192C] bg-[#E9F7FE] border border-[#CBEAFD] px-3 py-1 rounded-md cursor-pointer"
             >
               CSV
             </button>
@@ -641,7 +641,7 @@ export function StudentSpreadsheet({
                 <tr>
                   <td colSpan={11} className="py-16 text-center">
                     <div className="max-w-md mx-auto space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#E9F7FE] text-[#0369A1] flex items-center justify-center mx-auto shadow-xs border border-[#CBEAFD]">
+                      <div className="w-12 h-12 rounded-2xl bg-[#E9F7FE] text-[#0B192C] flex items-center justify-center mx-auto shadow-xs border border-[#CBEAFD]">
                         <FileSpreadsheet className="w-6 h-6" />
                       </div>
                       <h4 className="text-base font-bold text-neutral-900">
@@ -773,9 +773,9 @@ export function StudentSpreadsheet({
                             row.grade.startsWith("O")
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : row.grade.startsWith("A+")
-                                ? "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
+                                ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
                                 : row.grade.startsWith("A")
-                                  ? "bg-[#E9F7FE] text-[#0369A1] border-[#CBEAFD]"
+                                  ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
                                   : row.grade.startsWith("B+")
                                     ? "bg-purple-50 text-purple-700 border-purple-200"
                                     : row.grade.startsWith("B")

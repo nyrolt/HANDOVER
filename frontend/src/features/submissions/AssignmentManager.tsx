@@ -236,7 +236,7 @@ export function AssignmentManager() {
         ) : assignments.length === 0 ? (
           <div className="bg-white border border-neutral-200/80 rounded-2xl p-12 text-center shadow-2xs">
             <div className="max-w-md mx-auto space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#E9F7FE] text-[#0369A1] flex items-center justify-center mx-auto shadow-xs border border-[#CBEAFD]">
+              <div className="w-12 h-12 rounded-2xl bg-[#E9F7FE] text-[#0B192C] flex items-center justify-center mx-auto shadow-xs border border-[#CBEAFD]">
                 <BookOpen className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-neutral-900">

@@ -91,7 +91,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
         );
       default:
-        return <Info className="w-4 h-4 text-[#0369A1] shrink-0 mt-0.5" aria-hidden="true" />;
+        return <Info className="w-4 h-4 text-[#0B192C] shrink-0 mt-0.5" aria-hidden="true" />;
     }
   };
 
