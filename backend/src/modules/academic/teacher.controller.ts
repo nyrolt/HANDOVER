@@ -9,15 +9,21 @@ import {
 import { AuthorizationError, assertCan } from "@handover/shared";
 import { logger } from "../../config/logger";
 import {
+  AnnouncementIdSchema,
+  AssignmentIdSchema,
   CreateAnnouncementSchema,
   CreateAssignmentSchema,
   CreateProjectGroupSchema,
   CreateSectionSchema,
   CreateStudentSchema,
+  GroupRequestIdSchema,
   ImportCsvSchema,
   PaginationQuerySchema,
+  ProjectGroupIdSchema,
   ProjectGroupMemberMutationSchema,
   ReviewGroupProposalSchema,
+  SectionIdSchema,
+  StudentIdSchema,
   UpdateAssignmentSchema,
   UpdateProjectGroupSchema,
   UpdateProjectGroupStatusSchema,
@@ -219,10 +225,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sectionId = req.params?.["sectionId"] || "";
-      if (!sectionId) {
-        return res.status(400).json({ success: false, error: "Section ID is required" });
+      const parsedSectionId = SectionIdSchema.safeParse(req.params?.["sectionId"]);
+      if (!parsedSectionId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+        });
       }
+      const sectionId = parsedSectionId.data;
       assertCan(user, "update:section", "section", {
         institutionId: user.institutionId,
         sectionId,
@@ -245,11 +255,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sectionId = req.params?.["sectionId"] || "";
-      if (!sectionId) {
-        return res.status(400).json({ success: false, error: "Section ID is required" });
+      const parsedSectionId = SectionIdSchema.safeParse(req.params?.["sectionId"]);
+      if (!parsedSectionId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+        });
       }
-      const rows = await TeacherController.getSpreadsheet(user, sectionId);
+      const rows = await TeacherController.getSpreadsheet(user, parsedSectionId.data);
       return res.status(200).json({ success: true, data: rows });
     } catch (err: unknown) {
       return sendControllerError(res, err, "Failed to load students");
@@ -305,10 +318,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const studentId = req.params?.["studentId"] || "";
-      if (!studentId) {
-        return res.status(400).json({ success: false, error: "Student ID is required" });
+      const parsedStudentId = StudentIdSchema.safeParse(req.params?.["studentId"]);
+      if (!parsedStudentId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedStudentId.error.issues[0]?.message || "Invalid student ID format",
+        });
       }
+      const studentId = parsedStudentId.data;
       assertCan(user, "update:student", "student", { institutionId: user.institutionId });
       const parsed = UpdateStudentSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -329,10 +346,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const studentId = req.params?.["studentId"] || "";
-      if (!studentId) {
-        return res.status(400).json({ success: false, error: "Student ID is required" });
+      const parsedStudentId = StudentIdSchema.safeParse(req.params?.["studentId"]);
+      if (!parsedStudentId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedStudentId.error.issues[0]?.message || "Invalid student ID format",
+        });
       }
+      const studentId = parsedStudentId.data;
       assertCan(user, "delete:student", "student", { institutionId: user.institutionId });
       await db.deleteStudent(studentId, user);
       return res.status(200).json({ success: true });
@@ -431,10 +452,14 @@ export class TeacherController {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
       assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
-      const groupId = req.params?.["groupId"] || "";
-      if (!groupId) {
-        return res.status(400).json({ success: false, error: "Group ID is required" });
+      const parsedGroupId = ProjectGroupIdSchema.safeParse(req.params?.["groupId"]);
+      if (!parsedGroupId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedGroupId.error.issues[0]?.message || "Invalid project group ID format",
+        });
       }
+      const groupId = parsedGroupId.data;
       const parsed = UpdateProjectGroupStatusSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({
@@ -464,10 +489,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const groupId = req.params?.["groupId"] || "";
-      if (!groupId) {
-        return res.status(400).json({ success: false, error: "Group ID is required" });
+      const parsedGroupId = ProjectGroupIdSchema.safeParse(req.params?.["groupId"]);
+      if (!parsedGroupId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedGroupId.error.issues[0]?.message || "Invalid project group ID format",
+        });
       }
+      const groupId = parsedGroupId.data;
       assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
       const parsed = UpdateProjectGroupSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -502,10 +531,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const groupId = req.params?.["groupId"] || "";
-      if (!groupId) {
-        return res.status(400).json({ success: false, error: "Group ID is required" });
+      const parsedGroupId = ProjectGroupIdSchema.safeParse(req.params?.["groupId"]);
+      if (!parsedGroupId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedGroupId.error.issues[0]?.message || "Invalid project group ID format",
+        });
       }
+      const groupId = parsedGroupId.data;
       assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
       const parsed = ProjectGroupMemberMutationSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -525,14 +558,22 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const groupId = req.params?.["groupId"] || "";
-      const studentId = req.params?.["studentId"] || "";
-      if (!groupId || !studentId) {
+      const parsedGroupId = ProjectGroupIdSchema.safeParse(req.params?.["groupId"]);
+      if (!parsedGroupId.success) {
         return res.status(400).json({
           success: false,
-          error: "Group ID and Student ID are required",
+          error: parsedGroupId.error.issues[0]?.message || "Invalid project group ID format",
         });
       }
+      const parsedStudentId = StudentIdSchema.safeParse(req.params?.["studentId"]);
+      if (!parsedStudentId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedStudentId.error.issues[0]?.message || "Invalid student ID format",
+        });
+      }
+      const groupId = parsedGroupId.data;
+      const studentId = parsedStudentId.data;
       assertCan(user, "update:group", "projectGroup", { institutionId: user.institutionId });
       const updated = await db.removeProjectGroupMember(groupId, studentId, user);
       return res.status(200).json({ success: true, data: updated });
@@ -545,10 +586,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const groupId = req.params?.["groupId"] || "";
-      if (!groupId) {
-        return res.status(400).json({ success: false, error: "Group ID is required" });
+      const parsedGroupId = ProjectGroupIdSchema.safeParse(req.params?.["groupId"]);
+      if (!parsedGroupId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedGroupId.error.issues[0]?.message || "Invalid project group ID format",
+        });
       }
+      const groupId = parsedGroupId.data;
       assertCan(user, "delete:group", "projectGroup", { institutionId: user.institutionId });
       await db.deleteProjectGroup(groupId, user);
       return res.status(200).json({ success: true });
@@ -602,10 +647,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sectionId = req.params?.["sectionId"] || "";
-      if (!sectionId) {
-        return res.status(400).json({ success: false, error: "Section ID is required" });
+      const parsedSectionId = SectionIdSchema.safeParse(req.params?.["sectionId"]);
+      if (!parsedSectionId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+        });
       }
+      const sectionId = parsedSectionId.data;
       assertCan(user, "delete:section", "section", {
         institutionId: user.institutionId,
         sectionId,
@@ -631,7 +680,18 @@ export class TeacherController {
           error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
         });
       }
-      const sectionId = req.query?.["sectionId"] || undefined;
+      const rawSectionId = req.query?.["sectionId"];
+      let sectionId: string | undefined;
+      if (rawSectionId !== undefined && rawSectionId !== "") {
+        const parsedSectionId = SectionIdSchema.safeParse(rawSectionId);
+        if (!parsedSectionId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+          });
+        }
+        sectionId = parsedSectionId.data;
+      }
       assertCan(user, "read:assignment", "assignment", {
         institutionId: user.institutionId,
         sectionId,
@@ -668,10 +728,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const assignmentId = req.params?.["assignmentId"] || "";
-      if (!assignmentId) {
-        return res.status(400).json({ success: false, error: "Assignment ID is required" });
+      const parsedAssignmentId = AssignmentIdSchema.safeParse(req.params?.["assignmentId"]);
+      if (!parsedAssignmentId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedAssignmentId.error.issues[0]?.message || "Invalid assignment ID format",
+        });
       }
+      const assignmentId = parsedAssignmentId.data;
       assertCan(user, "update:assignment", "assignment", { institutionId: user.institutionId });
       const parsed = UpdateAssignmentSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -691,10 +755,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const assignmentId = req.params?.["assignmentId"] || "";
-      if (!assignmentId) {
-        return res.status(400).json({ success: false, error: "Assignment ID is required" });
+      const parsedAssignmentId = AssignmentIdSchema.safeParse(req.params?.["assignmentId"]);
+      if (!parsedAssignmentId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedAssignmentId.error.issues[0]?.message || "Invalid assignment ID format",
+        });
       }
+      const assignmentId = parsedAssignmentId.data;
       assertCan(user, "delete:assignment", "assignment", { institutionId: user.institutionId });
       await db.deleteAssignment(assignmentId, user);
       return res.status(200).json({ success: true });
@@ -717,7 +785,18 @@ export class TeacherController {
           error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
         });
       }
-      const sectionId = req.query?.["sectionId"] || undefined;
+      const rawSectionId = req.query?.["sectionId"];
+      let sectionId: string | undefined;
+      if (rawSectionId !== undefined && rawSectionId !== "") {
+        const parsedSectionId = SectionIdSchema.safeParse(rawSectionId);
+        if (!parsedSectionId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+          });
+        }
+        sectionId = parsedSectionId.data;
+      }
       assertCan(user, "read:announcement", "announcement", {
         institutionId: user.institutionId,
         sectionId,
@@ -744,10 +823,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const announcementId = req.params?.["announcementId"] || "";
-      if (!announcementId) {
-        return res.status(400).json({ success: false, error: "Announcement ID is required" });
+      const parsedAnnouncementId = AnnouncementIdSchema.safeParse(req.params?.["announcementId"]);
+      if (!parsedAnnouncementId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedAnnouncementId.error.issues[0]?.message || "Invalid announcement ID format",
+        });
       }
+      const announcementId = parsedAnnouncementId.data;
       assertCan(user, "delete:announcement", "announcement", { institutionId: user.institutionId });
       await db.deleteAnnouncement(announcementId, user);
       return res.status(200).json({ success: true });
@@ -770,7 +853,18 @@ export class TeacherController {
           error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
         });
       }
-      const sectionId = req.query?.["sectionId"] || undefined;
+      const rawSectionId = req.query?.["sectionId"];
+      let sectionId: string | undefined;
+      if (rawSectionId !== undefined && rawSectionId !== "") {
+        const parsedSectionId = SectionIdSchema.safeParse(rawSectionId);
+        if (!parsedSectionId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+          });
+        }
+        sectionId = parsedSectionId.data;
+      }
       const groups = await TeacherController.getProjectGroups(user, sectionId);
       const { limit, offset } = parsedPage.data;
       const paged = groups.slice(offset, offset + limit);
@@ -803,7 +897,18 @@ export class TeacherController {
           error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
         });
       }
-      const sectionId = req.query?.["sectionId"] || undefined;
+      const rawSectionId = req.query?.["sectionId"];
+      let sectionId: string | undefined;
+      if (rawSectionId !== undefined && rawSectionId !== "") {
+        const parsedSectionId = SectionIdSchema.safeParse(rawSectionId);
+        if (!parsedSectionId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+          });
+        }
+        sectionId = parsedSectionId.data;
+      }
       assertCan(user, "read:group", "projectGroup", {
         institutionId: user.institutionId,
         sectionId,
@@ -833,10 +938,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const requestId = req.params?.["requestId"] || "";
-      if (!requestId) {
-        return res.status(400).json({ success: false, error: "Request ID is required" });
+      const parsedRequestId = GroupRequestIdSchema.safeParse(req.params?.["requestId"]);
+      if (!parsedRequestId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedRequestId.error.issues[0]?.message || "Invalid group request ID format",
+        });
       }
+      const requestId = parsedRequestId.data;
       const parsed = ReviewGroupProposalSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({
@@ -861,10 +970,14 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sectionId = req.params?.["sectionId"] || "";
-      if (!sectionId) {
-        return res.status(400).json({ success: false, error: "Section ID is required" });
+      const parsedSectionId = SectionIdSchema.safeParse(req.params?.["sectionId"]);
+      if (!parsedSectionId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+        });
       }
+      const sectionId = parsedSectionId.data;
       assertCan(user, "read:marks", "marks", { institutionId: user.institutionId, sectionId });
       const csv = await generateSectionMarksCSV(sectionId, user);
       return res.status(200).json({ success: true, data: csv });
@@ -877,14 +990,19 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sectionId = req.params?.["sectionId"] || "";
-      const parsed = ImportCsvSchema.safeParse(req.body || {});
-      if (!sectionId || !parsed.success) {
+      const parsedSectionId = SectionIdSchema.safeParse(req.params?.["sectionId"]);
+      if (!parsedSectionId.success) {
         return res.status(400).json({
           success: false,
-          error: parsed.success
-            ? "Section ID is required"
-            : parsed.error.issues[0]?.message || "Section ID and CSV content are required",
+          error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+        });
+      }
+      const sectionId = parsedSectionId.data;
+      const parsed = ImportCsvSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "CSV content is required",
         });
       }
       assertCan(user, "create:student", "student", {
@@ -965,14 +1083,21 @@ export class TeacherController {
     try {
       const user = req.user as User;
       if (!user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const sectionId = req.params?.["sectionId"] || "";
+      const parsedSectionId = SectionIdSchema.safeParse(req.params?.["sectionId"]);
+      if (!parsedSectionId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+        });
+      }
+      const sectionId = parsedSectionId.data;
       const parsed = z
         .object({
           userId: z.string().trim().min(1),
           rollNumber: z.string().trim().max(40).optional(),
         })
         .safeParse(req.body);
-      if (!sectionId || !parsed.success) {
+      if (!parsed.success) {
         return res
           .status(400)
           .json({ success: false, error: "Section ID and student userId are required" });
