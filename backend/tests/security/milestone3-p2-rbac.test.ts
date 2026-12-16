@@ -307,12 +307,12 @@ describe("P2-5 Cross-Tenant & Cross-Role RBAC Regression Suite (Notifications, S
     );
     expect(stuState.statusCode).toBe(403);
 
-    // Teacher from another institution -> 403
+    // Teacher from another institution -> 404 (scoped out in SQL WHERE, indistinguishable from nonexistent ID)
     const { res: teaRes, state: teaState } = createMockRes();
     await submissionController.downloadFile(
       { user: teacherB, body: {}, params: { id: fileAId } } as ControllerRequest,
       teaRes,
     );
-    expect(teaState.statusCode).toBe(403);
+    expect(teaState.statusCode).toBe(404);
   });
 });

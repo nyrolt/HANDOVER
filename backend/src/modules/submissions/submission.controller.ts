@@ -529,6 +529,8 @@ export class SubmissionController {
       FROM public.assignment_submissions s
       JOIN public.sections sec ON sec.id = s.section_id
       WHERE s.id = ${submissionId}
+        AND s.institution_id = ${user.institutionId}
+        AND sec.institution_id = ${user.institutionId}
         AND s.deleted_at IS NULL
         AND sec.deleted_at IS NULL
       LIMIT 1
@@ -721,6 +723,8 @@ export class SubmissionController {
         JOIN public.assignment_submissions s ON s.id = f.submission_id
         JOIN public.sections sec ON sec.id = s.section_id
         WHERE f.id = ${id}
+          AND s.institution_id = ${user.institutionId}
+          AND sec.institution_id = ${user.institutionId}
           AND s.deleted_at IS NULL
           AND sec.deleted_at IS NULL
         LIMIT 1
