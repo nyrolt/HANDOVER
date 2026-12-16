@@ -1,9 +1,13 @@
 import { db } from "../academic/db";
 import {
   assertCan,
+  NotificationIdSchema,
   PaginationQuerySchema,
+  ReconciliationAlertIdSchema,
   RunReconciliationSchema,
+  SectionIdSchema,
   TriggerBulkVerificationSchema,
+  VerificationBatchIdSchema,
 } from "@handover/shared";
 import type { User } from "@handover/shared";
 import { ControllerRequest, ControllerResponse } from "../auth/auth.controller";
@@ -125,7 +129,18 @@ export class VerificationController {
 
       assertCan(user, "verify:submission", "verification", { institutionId: user.institutionId });
 
-      const { batchId } = (req.query || {}) as { batchId?: string };
+      const rawBatchId = (req.query as Record<string, unknown> | undefined)?.["batchId"];
+      let batchId: string | undefined;
+      if (rawBatchId !== undefined && rawBatchId !== "") {
+        const parsedBatchId = VerificationBatchIdSchema.safeParse(rawBatchId);
+        if (!parsedBatchId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedBatchId.error.issues[0]?.message || "Invalid batch ID format",
+          });
+        }
+        batchId = parsedBatchId.data;
+      }
       const progress = await VerificationQueueService.getBatchProgress(batchId, {
         institutionId: user.institutionId,
         teacherId: user.role === "admin" ? undefined : user.id,
@@ -193,10 +208,18 @@ export class VerificationController {
           error: parsedPage.error.issues[0]?.message || "Invalid pagination parameters",
         });
       }
-      const sectionId =
-        typeof rawQuery["sectionId"] === "string" && rawQuery["sectionId"].trim().length > 0
-          ? rawQuery["sectionId"].trim()
-          : undefined;
+      const rawSectionId = rawQuery["sectionId"];
+      let sectionId: string | undefined;
+      if (rawSectionId !== undefined && rawSectionId !== "") {
+        const parsedSectionId = SectionIdSchema.safeParse(rawSectionId);
+        if (!parsedSectionId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+          });
+        }
+        sectionId = parsedSectionId.data;
+      }
 
       if (sectionId) {
         await db.assertSectionAccess(sectionId, user);
@@ -235,7 +258,14 @@ export class VerificationController {
       }
 
       assertCan(user, "reconcile:marks", "marks", { institutionId: user.institutionId });
-      const { id } = req.params as { id: string };
+      const parsedId = ReconciliationAlertIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid reconciliation alert ID format",
+        });
+      }
+      const id = parsedId.data;
       const ok = await MarksReconciliationService.resolveAlert(id, {
         institutionId: user.institutionId,
         actorId: user.id,
@@ -305,7 +335,14 @@ export class VerificationController {
       }
 
       assertCan(user, "update:notification", "notification", { institutionId: user.institutionId });
-      const { id } = req.params as { id: string };
+      const parsedId = NotificationIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid notification ID format",
+        });
+      }
+      const id = parsedId.data;
       const ok = await NotificationService.markAsRead(id, user.id, user.institutionId);
       if (!ok) {
         return res.status(404).json({ success: false, error: "Notification not found" });
