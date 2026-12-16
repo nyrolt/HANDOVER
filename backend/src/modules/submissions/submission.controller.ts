@@ -9,6 +9,10 @@ import {
   ConvertFileStandaloneSchema,
   PreflightScanSchema,
   ReviewSubmissionSchema,
+  SectionIdSchema,
+  StudentIdSchema,
+  SubmissionFileIdSchema,
+  SubmissionIdSchema,
   SubmissionsQuerySchema,
   SubmitAssignmentSchema,
 } from "@handover/shared";
@@ -319,10 +323,27 @@ export class SubmissionController {
         });
       }
       const { limit, offset, assignmentId, sectionId, status } = parsedQuery.data;
-      const requestedStudentId =
-        typeof rawQuery["studentId"] === "string" && rawQuery["studentId"].trim().length > 0
-          ? rawQuery["studentId"].trim()
-          : undefined;
+      if (sectionId) {
+        const parsedSectionId = SectionIdSchema.safeParse(sectionId);
+        if (!parsedSectionId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+          });
+        }
+      }
+      const rawStudentId = rawQuery["studentId"];
+      let requestedStudentId: string | undefined;
+      if (rawStudentId !== undefined && rawStudentId !== "") {
+        const parsedStudentId = StudentIdSchema.safeParse(rawStudentId);
+        if (!parsedStudentId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedStudentId.error.issues[0]?.message || "Invalid student ID format",
+          });
+        }
+        requestedStudentId = parsedStudentId.data;
+      }
 
       let studentIdFilter = requestedStudentId;
       if (user.role === "student") {
@@ -571,10 +592,14 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const { id } = req.params as { id: string };
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Submission ID required" });
+      const parsedId = SubmissionIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission ID format",
+        });
       }
+      const id = parsedId.data;
 
       const submission = await this.loadAuthorizedSubmission(id, user);
 
@@ -711,7 +736,14 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
-      const { id } = req.params as { id: string };
+      const parsedId = SubmissionFileIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission file ID format",
+        });
+      }
+      const id = parsedId.data;
       const rows = await sql`
         SELECT
           f.*,
@@ -884,7 +916,14 @@ export class SubmissionController {
 
       assertCan(user, "review:submission", "submission", { institutionId: user.institutionId });
 
-      const { id } = req.params as { id: string };
+      const parsedId = SubmissionIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission ID format",
+        });
+      }
+      const id = parsedId.data;
       const parsedReview = ReviewSubmissionSchema.safeParse(req.body || {});
       if (!parsedReview.success) {
         return res.status(400).json({
@@ -1221,10 +1260,14 @@ export class SubmissionController {
       }
       assertCan(user, "verify:submission", "verification", { institutionId: user.institutionId });
 
-      const { id } = req.params as { id: string };
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Submission ID required" });
+      const parsedId = SubmissionIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission ID format",
+        });
       }
+      const id = parsedId.data;
 
       const submission = await this.loadAuthorizedSubmission(id, user);
       if (!submission.storage_path) {
