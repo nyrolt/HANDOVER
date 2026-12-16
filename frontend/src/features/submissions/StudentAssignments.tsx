@@ -7,11 +7,15 @@ import {
   Clock,
   AlertTriangle,
   FileText,
-  ShieldCheck,
+  XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { academicApi, subscribeData } from "@/services/academicApi";
-import { submissionsApi, SubmissionDetailsResponse } from "@/services/submissionsApi";
+import {
+  submissionsApi,
+  SubmissionDetailsResponse,
+  getStudentReviewOutcome,
+} from "@/services/submissionsApi";
 import { StudentSubmissionModal } from "@/features/submissions/StudentSubmissionModal";
 import type { Student, Assignment, Section } from "@/types";
 
@@ -84,7 +88,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
               Course Assignments & Submissions
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Coursework, practical tasks, deadlines, and automated verification status for{" "}
+              Coursework, practical tasks, deadlines, and submission status for{" "}
               <span className="font-medium text-slate-700">
                 {section?.sectionName || "your section"}
               </span>
@@ -135,6 +139,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
           assignments.map((assignment) => {
             const isClosed = assignment.status === "Closed";
             const submission = getSubmissionForAssignment(assignment.id);
+            const reviewOutcome = submission ? getStudentReviewOutcome(submission) : null;
 
             return (
               <div
@@ -149,26 +154,28 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                       </span>
 
                       {/* Master status badge */}
-                      {submission ? (
+                      {submission && reviewOutcome ? (
                         <span
                           className={`font-mono text-[10px] font-semibold px-2 py-0.5 rounded border flex items-center gap-1 ${
-                            submission.status === "Verified"
+                            reviewOutcome.key === "accepted"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : submission.status === "Needs Teacher Review"
+                              : reviewOutcome.key === "resubmission"
                                 ? "bg-amber-50 text-amber-700 border-amber-200"
-                                : submission.status === "Rejected"
+                                : reviewOutcome.key === "rejected"
                                   ? "bg-rose-50 text-rose-700 border-rose-200"
                                   : "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
                           }`}
                         >
-                          {submission.status === "Verified" ? (
+                          {reviewOutcome.key === "accepted" ? (
                             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          ) : submission.status === "Needs Teacher Review" ? (
+                          ) : reviewOutcome.key === "rejected" ? (
+                            <XCircle className="w-3 h-3 text-rose-600" />
+                          ) : reviewOutcome.key === "resubmission" ? (
                             <AlertTriangle className="w-3 h-3 text-amber-600" />
                           ) : (
-                            <Clock className="w-3 h-3 text-[#0B192C] animate-pulse" />
+                            <Clock className="w-3 h-3 text-[#0B192C]" />
                           )}
-                          {submission.status} (v
+                          {reviewOutcome.label} (v
                           {submission.submission_version || submission.submissionVersion || 1})
                         </span>
                       ) : (
@@ -215,11 +222,6 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                             {submission.original_filename || submission.originalFilename}
                           </span>
                         </span>
-                        {submission.verification_score !== undefined && (
-                          <span className="font-mono text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            Score: {submission.verification_score}%
-                          </span>
-                        )}
                       </>
                     ) : (
                       <span>Accepted: PDF, DOCX, TXT, PNG, JPG (Max 25 MB)</span>
@@ -239,11 +241,18 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                             : "bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70 text-xs"
                       }
                     >
-                      {submission ? (
-                        <>
-                          <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
-                          View Submission & Report
-                        </>
+                      {submission && reviewOutcome ? (
+                        reviewOutcome.canResubmit ? (
+                          <>
+                            <Upload className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
+                            Resubmit File
+                          </>
+                        ) : (
+                          <>
+                            <FileText className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
+                            View Submission Status
+                          </>
+                        )
                       ) : isClosed ? (
                         <>
                           <Clock className="w-3.5 h-3.5 mr-1.5" />

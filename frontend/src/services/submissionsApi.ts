@@ -45,8 +45,10 @@ export interface SubmissionDetailsResponse extends Partial<AssignmentSubmission>
   original_filename?: string;
   fileSize?: number;
   file_size?: number;
+  teacher_review_status?: string;
   teacherReviewNotes?: string;
   teacher_review_notes?: string;
+  graded_marks?: number | null;
   createdAt?: string;
   created_at?: string;
   files?: Array<{
@@ -72,6 +74,53 @@ export interface SubmissionDetailsResponse extends Partial<AssignmentSubmission>
   verification_notes?: string;
 }
 
+export interface StudentReviewOutcome {
+  key: "accepted" | "rejected" | "resubmission" | "pending";
+  label: "Accepted" | "Rejected" | "Resubmission Required" | "Pending Review";
+  description: string;
+  canResubmit: boolean;
+}
+
+export function getStudentReviewOutcome(
+  submission: SubmissionDetailsResponse,
+): StudentReviewOutcome {
+  const reviewStatus = submission.teacher_review_status || submission.teacherReviewStatus || "";
+  const status = submission.status || "";
+
+  if (reviewStatus === "Approved") {
+    return {
+      key: "accepted",
+      label: "Accepted",
+      description: "Your submission has been accepted by your instructor.",
+      canResubmit: false,
+    };
+  }
+  if (reviewStatus === "Rejected" || status === "Rejected") {
+    return {
+      key: "rejected",
+      label: "Rejected",
+      description:
+        "Your submission was rejected by your instructor. Please review any feedback below and upload a new file.",
+      canResubmit: true,
+    };
+  }
+  if (reviewStatus === "Resubmission Requested" || status === "Resubmission Required") {
+    return {
+      key: "resubmission",
+      label: "Resubmission Required",
+      description:
+        "Your instructor has requested a resubmission. Please review any feedback below and upload an updated file.",
+      canResubmit: true,
+    };
+  }
+  return {
+    key: "pending",
+    label: "Pending Review",
+    description: "Your file has been submitted and is waiting for your instructor's review.",
+    canResubmit: false,
+  };
+}
+
 export interface QueueProgressResponse {
   batchId: string;
   total: number;
@@ -91,15 +140,6 @@ export interface ReconciliationResponse {
   totalWithMarks: number;
   totalMissingMarks: number;
   alerts: MarksReconciliationAlert[];
-}
-
-export interface ConversionResponse {
-  originalFilename: string;
-  convertedFilename: string;
-  fileMimeType: string;
-  fileSize: number;
-  convertedBase64: string;
-  extractedText: string;
 }
 
 export interface PreflightScanResult {
@@ -171,17 +211,6 @@ export const submissionsApi = {
    */
   async getSubmissionDetails(id: string): Promise<ApiResponse<SubmissionDetailsResponse>> {
     return api.get(`/api/submissions/${id}`);
-  },
-
-  /**
-   * Standalone file format converter
-   */
-  async convertFile(payload: {
-    filename: string;
-    fileBase64: string;
-    targetFormat?: "pdf" | "png" | "jpg";
-  }): Promise<ApiResponse<ConversionResponse>> {
-    return api.post("/api/submissions/convert", payload);
   },
 
   /**

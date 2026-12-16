@@ -124,4 +124,141 @@ describe("PreflightScanControl & StudentSubmissionModal", () => {
       submitSpy.mockRestore();
     }
   });
+
+  it("removes File Converter Tool and automated verification/forensics details from StudentSubmissionModal", () => {
+    render(
+      <StudentSubmissionModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onSubmissionSuccess={vi.fn()}
+        assignment={{
+          id: "asg-1",
+          institutionId: "inst-college-1",
+          sectionId: "sec-1",
+          title: "Practical 15",
+          subject: "CLOUD WAF",
+          description: "Upload practical report",
+          deadline: "2026-12-18",
+          status: "Active",
+          createdBy: "teacher-1",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }}
+        student={{
+          id: "stu-1",
+          institutionId: "inst-college-1",
+          sectionId: "sec-1",
+          rollNumber: "240301120115",
+          name: "Test Student",
+          email: "student@example.edu",
+          userId: "user-stu-1",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }}
+        existingSubmission={{
+          id: "sub-1",
+          assignment_id: "asg-1",
+          status: "Needs Teacher Review",
+          teacher_review_status: "Pending",
+          submission_version: 2,
+          original_filename: "practical15.docx",
+          verification_score: 86,
+          verification_checks: [
+            {
+              name: "Deep Forensics & Edit Prediction (Teacher Scan Engine)",
+              passed: false,
+              score: 30,
+              details: "Document has been edited",
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(/File Converter Tool/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Smart Academic Document Converter/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Automatically convert/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Verification Score/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Automated Verification Pipeline Checks/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Deep Forensics/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Pending Review/i)).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      teacherReviewStatus: "Approved",
+      status: "Verified" as const,
+      expectedLabel: "Accepted",
+      notes: "Well documented report.",
+      showResubmit: false,
+    },
+    {
+      teacherReviewStatus: "Rejected",
+      status: "Rejected" as const,
+      expectedLabel: "Rejected",
+      notes: "Wrong experiment uploaded.",
+      showResubmit: true,
+    },
+    {
+      teacherReviewStatus: "Resubmission Requested",
+      status: "Resubmission Required" as const,
+      expectedLabel: "Resubmission Required",
+      notes: "Please attach missing output screenshots.",
+      showResubmit: true,
+    },
+  ])(
+    "shows clear $teacherReviewStatus decision and instructor notes to the student",
+    ({ teacherReviewStatus, status, expectedLabel, notes, showResubmit }) => {
+      render(
+        <StudentSubmissionModal
+          isOpen={true}
+          onClose={vi.fn()}
+          onSubmissionSuccess={vi.fn()}
+          assignment={{
+            id: "asg-1",
+            institutionId: "inst-college-1",
+            sectionId: "sec-1",
+            title: "Practical 15",
+            subject: "CLOUD WAF",
+            description: "Upload practical report",
+            deadline: "2026-12-18",
+            status: "Active",
+            createdBy: "teacher-1",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          }}
+          student={{
+            id: "stu-1",
+            institutionId: "inst-college-1",
+            sectionId: "sec-1",
+            rollNumber: "240301120115",
+            name: "Test Student",
+            email: "student@example.edu",
+            userId: "user-stu-1",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          }}
+          existingSubmission={{
+            id: "sub-1",
+            assignment_id: "asg-1",
+            status,
+            teacher_review_status: teacherReviewStatus,
+            teacher_review_notes: notes,
+            submission_version: 1,
+            original_filename: "practical15.docx",
+          }}
+        />,
+      );
+
+      expect(screen.getByText(expectedLabel)).toBeInTheDocument();
+      expect(screen.getByText(new RegExp(notes, "i"))).toBeInTheDocument();
+      if (showResubmit) {
+        expect(screen.getByRole("button", { name: /Upload Resubmission/i })).toBeInTheDocument();
+      } else {
+        expect(
+          screen.queryByRole("button", { name: /Upload Resubmission/i }),
+        ).not.toBeInTheDocument();
+      }
+    },
+  );
 });
