@@ -154,10 +154,11 @@ if (mode === "build") {
     );
     process.exit(0);
   }
+  const host = (process.env["TEACHER_SCAN_HOST"] || "").trim() || "127.0.0.1";
   const pyExe = resolveForensicsPython();
   const scriptPath = path.join(rootDir, "forensics", "app.py");
-  console.log(`[handover] Starting Forensics engine via ${pyExe}`);
-  runChild(pyExe, [scriptPath], { ...process.env });
+  console.log(`[handover] Starting Forensics engine via ${pyExe} on ${host}`);
+  runChild(pyExe, [scriptPath], { ...process.env, TEACHER_SCAN_HOST: host });
 } else if (mode === "forensics-host") {
   loadRootEnvIfPresent();
   if (!hasLocalForensicsKey()) {
@@ -177,22 +178,24 @@ if (mode === "build") {
     );
     process.exit(1);
   }
+  const host = (process.env["TEACHER_SCAN_HOST"] || "").trim() || "127.0.0.1";
   const port = process.env["TEACHER_SCAN_PORT"] || "8000";
   const pyExe = resolveForensicsPython();
   const scriptPath = path.join(rootDir, "forensics", "app.py");
   console.log("=================================================================");
   console.log(`[handover] Hosting PRIVATE Forensics API (production hardened)`);
-  console.log(`           Listen URL : http://127.0.0.1:${port}`);
+  console.log(`           Listen URL : http://${host}:${port}`);
   console.log(`           Auth       : X-Teacher-Scan-Token required on /api/inspect`);
   console.log(`           Docs / UI  : Disabled (404 on /, /docs, /redoc, /openapi.json)`);
   console.log(
-    `           Expose via : HTTPS reverse proxy or cloudflared tunnel --url http://127.0.0.1:${port}`,
+    `           Expose via : HTTPS reverse proxy or cloudflared tunnel --url http://${host}:${port}`,
   );
   console.log("=================================================================");
   runChild(pyExe, [scriptPath], {
     ...process.env,
     NODE_ENV: "production",
     TEACHER_SCAN_ENV: "production",
+    TEACHER_SCAN_HOST: host,
     TEACHER_SCAN_PORT: port,
   });
 } else {
