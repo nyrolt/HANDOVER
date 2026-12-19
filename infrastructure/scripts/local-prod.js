@@ -103,6 +103,42 @@ function hasLocalForensicsKey() {
   return fs.existsSync(path.join(rootDir, "forensics.key"));
 }
 
+const FORENSICS_ENV_ALLOWLIST = [
+  "PATH",
+  "SYSTEMROOT",
+  "WINDIR",
+  "TEMP",
+  "TMP",
+  "LANG",
+  "FORENSICS_DECRYPTION_KEY",
+  "TEACHER_SCAN_INTERNAL_TOKEN",
+  "TEACHER_SCAN_HOST",
+  "TEACHER_SCAN_PORT",
+  "TEACHER_SCAN_ENV",
+  "NODE_ENV",
+];
+
+function buildForensicsChildEnv(overrides = {}) {
+  const env = {
+    PYTHONNOUSERSITE: "1",
+    PYTHONUTF8: "1",
+    PYTHONIOENCODING: "utf-8",
+  };
+  const lookup = new Map();
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v !== undefined) {
+      lookup.set(k.toUpperCase(), v);
+    }
+  }
+  for (const key of FORENSICS_ENV_ALLOWLIST) {
+    const val = lookup.get(key);
+    if (val !== undefined) {
+      env[key] = val;
+    }
+  }
+  return { ...env, ...overrides };
+}
+
 function resolveForensicsPython() {
   const winPy = path.join(rootDir, "forensics", ".venv", "Scripts", "python.exe");
   const unixPy = path.join(rootDir, "forensics", ".venv", "bin", "python");
@@ -158,7 +194,7 @@ if (mode === "build") {
   const pyExe = resolveForensicsPython();
   const scriptPath = path.join(rootDir, "forensics", "app.py");
   console.log(`[handover] Starting Forensics engine via ${pyExe} on ${host}`);
-  runChild(pyExe, [scriptPath], { ...process.env, TEACHER_SCAN_HOST: host });
+  runChild(pyExe, [scriptPath], buildForensicsChildEnv({ TEACHER_SCAN_HOST: host }));
 } else if (mode === "forensics-host") {
   loadRootEnvIfPresent();
   if (!hasLocalForensicsKey()) {
@@ -191,13 +227,16 @@ if (mode === "build") {
     `           Expose via : HTTPS reverse proxy or cloudflared tunnel --url http://${host}:${port}`,
   );
   console.log("=================================================================");
-  runChild(pyExe, [scriptPath], {
-    ...process.env,
-    NODE_ENV: "production",
-    TEACHER_SCAN_ENV: "production",
-    TEACHER_SCAN_HOST: host,
-    TEACHER_SCAN_PORT: port,
-  });
+  runChild(
+    pyExe,
+    [scriptPath],
+    buildForensicsChildEnv({
+      NODE_ENV: "production",
+      TEACHER_SCAN_ENV: "production",
+      TEACHER_SCAN_HOST: host,
+      TEACHER_SCAN_PORT: port,
+    }),
+  );
 } else {
   console.error(
     `Unknown mode "${mode}". Use: build | frontend | server | forensics | forensics-host`,

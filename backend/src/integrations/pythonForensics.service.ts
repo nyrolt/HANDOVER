@@ -296,6 +296,42 @@ export class PythonForensicsService {
     }
   }
 
+  private static readonly FORENSICS_ENV_ALLOWLIST = [
+    "PATH",
+    "SYSTEMROOT",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "LANG",
+    "FORENSICS_DECRYPTION_KEY",
+    "TEACHER_SCAN_INTERNAL_TOKEN",
+    "TEACHER_SCAN_HOST",
+    "TEACHER_SCAN_PORT",
+    "TEACHER_SCAN_ENV",
+    "NODE_ENV",
+  ] as const;
+
+  private static buildChildEnv(): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = {
+      PYTHONNOUSERSITE: "1",
+      PYTHONUTF8: "1",
+      PYTHONIOENCODING: "utf-8",
+    };
+    const lookup = new Map<string, string>();
+    for (const [k, v] of Object.entries(process.env)) {
+      if (v !== undefined) {
+        lookup.set(k.toUpperCase(), v);
+      }
+    }
+    for (const key of this.FORENSICS_ENV_ALLOWLIST) {
+      const val = lookup.get(key);
+      if (val !== undefined) {
+        env[key] = val;
+      }
+    }
+    return env;
+  }
+
   private static runCliInspect(filePath: string, filename: string): Promise<PythonForensicsResult> {
     return new Promise((resolve) => {
       const script = this.getAppScriptPath();
@@ -308,7 +344,11 @@ export class PythonForensicsService {
       execFile(
         pythonExe,
         [script, filePath],
-        { maxBuffer: 10 * 1024 * 1024, timeout: this.getInspectTimeoutMs() },
+        {
+          maxBuffer: 10 * 1024 * 1024,
+          timeout: this.getInspectTimeoutMs(),
+          env: this.buildChildEnv(),
+        },
         (error, stdout, stderr) => {
           if (error) {
             logger.error("PythonForensicsService CLI execution failed", error, {
