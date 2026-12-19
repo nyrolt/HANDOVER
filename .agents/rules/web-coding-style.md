@@ -1,14 +1,7 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: glob
+globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
+description: "Web frontend HTML, CSS, accessibility, and styling conventions."
 ---
 > This file extends [common/coding-style.md](common-coding-style.md) with web-specific frontend content.
 

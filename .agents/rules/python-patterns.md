@@ -1,7 +1,7 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: glob
+globs: "**/*.py"
+description: "Idiomatic Python design patterns, dataclasses, context managers, and error handling."
 ---
 # Python Patterns
 

@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Read when writing or refactoring code for immutability, KISS/DRY/YAGNI, file size limits, error handling, input validation, and naming conventions."
+---
 # Coding Style
 
 ## Immutability (CRITICAL)

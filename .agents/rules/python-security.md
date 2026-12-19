@@ -1,7 +1,7 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: glob
+globs: "**/*.py"
+description: "Python security guidelines for safe parsing, subprocesses, secrets, and dependency hygiene."
 ---
 # Python Security
 

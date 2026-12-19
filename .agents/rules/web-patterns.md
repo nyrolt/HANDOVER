@@ -1,14 +1,7 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: glob
+globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
+description: "Web frontend architecture, responsive layout, forms, and UI state patterns."
 ---
 > This file extends [common/patterns.md](common-patterns.md) with web-specific patterns.
 

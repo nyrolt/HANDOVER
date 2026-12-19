@@ -1,14 +1,7 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: glob
+globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
+description: "Web UI visual design quality, layout consistency, typography, and responsive standards."
 ---
 > This file extends [common/patterns.md](common-patterns.md) with web-specific design-quality guidance.
 

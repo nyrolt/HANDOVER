@@ -1,9 +1,7 @@
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.js"
-  - "**/*.jsx"
+trigger: glob
+globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx"
+description: "TypeScript and JavaScript coding style, typing, immutability, and error-handling conventions."
 ---
 # TypeScript/JavaScript Coding Style
 

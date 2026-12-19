@@ -1,7 +1,7 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: glob
+globs: "**/*.py"
+description: "Python pytest testing conventions, fixtures, mocking, and coverage standards."
 ---
 # Python Testing
 

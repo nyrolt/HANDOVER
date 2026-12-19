@@ -1,9 +1,7 @@
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.js"
-  - "**/*.jsx"
+trigger: glob
+globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx"
+description: "TypeScript and JavaScript API, validation, and architectural design patterns."
 ---
 # TypeScript/JavaScript Patterns
 

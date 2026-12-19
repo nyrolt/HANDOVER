@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Read when designing new modules, API responses, repository abstractions, or architectural patterns."
+---
 # Common Patterns
 
 ## Skeleton Projects

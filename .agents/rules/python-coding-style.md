@@ -1,7 +1,7 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: glob
+globs: "**/*.py"
+description: "Python PEP 8 coding style, type hints, formatting, and immutability conventions."
 ---
 # Python Coding Style
 

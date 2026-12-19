@@ -1,14 +1,7 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: glob
+globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
+description: "Web frontend security guidelines for CSP, XSS, CORS, and safe DOM/storage usage."
 ---
 > This file extends [common/security.md](common-security.md) with web-specific security content.
 

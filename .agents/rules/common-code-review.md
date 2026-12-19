@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Read when reviewing code changes, pull requests, or auditing diffs for quality, security, and maintainability."
+---
 # Code Review Standards
 
 ## Purpose

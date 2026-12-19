@@ -1,11 +1,7 @@
 ---
-paths:
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/components/**/*.ts"
-  - "**/components/**/*.js"
-  - "**/hooks/**/*.ts"
-  - "**/hooks/**/*.js"
+trigger: glob
+globs: "**/*.tsx, **/*.jsx, **/components/**/*.ts, **/components/**/*.js, **/hooks/**/*.ts, **/hooks/**/*.js"
+description: "React component structure, props typing, JSX conventions, and state style rules."
 ---
 # React Coding Style
 

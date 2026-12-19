@@ -1,14 +1,7 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: glob
+globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
+description: "Web frontend performance, Core Web Vitals, asset loading, and bundle optimization."
 ---
 > This file extends [common/performance.md](common-performance.md) with web-specific performance content.
 

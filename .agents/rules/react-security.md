@@ -1,10 +1,7 @@
 ---
-paths:
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/components/**/*.ts"
-  - "**/app/**/*.ts"
-  - "**/pages/**/*.ts"
+trigger: glob
+globs: "**/*.tsx, **/*.jsx, **/components/**/*.ts, **/app/**/*.ts, **/pages/**/*.ts"
+description: "React security guidelines for XSS prevention, safe rendering, and client-side data handling."
 ---
 # React Security
 

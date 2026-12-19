@@ -1,8 +1,7 @@
 ---
-paths:
-  - "**/app/**/*.py"
-  - "**/fastapi/**/*.py"
-  - "**/*_api.py"
+trigger: glob
+globs: "forensics/**"
+description: "FastAPI async endpoints, Pydantic schemas, dependency injection, and security guidelines for forensics."
 ---
 # FastAPI Rules
 

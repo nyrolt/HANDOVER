@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Read when planning or executing a multi-step feature development pipeline from research and TDD to review."
+---
 # Development Workflow
 
 > This file extends [common/git-workflow.md](common-git-workflow.md) with the full feature development process that happens before git operations.

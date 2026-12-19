@@ -1,9 +1,7 @@
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.js"
-  - "**/*.jsx"
+trigger: glob
+globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx"
+description: "TypeScript and JavaScript testing conventions for Vitest, unit, integration, and E2E tests."
 ---
 # TypeScript/JavaScript Testing
 

@@ -1,11 +1,7 @@
 ---
-paths:
-  - "**/*.test.tsx"
-  - "**/*.test.jsx"
-  - "**/*.spec.tsx"
-  - "**/*.spec.jsx"
-  - "**/__tests__/**/*.ts"
-  - "**/__tests__/**/*.tsx"
+trigger: glob
+globs: "**/*.test.tsx, **/*.test.jsx, **/*.spec.tsx, **/*.spec.jsx, **/__tests__/**/*.ts, **/__tests__/**/*.tsx"
+description: "React component testing conventions using Testing Library, accessibility queries, and async assertions."
 ---
 # React Testing
 

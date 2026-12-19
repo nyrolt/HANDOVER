@@ -1,11 +1,7 @@
 ---
-paths:
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/components/**/*.ts"
-  - "**/components/**/*.js"
-  - "**/app/**/*.tsx"
-  - "**/pages/**/*.tsx"
+trigger: glob
+globs: "**/*.tsx, **/*.jsx, **/components/**/*.ts, **/components/**/*.js, **/app/**/*.tsx, **/pages/**/*.tsx"
+description: "React component composition, state management, rendering, and architecture patterns."
 ---
 # React Patterns
 
