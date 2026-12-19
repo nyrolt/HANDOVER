@@ -4,7 +4,6 @@ import { sql } from "../../src/config/database";
 import { PersistentRateLimiter } from "../../src/modules/security/persistentRateLimiter";
 import { AuditLogService } from "../../src/modules/security/auditLog.service";
 import { provisionFacultySchema } from "../../src/modules/admin/admin.service";
-import { MarketplaceService } from "../../src/modules/marketplace/marketplace.service";
 import type { User } from "@handover/shared";
 
 const instId = "inst-college-1";
@@ -107,24 +106,6 @@ describe("Security Hardening: RLS, Persistent Rate Limiting, Audit Logs, Uploads
     await expect(
       AuditLogService.listForInstitution(studentUser, { action: testAuditAction }),
     ).rejects.toThrow();
-  });
-
-  it("rejects SVG/HTML payloads disguised as marketplace product photos", async () => {
-    const svgBase64 = Buffer.from(
-      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
-    ).toString("base64");
-    await expect(
-      MarketplaceService.createListing(studentUser, {
-        listingType: "FOR_SALE",
-        title: "Arduino Uno Kit",
-        description: "Complete sensor kit for lab project",
-        priceCents: 50000,
-        category: "hardware",
-        condition: "good",
-        imageBase64: svgBase64,
-        imageFilename: "evil.svg",
-      }),
-    ).rejects.toThrow("Only valid PNG or JPEG images are allowed");
   });
 
   it("enforces password complexity for faculty provisioning", () => {

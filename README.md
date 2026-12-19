@@ -26,8 +26,8 @@ A clean, modular SaaS platform for college faculty and students to replace fragm
   - Automatic DOCX/TXT/Image conversion to PDF during submission.
 - **Academic Standing (Read-Only)**:
   - Private continuous marks breakdown (strictly scoped by `studentId` to prevent cross-student data leakage).
-- **Group Projects, Marketplace & Announcements**:
-  - Propose collaborative teams, view faculty circulars, and use the student-only **Peer Marketplace** (buy/rent/wanted listings with image uploads, hidden from faculty).
+- **Group Projects & Announcements**:
+  - Propose collaborative teams and view faculty circulars.
 
 ### 3. Institution Admin Console & Security Architecture
 
@@ -48,7 +48,7 @@ handover/
 │   └── src/
 │       ├── routes/             # TanStack file-based routes (/, /auth, /dashboard, /admin, /scanner)
 │       ├── components/         # Shared UI primitives (ui/), layout/, and common/
-│       ├── features/           # Domain slices (auth, dashboard, roster, marks, submissions, projects, announcements, marketplace, scanner, profile)
+│       ├── features/           # Domain slices (auth, dashboard, roster, marks, submissions, projects, announcements, scanner, profile)
 │       ├── services/           # API client, auth, academicApi, submissionsApi, browser CSV export
 │       ├── styles/             # styles.css & executive-theme.css
 │       └── types/              # Re-exports @handover/shared
@@ -56,7 +56,7 @@ handover/
 │   ├── src/
 │   │   ├── config/             # env.ts, paths.ts, database.ts, logger.ts
 │   │   ├── middleware/         # firewall, csrf, auth, errorHandler
-│   │   ├── modules/            # auth, admin, academic, submissions, marketplace, scanner, security
+│   │   ├── modules/            # auth, admin, academic, submissions, scanner, security
 │   │   ├── queues/             # verification.queue.ts
 │   │   ├── jobs/               # reconciliation.job.ts
 │   │   ├── integrations/       # fileStorage, fileConverter, pythonForensics

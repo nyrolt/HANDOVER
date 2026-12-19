@@ -13,7 +13,6 @@ import {
   VerificationBatchIdSchema,
   ReconciliationAlertIdSchema,
   NotificationIdSchema,
-  MarketplaceListingIdSchema,
   ScannerSubjectIdSchema,
 } from "@handover/shared";
 
@@ -40,15 +39,12 @@ describe("ResourceIdSchema & prefixedIdSchema", () => {
     expect(ReconciliationAlertIdSchema.safeParse("alert-grade-1").success).toBe(true);
     expect(NotificationIdSchema.safeParse(`notif_${sampleUuid}`).success).toBe(true);
     expect(NotificationIdSchema.safeParse("ntf_m3_abc123").success).toBe(true);
-    expect(MarketplaceListingIdSchema.safeParse(`mkt_${sampleUuid}`).success).toBe(true);
-    expect(MarketplaceListingIdSchema.safeParse("mkt_1").success).toBe(true);
     expect(ScannerSubjectIdSchema.safeParse(`subj_${sampleUuid}`).success).toBe(true);
   });
 
   it("rejects wrong prefixes and missing separators", () => {
     expect(SectionIdSchema.safeParse(`stud_${sampleUuid}`).success).toBe(false);
     expect(SubmissionIdSchema.safeParse(`file_${sampleUuid}`).success).toBe(false);
-    expect(MarketplaceListingIdSchema.safeParse(`sub_${sampleUuid}`).success).toBe(false);
     expect(ScannerSubjectIdSchema.safeParse(`sec_${sampleUuid}`).success).toBe(false);
     expect(SectionIdSchema.safeParse(sampleUuid).success).toBe(false);
     expect(SectionIdSchema.safeParse("sec12345").success).toBe(false);

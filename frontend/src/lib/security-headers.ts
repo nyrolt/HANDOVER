@@ -184,7 +184,7 @@ export function resolveDevWsOrigins(request: Request, isDev: boolean): string[] 
  * - Scripts: strictly 'self' + per-request cryptographic nonce (no 'unsafe-inline' or 'unsafe-eval').
  * - Styles: 'self' + 'unsafe-inline' + Google Fonts stylesheet (required by Radix/Framer/Tailwind runtime styles & __root.tsx fonts).
  * - Fonts: 'self' + data: + Google Fonts static host.
- * - Images: 'self' + data: + blob: (+ configured API origins for authenticated marketplace listing images).
+ * - Images: 'self' + data: + blob: (+ configured API origins for authenticated media previews).
  * - Connections: 'self' + configured API origins (+ dev-only HMR WebSocket origins) + Supabase.
  * - Framing & Objects: frame-ancestors 'none', object-src 'none', base-uri 'self', form-action 'self'.
  */

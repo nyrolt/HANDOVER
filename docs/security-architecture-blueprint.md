@@ -18,7 +18,7 @@ flowchart LR
 ```
 
 ## 2. 5-Phase Defense-in-Depth Firewall
-- **Phase 1 (Edge & DDoS)**: NGINX `limit_req_zone` / `limit_conn_zone` + Slowloris timeouts + Express `requestTimeout = 30s` and route-specific JSON body limits (`1mb` default, `8mb` marketplace, `15mb` scanner, `35mb` submissions).
+- **Phase 1 (Edge & DDoS)**: NGINX `limit_req_zone` / `limit_conn_zone` + Slowloris timeouts + Express `requestTimeout = 30s` and route-specific JSON body limits (`1mb` default, `15mb` scanner, `35mb` submissions).
 - **Phase 2 (Network & IP Filtering)**: NGINX `geo $blocked_ip` + Express `FIREWALL_DENY_IPS` / `FIREWALL_ALLOW_IPS` (`server/middleware/firewall.ts`).
 - **Phase 3 (WAF)**: Detects OWASP Top 10 signatures (SQLi, XSS `<script>`, path traversal `../`, null bytes) in URLs/queries/headers and logs `DENIED` audit events.
 - **Phase 4 (Deep Request Inspection & Anomaly Detection)**: Blocks known vulnerability scanner User-Agents (`sqlmap`, `nikto`, `acunetix`, `nessus`, `masscan`) and prototype-pollution payloads (`__proto__`, `constructor`, `prototype`).

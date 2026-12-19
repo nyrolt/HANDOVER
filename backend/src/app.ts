@@ -159,7 +159,6 @@ app.use(
 app.use(preParseFirewall);
 
 const defaultJsonParser = express.json({ limit: "1mb" });
-const marketplaceJsonParser = express.json({ limit: "8mb" });
 const scannerJsonParser = express.json({ limit: "15mb" });
 const largeJsonParser = express.json({ limit: "35mb" });
 app.disable("x-powered-by");
@@ -174,9 +173,6 @@ app.use((req, res, next) => {
   }
   if (normalizedApiPath.startsWith("/api/scanner")) {
     return scannerJsonParser(req, res, next);
-  }
-  if (normalizedApiPath.startsWith("/api/student/marketplace")) {
-    return marketplaceJsonParser(req, res, next);
   }
   return defaultJsonParser(req, res, next);
 });

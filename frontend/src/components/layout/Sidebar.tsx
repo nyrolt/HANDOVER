@@ -12,7 +12,6 @@ import {
   UserCheck,
   GraduationCap,
   ShieldCheck,
-  ShoppingBag,
   ScanText,
   X,
 } from "lucide-react";
@@ -29,7 +28,7 @@ export type TeacherTab =
   | "announcements";
 
 export type StudentTab =
-  "overview" | "assignments" | "group" | "marks" | "announcements" | "marketplace" | "profile";
+  "overview" | "assignments" | "group" | "marks" | "announcements" | "profile";
 
 export type AdminTab = "faculty" | "audit-logs";
 
@@ -107,7 +106,6 @@ export function Sidebar({
       items: [
         { id: "group", label: "My project group", icon: Layers },
         { id: "announcements", label: "Announcements", icon: Bell },
-        { id: "marketplace", label: "Marketplace", icon: ShoppingBag },
         { id: "profile", label: "Profile", icon: UserCheck },
       ],
     },

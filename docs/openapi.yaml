@@ -31,8 +31,6 @@ tags:
     description: Bulk verification queue and marks reconciliation workflows
   - name: Notifications
     description: User-scoped academic and verification notifications
-  - name: Marketplace
-    description: Strictly student-only campus marketplace (hidden from teachers and admins)
   - name: Scanner
     description: Subject-isolated AES-256-GCM encrypted AI document scanner
 
@@ -1067,85 +1065,6 @@ paths:
           csrfHeader: []
       responses:
         "200": { description: All notifications marked read }
-
-  /api/student/marketplace:
-    get:
-      tags: [Marketplace]
-      summary: List institution student marketplace listings (paginated; teachers strictly forbidden)
-      x-roles: [student]
-      security:
-        - sessionCookie: []
-      responses:
-        "200": { description: Marketplace listings }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      tags: [Marketplace]
-      summary: Create a FOR_SALE, FOR_RENT, or WANTED marketplace listing
-      x-roles: [student]
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      responses:
-        "201": { description: Listing created }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/student/marketplace/{id}:
-    patch:
-      tags: [Marketplace]
-      summary: Update status/fields on seller's own marketplace listing
-      x-roles: [student]
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      responses:
-        "200": { description: Listing updated }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    delete:
-      tags: [Marketplace]
-      summary: Soft-delete seller's own marketplace listing
-      x-roles: [student]
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      responses:
-        "200": { description: Listing deleted }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/student/marketplace/{id}/inquire:
-    post:
-      tags: [Marketplace]
-      summary: Send a buyer inquiry on another student's active listing
-      x-roles: [student]
-      security:
-        - sessionCookie: []
-          csrfHeader: []
-      responses:
-        "201": { description: Inquiry recorded }
-        "400": { $ref: "#/components/responses/BadRequest" }
-
-  /api/student/marketplace/{id}/inquiries:
-    get:
-      tags: [Marketplace]
-      summary: List buyer inquiries for seller's own listing (paginated)
-      x-roles: [student]
-      security:
-        - sessionCookie: []
-      responses:
-        "200": { description: Listing inquiries }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/student/marketplace/{id}/image:
-    get:
-      tags: [Marketplace]
-      summary: Retrieve verified product photo for a student marketplace listing
-      x-roles: [student]
-      security:
-        - sessionCookie: []
-      responses:
-        "200": { description: Image binary stream }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/scanner/subjects:
     get:

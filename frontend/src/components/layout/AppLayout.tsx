@@ -67,11 +67,6 @@ const StudentAnnouncements = lazy(() =>
 const StudentProfile = lazy(() =>
   import("@/features/profile/StudentProfile").then((m) => ({ default: m.StudentProfile })),
 );
-const StudentMarketplace = lazy(() =>
-  import("@/features/marketplace/StudentMarketplace").then((m) => ({
-    default: m.StudentMarketplace,
-  })),
-);
 
 function WorkspaceFallback() {
   return (
@@ -177,8 +172,6 @@ export function AppLayout() {
         return "My Academic Marksheet";
       case "announcements":
         return "Teacher Notices & Bulletins";
-      case "marketplace":
-        return "Campus Student Marketplace";
       case "profile":
         return "Student Profile";
     }
@@ -323,7 +316,7 @@ export function AppLayout() {
 
                     {studentTab === "profile" && <StudentProfile student={studentProfile} />}
                   </>
-                ) : studentTab === "marketplace" ? null : (
+                ) : (
                   <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-600 space-y-2">
                     <p className="text-sm font-semibold text-slate-900">
                       Student Roster Link Pending
@@ -335,7 +328,6 @@ export function AppLayout() {
                     </p>
                   </div>
                 )}
-                {studentTab === "marketplace" && <StudentMarketplace currentUserId={user.id} />}
               </>
             )}
           </Suspense>

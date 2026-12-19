@@ -83,7 +83,6 @@ import { AddStudentModal } from "@/components/common/AddStudentModal";
 import { AdminPortal } from "@/features/admin/AdminPortal";
 import { SubjectDocumentScanner } from "@/features/scanner/SubjectDocumentScanner";
 import { StudentSubmissionModal } from "@/features/submissions/StudentSubmissionModal";
-import { StudentMarketplace } from "@/features/marketplace/StudentMarketplace";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 
@@ -170,21 +169,6 @@ describe("P2-4 WCAG 2.1 AA Accessibility Suite", () => {
 
     expect(screen.getByLabelText(/Subject Name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Scope \/ Notes/i)).toBeInTheDocument();
-  });
-
-  it("StudentMarketplace binds labels to all listing creation form controls", async () => {
-    render(<StudentMarketplace currentUserId="usr-s-1" />);
-
-    expect(screen.getByLabelText(/Search marketplace listings/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Post Listing/i }));
-
-    expect(screen.getByLabelText(/^Type$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Category$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Price \(INR\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Title$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Condition$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Description$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Product Photo/i)).toBeInTheDocument();
   });
 
   it("Header and Sidebar expose accessible navigation landmarks, aria-current, and Escape-dismissible notifications", async () => {

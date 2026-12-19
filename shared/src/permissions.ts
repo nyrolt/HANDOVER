@@ -32,11 +32,6 @@ export type PermissionAction =
   | "reconcile:marks"
   | "read:notification"
   | "update:notification"
-  | "read:marketplace"
-  | "create:marketplace"
-  | "update:marketplace"
-  | "delete:marketplace"
-  | "inquire:marketplace"
   | "manage:faculty"
   | "read:scanner"
   | "manage:scanner";
@@ -52,7 +47,6 @@ export type PermissionResource =
   | "submission"
   | "verification"
   | "notification"
-  | "marketplaceListing"
   | "faculty"
   | "scanner";
 
@@ -102,11 +96,7 @@ export function can(
   }
 
   // 2. Admin access is explicitly scoped to their own institution
-  //    (Marketplace remains strictly student-only at both route and service boundaries)
   if (role === "admin") {
-    if (resource === "marketplaceListing") {
-      return false;
-    }
     return Boolean(user.institutionId);
   }
 
@@ -201,18 +191,6 @@ export function can(
       case "read:scanner":
       case "manage:scanner":
         return true;
-
-      case "read:marketplace":
-      case "create:marketplace":
-      case "inquire:marketplace":
-        return resource === "marketplaceListing";
-
-      case "update:marketplace":
-      case "delete:marketplace":
-        return (
-          resource === "marketplaceListing" &&
-          Boolean(context?.targetUserId && context.targetUserId === user.id)
-        );
 
       case "verify:submission":
       case "review:submission":
