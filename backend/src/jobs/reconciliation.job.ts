@@ -75,7 +75,10 @@ export class MarksReconciliationService {
     const alerts: MarksReconciliationAlert[] = [];
 
     const subCondition = assignmentId ? sql`AND s.assignment_id = ${assignmentId}` : sql``;
-    const instCondition = institutionId ? sql`AND s.institution_id = ${institutionId}` : sql``;
+    const instCondition = institutionId
+      ? sql`AND s.institution_id = ${institutionId} AND sec.institution_id = ${institutionId}`
+      : sql``;
+    const alertInstCondition = institutionId ? sql`AND a.institution_id = ${institutionId}` : sql``;
 
     const verifiedSubs = await sql`
       SELECT
@@ -161,6 +164,8 @@ export class MarksReconciliationService {
         UPDATE public.marks_reconciliation_alerts a
         SET status = 'RESOLVED', resolved_at = NOW(), updated_at = NOW()
         WHERE a.status = 'ACTIVE'
+          AND a.section_id = ${sectionId}
+          ${alertInstCondition}
           AND (
             a.submission_id = ANY(${gradedSubIds}::text[])
             OR EXISTS (
@@ -200,15 +205,19 @@ export class MarksReconciliationService {
         FROM public.marks_reconciliation_alerts a
         LEFT JOIN public.students st ON st.id = a.student_id
         LEFT JOIN public.assignments asn ON asn.id = a.assignment_id
-        WHERE a.submission_id = ANY(${candidateSubIds}::text[])
-           OR (
-             a.status = 'ACTIVE'
-             AND EXISTS (
-               SELECT 1
-               FROM unnest(${candidateStudentIds}::text[], ${candidateAssignmentIds}::text[]) AS c(student_id, assignment_id)
-               WHERE a.student_id = c.student_id AND a.assignment_id = c.assignment_id
-             )
-           )
+        WHERE a.section_id = ${sectionId}
+          ${alertInstCondition}
+          AND (
+            a.submission_id = ANY(${candidateSubIds}::text[])
+            OR (
+              a.status = 'ACTIVE'
+              AND EXISTS (
+                SELECT 1
+                FROM unnest(${candidateStudentIds}::text[], ${candidateAssignmentIds}::text[]) AS c(student_id, assignment_id)
+                WHERE a.student_id = c.student_id AND a.assignment_id = c.assignment_id
+              )
+            )
+          )
       `;
 
       const existingBySubId = new Map<string, RawAlertRow>();
@@ -297,6 +306,8 @@ export class MarksReconciliationService {
             ${toUpdateSubIds}::text[]
           ) AS u(id, days_pending, submission_id)
           WHERE a.id = u.id
+            AND a.section_id = ${sectionId}
+            ${alertInstCondition}
         `;
       }
 
