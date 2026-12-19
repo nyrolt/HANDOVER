@@ -7,7 +7,7 @@ import { logger } from "./config/logger";
 import { runWithRequestContext, sanitizeInboundRequestId } from "./config/requestContext";
 import { apiRoutes } from "./routes/index";
 import { errorHandler } from "./middleware/error.middleware";
-import { preParseFirewall } from "./middleware/firewall.middleware";
+import { assertAllowedEgressUrl, preParseFirewall } from "./middleware/firewall.middleware";
 import { stage4AppFirewall } from "./middleware/stage4-app-firewall";
 
 export interface ReadinessResult {
@@ -20,10 +20,22 @@ export interface ReadinessResult {
   timestamp: string;
 }
 
+const READINESS_CACHE_TTL_MS = 3000;
+let cachedReadiness: { result: ReadinessResult; expiresAt: number } | null = null;
+
+function isLoopbackHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "[::1]";
+}
+
 export async function checkReadiness(deps?: {
   pingDb?: () => Promise<void>;
   pingForensics?: () => Promise<boolean>;
 }): Promise<ReadinessResult> {
+  if (!deps && cachedReadiness && Date.now() < cachedReadiness.expiresAt) {
+    return cachedReadiness.result;
+  }
+
   const pingDb =
     deps?.pingDb ??
     (async () => {
@@ -43,8 +55,22 @@ export async function checkReadiness(deps?: {
         "",
       );
       try {
+        const parsed = new URL(baseUrl);
+        const allowInsecureRemote =
+          process.env["NODE_ENV"] !== "production" &&
+          process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] === "true";
+        if (
+          !isLoopbackHost(parsed.hostname) &&
+          parsed.protocol !== "https:" &&
+          !allowInsecureRemote
+        ) {
+          return false;
+        }
+        assertAllowedEgressUrl(baseUrl);
+
         const res = await fetch(`${baseUrl}/health`, {
           method: "GET",
+          redirect: "error",
           signal: AbortSignal.timeout(1000),
         });
         return res.ok;
@@ -64,7 +90,7 @@ export async function checkReadiness(deps?: {
   }
 
   const forensicsOk = await pingForensics().catch(() => false);
-  return {
+  const result: ReadinessResult = {
     ready: dbOk,
     status: dbOk ? "ready" : "not_ready",
     checks: {
@@ -73,6 +99,15 @@ export async function checkReadiness(deps?: {
     },
     timestamp: new Date().toISOString(),
   };
+
+  if (!deps) {
+    cachedReadiness = {
+      result,
+      expiresAt: Date.now() + READINESS_CACHE_TTL_MS,
+    };
+  }
+
+  return result;
 }
 
 class CorsOriginError extends Error {
