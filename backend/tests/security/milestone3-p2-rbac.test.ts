@@ -5,7 +5,6 @@ import { sql } from "../../src/config/database.js";
 import { verificationController } from "../../src/modules/submissions/verification.controller.js";
 import { submissionController } from "../../src/modules/submissions/submission.controller.js";
 import { subjectScannerController } from "../../src/modules/scanner/subjectScanner.controller.js";
-import { marketplaceController } from "../../src/modules/marketplace/marketplace.controller.js";
 import { adminController } from "../../src/modules/admin/admin.controller.js";
 import type {
   ControllerRequest,
@@ -33,7 +32,7 @@ function createMockRes() {
   return { res, state };
 }
 
-describe("P2-5 Cross-Tenant & Cross-Role RBAC Regression Suite (Notifications, Scanner, Marketplace, Admin, Downloads)", () => {
+describe("P2-5 Cross-Tenant & Cross-Role RBAC Regression Suite (Notifications, Scanner, Admin, Downloads)", () => {
   const tag = crypto.randomBytes(4).toString("hex");
   const instA = `inst_m3a_${tag}`;
   const instB = `inst_m3b_${tag}`;
@@ -89,7 +88,6 @@ describe("P2-5 Cross-Tenant & Cross-Role RBAC Regression Suite (Notifications, S
 
   const notifAId = `ntf_m3_${tag}`;
   const subjectAId = `subj_m3_${tag}`;
-  const listingAId = `mkt_m3_${tag}`;
   const secAId = `sec_m3_${tag}`;
   const stuRowAId = `stud_m3_${tag}`;
   const asgAId = `asg_m3_${tag}`;
@@ -125,15 +123,6 @@ describe("P2-5 Cross-Tenant & Cross-Role RBAC Regression Suite (Notifications, S
         id, institution_id, owner_user_id, name, description, created_at, updated_at
       ) VALUES (
         ${subjectAId}, ${instA}, ${teacherA.id}, 'Confidential Legal', 'Private scope', NOW(), NOW()
-      )
-    `;
-
-    // Seed marketplace listing owned by studentA in instA
-    await sql`
-      INSERT INTO public.marketplace_listings (
-        id, institution_id, seller_user_id, listing_type, title, description, price_cents, category, condition, status, created_at, updated_at
-      ) VALUES (
-        ${listingAId}, ${instA}, ${studentA.id}, 'FOR_SALE', 'Arduino Kit', 'Complete IoT kit', 50000, 'hardware', 'good', 'ACTIVE', NOW(), NOW()
       )
     `;
 
@@ -251,43 +240,6 @@ describe("P2-5 Cross-Tenant & Cross-Role RBAC Regression Suite (Notifications, S
       scanRes,
     );
     expect([403, 404]).toContain(scanState.statusCode);
-  });
-
-  it("forbids teachers/admins on Student Marketplace and blocks cross-student mutations", async () => {
-    for (const nonStudent of [teacherA, adminA]) {
-      const { res, state } = createMockRes();
-      await marketplaceController.list(
-        { user: nonStudent, body: {}, query: {} } as ControllerRequest,
-        res,
-      );
-      expect(state.statusCode).toBe(403);
-    }
-
-    // Student A2 cannot edit, delete, or read seller inquiries on Student A's listing
-    const { res: editRes, state: editState } = createMockRes();
-    await marketplaceController.update(
-      {
-        user: studentA2,
-        params: { id: listingAId },
-        body: { status: "CLOSED" },
-      } as ControllerRequest,
-      editRes,
-    );
-    expect([403, 404]).toContain(editState.statusCode);
-
-    const { res: delRes, state: delState } = createMockRes();
-    await marketplaceController.remove(
-      { user: studentA2, body: {}, params: { id: listingAId } } as ControllerRequest,
-      delRes,
-    );
-    expect([403, 404]).toContain(delState.statusCode);
-
-    const { res: inqRes, state: inqState } = createMockRes();
-    await marketplaceController.getInquiries(
-      { user: studentA2, body: {}, params: { id: listingAId }, query: {} } as ControllerRequest,
-      inqRes,
-    );
-    expect([403, 404]).toContain(inqState.statusCode);
   });
 
   it("blocks unauthorized submission file downloads (unauthenticated, cross-student, and cross-institution teacher)", async () => {

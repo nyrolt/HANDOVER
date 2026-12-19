@@ -4,7 +4,6 @@ import { studentController } from "../modules/academic/student.controller";
 import { marksController } from "../modules/academic/marks.controller";
 import { submissionController } from "../modules/submissions/submission.controller";
 import { verificationController } from "../modules/submissions/verification.controller";
-import { marketplaceController } from "../modules/marketplace/marketplace.controller";
 import { adminController } from "../modules/admin/admin.controller";
 import { subjectScannerController } from "../modules/scanner/subjectScanner.controller";
 import { authenticate, requireRole, NextFunction } from "../middleware/auth.middleware";
@@ -536,50 +535,6 @@ export const apiRoutes: RouteDefinition[] = [
     path: "/api/notifications/read-all",
     middlewares: [authenticate, csrfProtection],
     handler: (req, res) => verificationController.markAllNotificationsRead(req, res),
-  },
-
-  // --- STUDENT MARKETPLACE ROUTES (strictly student-only, oblivious to teachers) ---
-  {
-    method: "GET",
-    path: "/api/student/marketplace",
-    middlewares: [authenticate, requireRole("student")],
-    handler: (req, res) => marketplaceController.list(req, res),
-  },
-  {
-    method: "POST",
-    path: "/api/student/marketplace",
-    middlewares: [authenticate, requireRole("student"), csrfProtection, sensitiveOpsRateLimit],
-    handler: (req, res) => marketplaceController.create(req, res),
-  },
-  {
-    method: "PATCH",
-    path: "/api/student/marketplace/:id",
-    middlewares: [authenticate, requireRole("student"), csrfProtection],
-    handler: (req, res) => marketplaceController.update(req, res),
-  },
-  {
-    method: "DELETE",
-    path: "/api/student/marketplace/:id",
-    middlewares: [authenticate, requireRole("student"), csrfProtection],
-    handler: (req, res) => marketplaceController.remove(req, res),
-  },
-  {
-    method: "POST",
-    path: "/api/student/marketplace/:id/inquire",
-    middlewares: [authenticate, requireRole("student"), csrfProtection, sensitiveOpsRateLimit],
-    handler: (req, res) => marketplaceController.inquire(req, res),
-  },
-  {
-    method: "GET",
-    path: "/api/student/marketplace/:id/inquiries",
-    middlewares: [authenticate, requireRole("student")],
-    handler: (req, res) => marketplaceController.getInquiries(req, res),
-  },
-  {
-    method: "GET",
-    path: "/api/student/marketplace/:id/image",
-    middlewares: [authenticate, requireRole("student")],
-    handler: (req, res) => marketplaceController.getImage(req, res),
   },
 
   // --- AUTH SESSION HYGIENE & ACCOUNT RECOVERY ---
