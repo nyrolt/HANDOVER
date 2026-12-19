@@ -341,10 +341,13 @@ export class PythonForensicsService {
     const baseUrl = this.getServiceBaseUrl();
     try {
       const parsed = new URL(baseUrl);
+      const allowInsecureRemote =
+        process.env["NODE_ENV"] !== "production" &&
+        process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] === "true";
       if (
         !this.isLoopbackHostname(parsed.hostname) &&
         parsed.protocol !== "https:" &&
-        process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] !== "true"
+        !allowInsecureRemote
       ) {
         logger.warn("PythonForensicsService rejected insecure remote URL", {
           host: parsed.hostname,
@@ -378,6 +381,7 @@ export class PythonForensicsService {
         method: "POST",
         headers,
         body: formData,
+        redirect: "error",
         signal: inspectController.signal,
       });
 
