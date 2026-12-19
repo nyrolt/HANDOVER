@@ -958,13 +958,12 @@ function IndexPage() {
                 <GraduationCap className="w-5 h-5 text-emerald-600" />
               </div>
               <h3 className="text-lg font-bold text-slate-900">
-                Verified Transcripts, Project Teams & Campus Marketplace
+                Verified Transcripts & Collaborative Project Teams
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 Students track active coursework deadlines, run preflight file checks before
-                submitting, propose collaborative project groups for faculty approval, review
-                verified read-only transcripts, and trade project hardware inside a student-only
-                marketplace.
+                submitting, propose collaborative project groups for faculty approval, and review
+                verified read-only grade transcripts.
               </p>
             </div>
           </div>
