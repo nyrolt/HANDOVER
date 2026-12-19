@@ -1,9 +1,6 @@
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.js"
-  - "**/*.jsx"
+trigger: model_decision
+description: "TypeScript security: read when handling secrets, input validation, or security checks in .ts/.tsx/.js files."
 ---
 # TypeScript/JavaScript Security
 

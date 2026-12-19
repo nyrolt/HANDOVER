@@ -1,9 +1,6 @@
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.js"
-  - "**/*.jsx"
+trigger: model_decision
+description: "TypeScript testing: read when writing or updating Vitest unit, integration, or E2E tests in .ts/.tsx files."
 ---
 # TypeScript/JavaScript Testing
 

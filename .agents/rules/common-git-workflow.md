@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Read when writing commit messages, structuring branches, or preparing pull requests."
+---
 # Git Workflow
 
 ## Commit Message Format

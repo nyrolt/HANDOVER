@@ -1,7 +1,6 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: model_decision
+description: "Python patterns: read when designing Python modules, dataclasses, context managers, or error handling in .py files."
 ---
 # Python Patterns
 

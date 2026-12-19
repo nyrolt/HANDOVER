@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Read before committing or when handling secrets, user input, SQL queries, authentication, or security-sensitive code."
+---
 # Security Guidelines
 
 ## Mandatory Security Checks

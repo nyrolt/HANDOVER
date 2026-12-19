@@ -1,8 +1,6 @@
 ---
-paths:
-  - "**/app/**/*.py"
-  - "**/fastapi/**/*.py"
-  - "**/*_api.py"
+trigger: model_decision
+description: "FastAPI conventions: read when working in forensics/ on FastAPI endpoints, Pydantic models, or dependencies."
 ---
 # FastAPI Rules
 

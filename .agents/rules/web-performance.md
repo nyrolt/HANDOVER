@@ -1,14 +1,6 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: model_decision
+description: "Web performance: read when optimizing frontend bundle size, Core Web Vitals, or asset loading in .tsx/.css/.html."
 ---
 > This file extends [common/performance.md](common-performance.md) with web-specific performance content.
 

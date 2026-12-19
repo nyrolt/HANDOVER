@@ -1,9 +1,6 @@
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.js"
-  - "**/*.jsx"
+trigger: model_decision
+description: "TypeScript coding style: read when writing or editing .ts/.tsx/.js/.jsx files for types, immutability, and error handling."
 ---
 # TypeScript/JavaScript Coding Style
 

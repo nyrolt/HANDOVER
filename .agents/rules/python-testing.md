@@ -1,7 +1,6 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: model_decision
+description: "Python testing: read when writing or running pytest tests, fixtures, or mocks for .py files."
 ---
 # Python Testing
 

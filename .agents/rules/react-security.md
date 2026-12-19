@@ -1,10 +1,6 @@
 ---
-paths:
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/components/**/*.ts"
-  - "**/app/**/*.ts"
-  - "**/pages/**/*.ts"
+trigger: model_decision
+description: "React security: read when handling untrusted data, rendering HTML, or preventing XSS in .tsx/.jsx components."
 ---
 # React Security
 

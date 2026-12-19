@@ -1,11 +1,6 @@
 ---
-paths:
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/components/**/*.ts"
-  - "**/components/**/*.js"
-  - "**/hooks/**/*.ts"
-  - "**/hooks/**/*.js"
+trigger: model_decision
+description: "React coding style: read when writing or editing .tsx/.jsx components, props, or custom hooks."
 ---
 # React Coding Style
 

@@ -1,7 +1,6 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: model_decision
+description: "Python coding style: read when writing or editing .py files (including forensics/) for PEP 8, typing, and formatting."
 ---
 # Python Coding Style
 

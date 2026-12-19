@@ -1,7 +1,6 @@
 ---
-paths:
-  - "**/*.py"
-  - "**/*.pyi"
+trigger: model_decision
+description: "Python security: read when writing security-sensitive Python code, file parsing, or subprocess calls in .py files."
 ---
 # Python Security
 

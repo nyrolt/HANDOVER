@@ -1,11 +1,6 @@
 ---
-paths:
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/components/**/*.ts"
-  - "**/components/**/*.js"
-  - "**/app/**/*.tsx"
-  - "**/pages/**/*.tsx"
+trigger: model_decision
+description: "React patterns: read when structuring React components, state management, or rendering in .tsx/.jsx files."
 ---
 # React Patterns
 

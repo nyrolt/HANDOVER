@@ -1,9 +1,6 @@
 ---
-paths:
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.js"
-  - "**/*.jsx"
+trigger: model_decision
+description: "TypeScript patterns: read when designing APIs, Zod validation, or architecture in .ts/.tsx/.js files."
 ---
 # TypeScript/JavaScript Patterns
 

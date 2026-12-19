@@ -1,14 +1,6 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: model_decision
+description: "Web security: read when configuring CSP, CORS, XSS defenses, or browser storage in frontend .tsx/.html/.css files."
 ---
 > This file extends [common/security.md](common-security.md) with web-specific security content.
 

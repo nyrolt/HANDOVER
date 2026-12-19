@@ -1,14 +1,6 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: model_decision
+description: "Web patterns: read when building frontend forms, responsive layouts, or client UI flows in .tsx/.html/.css."
 ---
 > This file extends [common/patterns.md](common-patterns.md) with web-specific patterns.
 

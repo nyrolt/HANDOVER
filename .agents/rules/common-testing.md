@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Read when writing tests, fixing bugs, or verifying coverage requirements across unit, integration, and E2E suites."
+---
 # Testing Requirements
 
 ## Minimum Test Coverage: 80%

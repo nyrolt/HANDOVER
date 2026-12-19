@@ -1,14 +1,6 @@
 ---
-paths:
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.sass"
-  - "**/*.less"
-  - "**/*.html"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.vue"
-  - "**/*.svelte"
+trigger: model_decision
+description: "Web testing: read when writing frontend accessibility, responsive layout, or browser E2E tests."
 ---
 > This file extends [common/testing.md](common-testing.md) with web-specific testing content.
 
