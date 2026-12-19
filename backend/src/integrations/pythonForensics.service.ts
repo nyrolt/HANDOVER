@@ -6,6 +6,7 @@ import { z } from "zod";
 import { DEFAULT_TEMP_DIR, FORENSICS_SCRIPT_PATH, REPO_ROOT } from "../config/paths";
 import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
 import { logger } from "../config/logger";
+import { FileStorageService } from "./fileStorage.service";
 
 export interface EditPredictionResult {
   isEdited: boolean;
@@ -364,8 +365,9 @@ export class PythonForensicsService {
     }
 
     // Send POST /api/inspect directly without a redundant pre-flight GET /health round-trip
+    const safeFilename = FileStorageService.sanitizeFilename(filename);
     const formData = new FormData();
-    formData.append("file", new Blob([new Uint8Array(buffer)]), filename);
+    formData.append("file", new Blob([new Uint8Array(buffer)]), safeFilename);
 
     const headers: Record<string, string> = {};
     const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim();
