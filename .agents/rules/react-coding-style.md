@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.tsx, **/*.jsx, **/components/**/*.ts, **/components/**/*.js, **/hooks/**/*.ts, **/hooks/**/*.js"
-description: "React component structure, props typing, JSX conventions, and state style rules."
+trigger: model_decision
+description: "React coding style: read when writing or editing .tsx/.jsx components, props, or custom hooks."
 ---
 # React Coding Style
 

@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.py"
-description: "Python PEP 8 coding style, type hints, formatting, and immutability conventions."
+trigger: model_decision
+description: "Python coding style: read when writing or editing .py files (including forensics/) for PEP 8, typing, and formatting."
 ---
 # Python Coding Style
 

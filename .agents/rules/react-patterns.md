@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.tsx, **/*.jsx, **/components/**/*.ts, **/components/**/*.js, **/app/**/*.tsx, **/pages/**/*.tsx"
-description: "React component composition, state management, rendering, and architecture patterns."
+trigger: model_decision
+description: "React patterns: read when structuring React components, state management, or rendering in .tsx/.jsx files."
 ---
 # React Patterns
 

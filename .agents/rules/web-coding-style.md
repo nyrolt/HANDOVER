@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
-description: "Web frontend HTML, CSS, accessibility, and styling conventions."
+trigger: model_decision
+description: "Web coding style: read when editing .css/.html/.tsx frontend markup, styles, or accessibility attributes."
 ---
 > This file extends [common/coding-style.md](common-coding-style.md) with web-specific frontend content.
 

@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.py"
-description: "Python pytest testing conventions, fixtures, mocking, and coverage standards."
+trigger: model_decision
+description: "Python testing: read when writing or running pytest tests, fixtures, or mocks for .py files."
 ---
 # Python Testing
 

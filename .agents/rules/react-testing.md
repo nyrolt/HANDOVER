@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.test.tsx, **/*.test.jsx, **/*.spec.tsx, **/*.spec.jsx, **/__tests__/**/*.ts, **/__tests__/**/*.tsx"
-description: "React component testing conventions using Testing Library, accessibility queries, and async assertions."
+trigger: model_decision
+description: "React testing: read when writing or updating .test.tsx/.spec.tsx component tests with Testing Library."
 ---
 # React Testing
 

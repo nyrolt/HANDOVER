@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx"
-description: "TypeScript and JavaScript testing conventions for Vitest, unit, integration, and E2E tests."
+trigger: model_decision
+description: "TypeScript testing: read when writing or updating Vitest unit, integration, or E2E tests in .ts/.tsx files."
 ---
 # TypeScript/JavaScript Testing
 

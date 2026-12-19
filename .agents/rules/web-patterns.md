@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
-description: "Web frontend architecture, responsive layout, forms, and UI state patterns."
+trigger: model_decision
+description: "Web patterns: read when building frontend forms, responsive layouts, or client UI flows in .tsx/.html/.css."
 ---
 > This file extends [common/patterns.md](common-patterns.md) with web-specific patterns.
 

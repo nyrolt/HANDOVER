@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx"
-description: "TypeScript and JavaScript security guidelines for secrets, input validation, and safe runtime checks."
+trigger: model_decision
+description: "TypeScript security: read when handling secrets, input validation, or security checks in .ts/.tsx/.js files."
 ---
 # TypeScript/JavaScript Security
 

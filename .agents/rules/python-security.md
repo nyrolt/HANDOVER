@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.py"
-description: "Python security guidelines for safe parsing, subprocesses, secrets, and dependency hygiene."
+trigger: model_decision
+description: "Python security: read when writing security-sensitive Python code, file parsing, or subprocess calls in .py files."
 ---
 # Python Security
 

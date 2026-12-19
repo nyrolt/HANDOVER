@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx"
-description: "TypeScript and JavaScript coding style, typing, immutability, and error-handling conventions."
+trigger: model_decision
+description: "TypeScript coding style: read when writing or editing .ts/.tsx/.js/.jsx files for types, immutability, and error handling."
 ---
 # TypeScript/JavaScript Coding Style
 

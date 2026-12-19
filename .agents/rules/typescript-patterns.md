@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.ts, **/*.tsx, **/*.js, **/*.jsx"
-description: "TypeScript and JavaScript API, validation, and architectural design patterns."
+trigger: model_decision
+description: "TypeScript patterns: read when designing APIs, Zod validation, or architecture in .ts/.tsx/.js files."
 ---
 # TypeScript/JavaScript Patterns
 

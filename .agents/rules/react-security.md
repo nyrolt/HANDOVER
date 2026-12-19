@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.tsx, **/*.jsx, **/components/**/*.ts, **/app/**/*.ts, **/pages/**/*.ts"
-description: "React security guidelines for XSS prevention, safe rendering, and client-side data handling."
+trigger: model_decision
+description: "React security: read when handling untrusted data, rendering HTML, or preventing XSS in .tsx/.jsx components."
 ---
 # React Security
 

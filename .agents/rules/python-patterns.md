@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.py"
-description: "Idiomatic Python design patterns, dataclasses, context managers, and error handling."
+trigger: model_decision
+description: "Python patterns: read when designing Python modules, dataclasses, context managers, or error handling in .py files."
 ---
 # Python Patterns
 

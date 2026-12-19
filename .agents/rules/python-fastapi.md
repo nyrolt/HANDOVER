@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "forensics/**"
-description: "FastAPI async endpoints, Pydantic schemas, dependency injection, and security guidelines for forensics."
+trigger: model_decision
+description: "FastAPI conventions: read when working in forensics/ on FastAPI endpoints, Pydantic models, or dependencies."
 ---
 # FastAPI Rules
 

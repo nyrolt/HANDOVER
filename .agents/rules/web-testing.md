@@ -1,7 +1,6 @@
 ---
-trigger: glob
-globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.html, **/*.tsx, **/*.jsx, **/*.vue, **/*.svelte"
-description: "Web frontend accessibility, visual, and browser E2E testing conventions."
+trigger: model_decision
+description: "Web testing: read when writing frontend accessibility, responsive layout, or browser E2E tests."
 ---
 > This file extends [common/testing.md](common-testing.md) with web-specific testing content.
 
