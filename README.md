@@ -131,12 +131,22 @@ npm run typecheck
 # Lint entire workspace
 npm run lint
 
-# Run Vitest unit, integration & security suites
+# Run safe offline tests (frontend + mocked backend unit/RBAC suites; never touches DB)
 npm test
+
+# Run offline backend unit/RBAC tests only
+npm run test:unit
+
+# Run the 15 database-backed backend integration & security tests (requires TEST_DATABASE_URL)
+npm run test:db
 
 # Run live E2E HTTP verification
 npm run test:e2e
+```
 
+**Test Database Guard**: `npm test` and `npm run test:unit` run only offline, mocked suites and never contact PostgreSQL. The 15 database-backed integration and security test files live under `npm run test:db` and require an explicit `TEST_DATABASE_URL` environment variable pointing to a dedicated test database. Under Vitest, [backend/tests/setup.ts](backend/tests/setup.ts) and [backend/src/config/database.ts](backend/src/config/database.ts) prevent `.env`'s `DATABASE_URL` from being used; if `TEST_DATABASE_URL` is unset, any DB test fails closed with `"Set TEST_DATABASE_URL to run DB tests"` without opening a connection.
+
+```powershell
 # Apply pending database migrations
 npm run db:migrate
 
