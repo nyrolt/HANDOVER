@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
+import { z } from "zod";
 import { DEFAULT_TEMP_DIR, FORENSICS_SCRIPT_PATH, REPO_ROOT } from "../config/paths";
 import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
 import { logger } from "../config/logger";
@@ -44,13 +45,62 @@ export interface PythonForensicsResult {
   error?: string;
 }
 
-type RawSignal = {
-  category?: string;
-  signal?: string;
-  points?: number;
-  details?: string;
-  detail?: string;
-};
+const ForensicsSignalSchema = z
+  .object({
+    category: z.string().max(100).optional(),
+    signal: z.string().max(200).optional(),
+    points: z.number().finite().min(-100).max(100).optional(),
+    details: z.string().max(1000).optional(),
+    detail: z.string().max(1000).optional(),
+  })
+  .strict();
+
+const EditPredictionSchema = z
+  .object({
+    isEdited: z.boolean(),
+    prediction: z.enum(["EDITED", "ORIGINAL"]),
+    confidence: z.number().finite().min(0).max(100),
+    summary: z.string().max(2000),
+    author: z.string().max(500).default("Unknown"),
+    lastModifiedBy: z.string().max(500).default("Unknown"),
+    authorMismatch: z.boolean().default(false),
+    revisionCount: z.number().int().min(0).max(100_000).default(1),
+    totalEditingTimeMinutes: z.number().finite().min(0).max(10_000_000).nullable().default(null),
+    editIndicators: z.array(z.string().max(500)).max(200).default([]),
+  })
+  .strict();
+
+export const ForensicsEngineResponseSchema = z
+  .object({
+    success: z.literal(true),
+    fileName: z.string().max(500).optional(),
+    fileSizeBytes: z
+      .number()
+      .int()
+      .min(0)
+      .max(25 * 1024 * 1024)
+      .default(0),
+    fileSizeHuman: z.string().max(64).default("Unknown"),
+    sha256: z.string().max(128).default(""),
+    entropy: z.number().finite().min(0).max(8.5).default(0),
+    riskScore: z.number().finite().min(0).max(100),
+    badgeLevel: z.string().max(32).default("ok"),
+    verdict: z.string().max(500).default("Original / Clean"),
+    editPrediction: EditPredictionSchema,
+    inspectedAt: z.string().max(64).optional(),
+    signals: z.array(ForensicsSignalSchema).max(200).default([]),
+    automatedAiIndicators: z.array(z.string().max(500)).max(200).default([]),
+    warnings: z.array(z.string().max(500)).max(200).default([]),
+    metadata: z
+      .record(z.string().max(100), z.record(z.string().max(100), z.unknown()))
+      .refine((m) => Object.keys(m).length <= 100, "Too many metadata sections")
+      .default({}),
+    rawArtifacts: z
+      .record(z.string().max(100), z.string().max(50_000))
+      .refine((r) => Object.keys(r).length <= 50, "Too many raw artifacts")
+      .optional(),
+  })
+  .strict();
 
 export class PythonForensicsService {
   private static getServiceBaseUrl(): string {
@@ -82,45 +132,41 @@ export class PythonForensicsService {
     return DEFAULT_TEMP_DIR;
   }
 
-  private static normalizeParsedResult(
-    parsed: Omit<Partial<PythonForensicsResult>, "signals"> & { signals?: RawSignal[] },
-    filename: string,
-  ): PythonForensicsResult {
-    const normalizedSignals = (parsed.signals || []).map((s) => ({
-      category: String(s.category || "Forensics"),
-      signal: String(s.signal || "Signal"),
-      points: Number(s.points || 0),
-      details: String(s.details ?? s.detail ?? ""),
+  private static normalizeParsedResult(raw: unknown, filename: string): PythonForensicsResult {
+    const validated = ForensicsEngineResponseSchema.safeParse(raw);
+    if (!validated.success) {
+      logger.warn("PythonForensicsService rejected invalid engine response", {
+        issueCount: validated.error.issues.length,
+        firstIssue: validated.error.issues[0]?.path.join(".") || "root",
+      });
+      return this.createFallbackResult(filename, false, "Forensics inspection failed");
+    }
+
+    const data = validated.data;
+    const normalizedSignals = data.signals.map((s) => ({
+      category: s.category || "Forensics",
+      signal: s.signal || "Signal",
+      points: s.points ?? 0,
+      details: s.details ?? s.detail ?? "",
     }));
 
     return {
-      success: true,
-      fileName: parsed.fileName || filename,
-      fileSizeBytes: parsed.fileSizeBytes || 0,
-      fileSizeHuman: parsed.fileSizeHuman || "Unknown",
-      sha256: parsed.sha256 || "",
-      entropy: parsed.entropy || 0,
-      riskScore: parsed.riskScore || 0,
-      badgeLevel: parsed.badgeLevel || "ok",
-      verdict: parsed.verdict || "Original / Clean",
-      editPrediction: parsed.editPrediction || {
-        isEdited: false,
-        prediction: "ORIGINAL",
-        confidence: 90,
-        summary: "No editing anomalies identified.",
-        author: "Unknown",
-        lastModifiedBy: "Unknown",
-        authorMismatch: false,
-        revisionCount: 1,
-        totalEditingTimeMinutes: null,
-        editIndicators: [],
-      },
-      inspectedAt: parsed.inspectedAt || new Date().toISOString(),
+      success: data.success,
+      fileName: data.fileName || filename,
+      fileSizeBytes: data.fileSizeBytes,
+      fileSizeHuman: data.fileSizeHuman,
+      sha256: data.sha256,
+      entropy: data.entropy,
+      riskScore: data.riskScore,
+      badgeLevel: data.badgeLevel,
+      verdict: data.verdict,
+      editPrediction: data.editPrediction,
+      inspectedAt: data.inspectedAt || new Date().toISOString(),
       signals: normalizedSignals,
-      automatedAiIndicators: parsed.automatedAiIndicators || [],
-      warnings: parsed.warnings || [],
-      metadata: parsed.metadata || {},
-      rawArtifacts: parsed.rawArtifacts,
+      automatedAiIndicators: data.automatedAiIndicators,
+      warnings: data.warnings,
+      metadata: data.metadata,
+      rawArtifacts: data.rawArtifacts,
     };
   }
 
@@ -262,9 +308,7 @@ export class PythonForensicsService {
           }
 
           try {
-            const parsed = JSON.parse(stdout.trim()) as Partial<PythonForensicsResult> & {
-              signals?: RawSignal[];
-            };
+            const parsed: unknown = JSON.parse(stdout.trim());
             return resolve(this.normalizeParsedResult(parsed, filename));
           } catch (parseErr) {
             return resolve(
@@ -344,9 +388,7 @@ export class PythonForensicsService {
         }
         return null;
       }
-      const parsed = (await res.json()) as Partial<PythonForensicsResult> & {
-        signals?: RawSignal[];
-      };
+      const parsed: unknown = await res.json();
       return this.normalizeParsedResult(parsed, filename);
     } catch {
       return null;
