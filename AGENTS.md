@@ -7,10 +7,10 @@ Handover is a simple, minimal, and professional SaaS application designed for co
 ## Stack (do not change without asking)
 
 - **Frontend**: React 19 + TypeScript + Vite + TanStack Router & Start + Tailwind CSS v4 + Radix UI Primitives / Shadcn + Lucide Icons (`frontend/src/`)
-- **Backend & Logic**: Modular Monolith Service Architecture (`backend/services/`, `server/services/`), thin route handlers (`backend/controllers/`, `server/api/routes.ts`), Zod schema validation at all boundaries
-- **Forensics Engine**: Python FastAPI & CLI document inspector (`Teacher Scan/app.py`, `Teacher Scan/index.html`) integrated via `server/services/pythonForensicsService.ts`
-- **Database & Storage**: Supabase PostgreSQL (`server/db/`) & JSON Persistence Store (`backend/services/db.ts`) with multi-tenancy (`institution_id`, `section_id`), soft deletes (`deleted_at`), strict constraints, and client state sync (`frontend/src/services/db.ts`)
-- **Auth & Authorization**: Centralized Role-Based Access Control (`backend/services/permissions.ts`) using `can(user, action, resource, context)` as the single source of truth; session management in `backend/services/auth.ts`
+- **Backend & Logic**: Modular Monolith Service Architecture (`backend/src/modules/`), thin route handlers (`backend/src/routes/index.ts`), Zod schema validation at all boundaries (`shared/src/validators.ts`)
+- **Forensics Engine**: Python FastAPI & CLI document inspector (`forensics/app.py`, `forensics/vault.py`) integrated via `backend/src/integrations/pythonForensics.service.ts`
+- **Database & Storage**: Supabase PostgreSQL (`database/schemas/schema.sql`, `database/migrations/`, `backend/src/config/database.ts`, `backend/src/modules/academic/db.ts`) with multi-tenancy (`institution_id`, `section_id`), soft deletes (`deleted_at`), strict constraints, and frontend API clients (`frontend/src/services/`)
+- **Auth & Authorization**: Centralized Role-Based Access Control (`shared/src/permissions.ts`) using `can(user, action, resource, context)` as the single source of truth; session management in `backend/src/modules/auth/auth.service.ts` and `backend/src/middleware/auth.middleware.ts`
 - **Hosting**: Cloudflare Pages / Workers (Nitro preset) / Vercel / Node.js container
 
 ## Rules
@@ -30,10 +30,10 @@ Handover is a simple, minimal, and professional SaaS application designed for co
 
 ## Commands
 
-- **Dev**: `npm run dev` (starts server, frontend, and Teacher Scan)
+- **Dev**: `npm run dev` (starts backend, frontend, and forensics)
 - **Test**: `npm test`
 - **Lint**: `npm run lint`
-- **Typecheck**: `npm --prefix server run typecheck && npm --prefix frontend run typecheck`
+- **Typecheck**: `npm run typecheck`
 - **Format**: `npm run format`
 - **Build**: `npm run build`
 

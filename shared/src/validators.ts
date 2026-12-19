@@ -333,3 +333,37 @@ export const ImportCsvSchema = z
     csvContent: z.string().min(1, "CSV content is required").max(2_000_000),
   })
   .strict();
+
+// --- RESOURCE & PREFIXED ID SCHEMAS ---
+
+export const ResourceIdSchema = z
+  .string()
+  .trim()
+  .min(1, "ID is required")
+  .max(100, "ID is too long")
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/, "Invalid ID format");
+
+export function prefixedIdSchema(prefix: string | readonly string[], label = "ID") {
+  const prefixes = (Array.isArray(prefix) ? prefix : [prefix]).map((p) =>
+    p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
+  const pattern = new RegExp(`^(?:${prefixes.join("|")})[_-][A-Za-z0-9_-]{1,80}$`);
+  return ResourceIdSchema.regex(pattern, `Invalid ${label} format`);
+}
+
+export const SectionIdSchema = prefixedIdSchema("sec", "section ID");
+export const StudentIdSchema = prefixedIdSchema(["stud", "stu", "std"], "student ID");
+export const AssignmentIdSchema = prefixedIdSchema("asg", "assignment ID");
+export const ProjectGroupIdSchema = prefixedIdSchema("grp", "project group ID");
+export const GroupRequestIdSchema = prefixedIdSchema("req", "group request ID");
+export const AnnouncementIdSchema = prefixedIdSchema("ann", "announcement ID");
+export const SubmissionIdSchema = prefixedIdSchema("sub", "submission ID");
+export const SubmissionFileIdSchema = prefixedIdSchema(["file", "sfile"], "submission file ID");
+export const VerificationBatchIdSchema = prefixedIdSchema("batch", "batch ID");
+export const ReconciliationAlertIdSchema = prefixedIdSchema(
+  ["rec", "alert"],
+  "reconciliation alert ID",
+);
+export const NotificationIdSchema = prefixedIdSchema(["notif", "ntf"], "notification ID");
+export const MarketplaceListingIdSchema = prefixedIdSchema("mkt", "marketplace listing ID");
+export const ScannerSubjectIdSchema = prefixedIdSchema("subj", "scanner subject ID");

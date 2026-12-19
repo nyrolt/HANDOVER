@@ -1278,6 +1278,8 @@ class PostgresAcademicStore {
       FROM public.students st
       JOIN public.sections sec ON sec.id = st.section_id
       WHERE st.id = ${studentId}
+        AND st.institution_id = ${institutionId}
+        AND sec.institution_id = ${institutionId}
         AND st.deleted_at IS NULL
         AND sec.deleted_at IS NULL
       LIMIT 1
@@ -1297,6 +1299,7 @@ class PostgresAcademicStore {
         assignment_marks, total, max_total, updated_by, updated_at, deleted_at
       FROM public.marks
       WHERE student_id = ${student.id}
+        AND institution_id = ${institutionId}
       LIMIT 1
     `) as MarksRow[];
 
@@ -1420,6 +1423,8 @@ class PostgresAcademicStore {
         FROM public.students st
         JOIN public.sections sec ON sec.id = st.section_id
         WHERE st.id = ANY(${uniqueStudentIds}::text[])
+          AND st.institution_id = ${institutionId}
+          AND sec.institution_id = ${institutionId}
           AND st.deleted_at IS NULL
           AND sec.deleted_at IS NULL
       `) as StudentRow[];
@@ -1450,6 +1455,7 @@ class PostgresAcademicStore {
           assignment_marks, total, max_total, updated_by, updated_at, deleted_at
         FROM public.marks
         WHERE student_id = ANY(${uniqueStudentIds}::text[])
+          AND institution_id = ${institutionId}
       `) as MarksRow[];
 
       const marksByStudent = new Map<string, MarksRow>();

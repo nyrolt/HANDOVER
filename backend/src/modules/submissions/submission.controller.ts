@@ -9,6 +9,10 @@ import {
   ConvertFileStandaloneSchema,
   PreflightScanSchema,
   ReviewSubmissionSchema,
+  SectionIdSchema,
+  StudentIdSchema,
+  SubmissionFileIdSchema,
+  SubmissionIdSchema,
   SubmissionsQuerySchema,
   SubmitAssignmentSchema,
 } from "@handover/shared";
@@ -319,10 +323,27 @@ export class SubmissionController {
         });
       }
       const { limit, offset, assignmentId, sectionId, status } = parsedQuery.data;
-      const requestedStudentId =
-        typeof rawQuery["studentId"] === "string" && rawQuery["studentId"].trim().length > 0
-          ? rawQuery["studentId"].trim()
-          : undefined;
+      if (sectionId) {
+        const parsedSectionId = SectionIdSchema.safeParse(sectionId);
+        if (!parsedSectionId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+          });
+        }
+      }
+      const rawStudentId = rawQuery["studentId"];
+      let requestedStudentId: string | undefined;
+      if (rawStudentId !== undefined && rawStudentId !== "") {
+        const parsedStudentId = StudentIdSchema.safeParse(rawStudentId);
+        if (!parsedStudentId.success) {
+          return res.status(400).json({
+            success: false,
+            error: parsedStudentId.error.issues[0]?.message || "Invalid student ID format",
+          });
+        }
+        requestedStudentId = parsedStudentId.data;
+      }
 
       let studentIdFilter = requestedStudentId;
       if (user.role === "student") {
@@ -529,6 +550,8 @@ export class SubmissionController {
       FROM public.assignment_submissions s
       JOIN public.sections sec ON sec.id = s.section_id
       WHERE s.id = ${submissionId}
+        AND s.institution_id = ${user.institutionId}
+        AND sec.institution_id = ${user.institutionId}
         AND s.deleted_at IS NULL
         AND sec.deleted_at IS NULL
       LIMIT 1
@@ -569,10 +592,14 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const { id } = req.params as { id: string };
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Submission ID required" });
+      const parsedId = SubmissionIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission ID format",
+        });
       }
+      const id = parsedId.data;
 
       const submission = await this.loadAuthorizedSubmission(id, user);
 
@@ -709,7 +736,14 @@ export class SubmissionController {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
 
-      const { id } = req.params as { id: string };
+      const parsedId = SubmissionFileIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission file ID format",
+        });
+      }
+      const id = parsedId.data;
       const rows = await sql`
         SELECT
           f.*,
@@ -721,6 +755,8 @@ export class SubmissionController {
         JOIN public.assignment_submissions s ON s.id = f.submission_id
         JOIN public.sections sec ON sec.id = s.section_id
         WHERE f.id = ${id}
+          AND s.institution_id = ${user.institutionId}
+          AND sec.institution_id = ${user.institutionId}
           AND s.deleted_at IS NULL
           AND sec.deleted_at IS NULL
         LIMIT 1
@@ -880,7 +916,14 @@ export class SubmissionController {
 
       assertCan(user, "review:submission", "submission", { institutionId: user.institutionId });
 
-      const { id } = req.params as { id: string };
+      const parsedId = SubmissionIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission ID format",
+        });
+      }
+      const id = parsedId.data;
       const parsedReview = ReviewSubmissionSchema.safeParse(req.body || {});
       if (!parsedReview.success) {
         return res.status(400).json({
@@ -1041,14 +1084,19 @@ export class SubmissionController {
         if (!assignment) {
           return res.status(404).json({ success: false, error: "Assignment not found" });
         }
+        if (student) {
+          if (assignment.sectionId !== student.sectionId) {
+            return res.status(403).json({
+              success: false,
+              error:
+                "Forbidden: You are not enrolled in the section for this coursework assignment.",
+            });
+          }
+        } else {
+          await db.assertSectionAccess(assignment.sectionId, user);
+        }
         contextType = "assignment";
         assignmentTitle = assignment.title;
-        if (student && assignment.sectionId !== student.sectionId) {
-          return res.status(403).json({
-            success: false,
-            error: "Forbidden: You are not enrolled in the section for this coursework assignment.",
-          });
-        }
       } else if (body.projectId) {
         const groups = await db.getProjectGroups(user, student?.sectionId);
         const project = groups.find((g) => g.id === body.projectId);
@@ -1217,10 +1265,14 @@ export class SubmissionController {
       }
       assertCan(user, "verify:submission", "verification", { institutionId: user.institutionId });
 
-      const { id } = req.params as { id: string };
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Submission ID required" });
+      const parsedId = SubmissionIdSchema.safeParse(req.params?.["id"]);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid submission ID format",
+        });
       }
+      const id = parsedId.data;
 
       const submission = await this.loadAuthorizedSubmission(id, user);
       if (!submission.storage_path) {

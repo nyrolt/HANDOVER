@@ -1,20 +1,23 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Upload,
-  FileText,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
-  Download,
   X,
   FileCheck,
-  ShieldCheck,
-  Sparkles,
+  Clock,
+  XCircle,
   ArrowRight,
+  FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { submissionsApi, SubmissionDetailsResponse } from "@/services/submissionsApi";
+import {
+  submissionsApi,
+  SubmissionDetailsResponse,
+  getStudentReviewOutcome,
+} from "@/services/submissionsApi";
 import { PreflightScanControl } from "@/components/common/PreflightScanControl";
 import type { Assignment, Student } from "@/types";
 
@@ -29,31 +32,28 @@ interface StudentSubmissionModalProps {
 
 export function StudentSubmissionModal({
   assignment,
-  student,
   existingSubmission,
   isOpen,
   onClose,
   onSubmissionSuccess,
 }: StudentSubmissionModalProps) {
-  const [activeTab, setActiveTab] = useState<"submit" | "converter" | "details">("submit");
+  const [activeTab, setActiveTab] = useState<"submit" | "status">(
+    existingSubmission ? "status" : "submit",
+  );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileBase64, setFileBase64] = useState<string>("");
-  const [autoConvert, setAutoConvert] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Converter state
-  const [converterFile, setConverterFile] = useState<File | null>(null);
-  const [converterBase64, setConverterBase64] = useState<string>("");
-  const [isConverting, setIsConverting] = useState(false);
-  const [convertedResult, setConvertedResult] = useState<{
-    convertedFilename: string;
-    fileSize: number;
-    convertedBase64: string;
-    extractedText: string;
-  } | null>(null);
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(existingSubmission ? "status" : "submit");
+      setErrorMsg(null);
+      setSuccessMsg(null);
+    }
+  }, [isOpen, existingSubmission]);
 
   const handleFileChange = (file: File) => {
     setErrorMsg(null);
@@ -88,14 +88,13 @@ export function StudentSubmissionModal({
         assignmentId: assignment.id,
         filename: selectedFile.name,
         fileBase64,
-        autoConvertDocx: autoConvert,
       });
 
       clearInterval(interval);
       setUploadProgress(100);
 
       if (res.success) {
-        setSuccessMsg("Assignment submitted and queued for verification!");
+        setSuccessMsg("Assignment submitted successfully!");
         setTimeout(() => {
           onSubmissionSuccess();
           onClose();
@@ -109,56 +108,6 @@ export function StudentSubmissionModal({
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleConvertStandalone = async () => {
-    if (!converterFile || !converterBase64) return;
-    setIsConverting(true);
-    setErrorMsg(null);
-
-    try {
-      const res = await submissionsApi.convertFile({
-        filename: converterFile.name,
-        fileBase64: converterBase64,
-        targetFormat: "pdf",
-      });
-
-      if (res.success && res.data) {
-        setConvertedResult(res.data);
-      } else {
-        setErrorMsg(res.error || "Conversion failed");
-      }
-    } catch {
-      setErrorMsg("Server error during file conversion.");
-    } finally {
-      setIsConverting(false);
-    }
-  };
-
-  const handleDownloadConverted = () => {
-    if (!convertedResult) return;
-    const a = document.createElement("a");
-    a.href = convertedResult.convertedBase64;
-    a.download = convertedResult.convertedFilename;
-    a.click();
-  };
-
-  const handleAttachConvertedToSubmission = () => {
-    if (!convertedResult) return;
-    setFileBase64(convertedResult.convertedBase64);
-    const rawBase64 = convertedResult.convertedBase64.replace(/^data:[^;]+;base64,/, "");
-    const binary = atob(rawBase64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    setSelectedFile(
-      new File([bytes], convertedResult.convertedFilename, {
-        type: "application/pdf",
-      }),
-    );
-    setActiveTab("submit");
-    setSuccessMsg("Attached converted PDF to your submission form!");
   };
 
   const isPastDeadline = (() => {
@@ -179,6 +128,15 @@ export function StudentSubmissionModal({
     const parsed = new Date(assignment.deadline).getTime();
     return Number.isFinite(parsed) && parsed < Date.now();
   })();
+
+  const reviewOutcome = existingSubmission ? getStudentReviewOutcome(existingSubmission) : null;
+  const reviewNotes =
+    existingSubmission?.teacher_review_notes || existingSubmission?.teacherReviewNotes || "";
+  const gradedMarks = existingSubmission?.graded_marks;
+  const submittedFilename =
+    existingSubmission?.original_filename || existingSubmission?.originalFilename || "";
+  const versionNumber =
+    existingSubmission?.submission_version || existingSubmission?.submissionVersion || 1;
 
   return (
     <Dialog open={isOpen} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
@@ -224,6 +182,7 @@ export function StudentSubmissionModal({
         {/* Navigation Tabs */}
         <div className="flex border-b border-slate-100 bg-white px-6">
           <button
+            type="button"
             onClick={() => setActiveTab("submit")}
             className={`py-3 text-xs font-medium border-b-2 transition-all mr-6 flex items-center gap-2 ${
               activeTab === "submit"
@@ -235,29 +194,18 @@ export function StudentSubmissionModal({
             Upload & Submit
           </button>
 
-          <button
-            onClick={() => setActiveTab("converter")}
-            className={`py-3 text-xs font-medium border-b-2 transition-all mr-6 flex items-center gap-2 ${
-              activeTab === "converter"
-                ? "border-[#8FD9FB] text-[#0B192C] font-semibold"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#0B192C]" />
-            File Converter Tool
-          </button>
-
           {existingSubmission && (
             <button
-              onClick={() => setActiveTab("details")}
+              type="button"
+              onClick={() => setActiveTab("status")}
               className={`py-3 text-xs font-medium border-b-2 transition-all flex items-center gap-2 ${
-                activeTab === "details"
+                activeTab === "status"
                   ? "border-[#8FD9FB] text-[#0B192C] font-semibold"
                   : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
-              <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-              Verification Report
+              <FileCheck className="w-3.5 h-3.5 text-[#0B192C]" />
+              Submission Status
             </button>
           )}
         </div>
@@ -281,7 +229,6 @@ export function StudentSubmissionModal({
           {/* TAB 1: UPLOAD & SUBMIT */}
           {activeTab === "submit" && (
             <div className="space-y-4">
-              {/* File Upload Control */}
               <PreflightScanControl
                 selectedFile={selectedFile}
                 onFileSelect={(file) => handleFileChange(file)}
@@ -293,22 +240,10 @@ export function StudentSubmissionModal({
                 maxSizeBytes={25 * 1024 * 1024}
               />
 
-              {/* Auto convert checkbox */}
-              <label className="flex items-center gap-2.5 text-xs text-slate-700 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={autoConvert}
-                  onChange={(e) => setAutoConvert(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-[#0B192C] focus:ring-[#8FD9FB]"
-                />
-                <span>Automatically convert DOCX/TXT to verified PDF during submission</span>
-              </label>
-
-              {/* Upload Progress Bar */}
               {isSubmitting && (
                 <div className="space-y-1.5 pt-2">
                   <div className="flex justify-between text-xs font-mono text-slate-500">
-                    <span>Transmitting & Verifying...</span>
+                    <span>Uploading submission...</span>
                     <span>{uploadProgress}%</span>
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
@@ -320,7 +255,6 @@ export function StudentSubmissionModal({
                 </div>
               )}
 
-              {/* Action Buttons */}
               <div className="pt-3 flex items-center justify-end gap-3">
                 <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
                   Cancel
@@ -344,174 +278,80 @@ export function StudentSubmissionModal({
             </div>
           )}
 
-          {/* TAB 2: SMART FILE CONVERTER */}
-          {activeTab === "converter" && (
+          {/* TAB 2: SUBMISSION STATUS */}
+          {activeTab === "status" && existingSubmission && reviewOutcome && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-[#E9F7FE] border border-[#CBEAFD] text-xs text-[#0B192C]">
-                <div className="font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#0B192C]" /> Smart Academic Document
-                  Converter
+              <div
+                className={`p-4 rounded-xl border space-y-2 ${
+                  reviewOutcome.key === "accepted"
+                    ? "bg-emerald-50/70 border-emerald-200"
+                    : reviewOutcome.key === "rejected"
+                      ? "bg-rose-50/70 border-rose-200"
+                      : reviewOutcome.key === "resubmission"
+                        ? "bg-amber-50/70 border-amber-200"
+                        : "bg-slate-50 border-slate-200"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-medium text-slate-500">Instructor Review</div>
+                    <div className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-2">
+                      {reviewOutcome.key === "accepted" ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      ) : reviewOutcome.key === "rejected" ? (
+                        <XCircle className="w-4 h-4 text-rose-600" />
+                      ) : reviewOutcome.key === "resubmission" ? (
+                        <AlertTriangle className="w-4 h-4 text-amber-600" />
+                      ) : (
+                        <Clock className="w-4 h-4 text-slate-600" />
+                      )}
+                      <span>{reviewOutcome.label}</span>
+                      <span className="font-mono text-xs font-normal text-slate-500">
+                        (v{versionNumber})
+                      </span>
+                    </div>
+                  </div>
+
+                  {gradedMarks !== undefined && gradedMarks !== null && (
+                    <div className="text-right">
+                      <div className="text-[10px] text-slate-600 font-mono">Marks</div>
+                      <div className="text-base font-bold text-slate-900 tabular-nums">
+                        {gradedMarks} / 20
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <p className="mt-1 text-slate-600 leading-relaxed text-[11.5px]">
-                  Convert Microsoft Word (.docx), Plain Text (.txt), or Scanned Images (.png, .jpg)
-                  directly into a standardized, paginated PDF with academic headers and page
-                  numbering.
+
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  {reviewOutcome.description}
                 </p>
               </div>
 
-              <PreflightScanControl
-                selectedFile={converterFile}
-                onFileSelect={(f) => {
-                  setConverterFile(f);
-                  const r = new FileReader();
-                  r.onload = () => setConverterBase64(r.result as string);
-                  r.readAsDataURL(f);
-                }}
-                onFileRemove={() => {
-                  setConverterFile(null);
-                  setConverterBase64("");
-                }}
-                allowedFormats={["docx", "doc", "txt", "png", "jpg", "jpeg"]}
-                maxSizeBytes={25 * 1024 * 1024}
-              />
-
-              {converterFile && (
-                <Button
-                  onClick={handleConvertStandalone}
-                  disabled={isConverting}
-                  className="w-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70"
-                >
-                  {isConverting ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin mr-2" />
-                      Converting Document on Backend...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5 mr-2" />
-                      Convert to Verified PDF
-                    </>
-                  )}
-                </Button>
-              )}
-
-              {convertedResult && (
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span className="text-xs font-semibold text-emerald-900">
-                        {convertedResult.convertedFilename}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono text-emerald-700">
-                      {(convertedResult.fileSize / 1024).toFixed(1)} KB
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-1">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={handleDownloadConverted}
-                      className="text-xs bg-white"
-                    >
-                      <Download className="w-3.5 h-3.5 mr-1.5" /> Download PDF
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={handleAttachConvertedToSubmission}
-                      className="text-xs bg-emerald-700 hover:bg-emerald-800 text-white"
-                    >
-                      Attach to My Submission
-                    </Button>
-                  </div>
+              {submittedFilename && (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-700">
+                  <FileText className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span className="text-slate-500">Submitted file:</span>
+                  <span className="font-semibold text-slate-800 truncate">{submittedFilename}</span>
                 </div>
               )}
-            </div>
-          )}
 
-          {/* TAB 3: VERIFICATION DETAILS */}
-          {activeTab === "details" && existingSubmission && (
-            <div className="space-y-4">
-              {/* Status Header */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-medium text-slate-500">Submission Status</div>
-                  <div className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-2">
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        existingSubmission.status === "Verified"
-                          ? "bg-emerald-500"
-                          : existingSubmission.status === "Needs Teacher Review"
-                            ? "bg-amber-500"
-                            : "bg-[#8FD9FB]"
-                      }`}
-                    />
-                    {existingSubmission.status} (v
-                    {existingSubmission.submission_version ||
-                      existingSubmission.submissionVersion ||
-                      1}
-                    )
-                  </div>
-                </div>
-
-                {existingSubmission.verification_score !== undefined && (
-                  <div className="text-right">
-                    <div className="text-[10px] text-slate-600 font-mono">Verification Score</div>
-                    <div className="text-lg font-bold text-slate-900 tabular-nums">
-                      {existingSubmission.verification_score} / 100
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Checks list */}
-              {existingSubmission.verification_checks &&
-                existingSubmission.verification_checks.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#0B192C]" /> Automated Verification
-                      Pipeline Checks
-                    </div>
-
-                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
-                      {existingSubmission.verification_checks.map((chk, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3 text-xs flex items-start justify-between gap-3"
-                        >
-                          <div className="flex items-start gap-2">
-                            {chk.passed ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                            ) : (
-                              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                            )}
-                            <div>
-                              <div className="font-medium text-slate-800">{chk.name}</div>
-                              <div className="text-[11px] text-slate-500 mt-0.5">{chk.details}</div>
-                            </div>
-                          </div>
-                          <span className="font-mono text-[10px] text-slate-600 font-semibold tabular-nums">
-                            {chk.score} pts
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-              {/* Teacher Review Notes Callout */}
-              {(existingSubmission.teacher_review_notes ||
-                existingSubmission.teacherReviewNotes) && (
+              {reviewNotes && (
                 <div className="p-4 rounded-xl bg-purple-50/70 border border-purple-200 text-xs text-purple-900 space-y-1">
                   <div className="font-semibold">Instructor Review Feedback:</div>
-                  <p className="text-[11.5px] text-purple-800">
-                    "
-                    {existingSubmission.teacher_review_notes ||
-                      existingSubmission.teacherReviewNotes}
-                    "
-                  </p>
+                  <p className="text-[11.5px] text-purple-800">&ldquo;{reviewNotes}&rdquo;</p>
+                </div>
+              )}
+
+              {reviewOutcome.canResubmit && (
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    type="button"
+                    onClick={() => setActiveTab("submit")}
+                    className="bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70 text-xs"
+                  >
+                    <Upload className="w-3.5 h-3.5 mr-1.5" />
+                    Upload Resubmission
+                  </Button>
                 </div>
               )}
             </div>

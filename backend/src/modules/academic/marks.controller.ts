@@ -1,7 +1,7 @@
 import { db, DomainError } from "./db";
 import { AuthorizationError, assertCan } from "@handover/shared";
 import { logger } from "../../config/logger";
-import { UpdateStudentMarksSchema } from "@handover/shared";
+import { SectionIdSchema, UpdateStudentMarksSchema } from "@handover/shared";
 import { User, StudentMarks } from "@handover/shared";
 import { ControllerRequest, ControllerResponse } from "../auth/auth.controller";
 
@@ -37,10 +37,14 @@ export class MarksController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const sectionId = req.params?.["sectionId"];
-      if (!sectionId) {
-        return res.status(400).json({ success: false, error: "Section ID is required" });
+      const parsedSectionId = SectionIdSchema.safeParse(req.params?.["sectionId"]);
+      if (!parsedSectionId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSectionId.error.issues[0]?.message || "Invalid section ID format",
+        });
       }
+      const sectionId = parsedSectionId.data;
 
       assertCan(user, "read:marks", "marks", { institutionId: user.institutionId, sectionId });
       const marks = await db.getMarks(sectionId, user);

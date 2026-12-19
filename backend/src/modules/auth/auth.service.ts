@@ -282,6 +282,23 @@ class AuthService {
       }
     }
 
+    if (sectionId) {
+      const validSections = (await sql<Array<{ id: string }>>`
+        SELECT id FROM public.sections
+        WHERE id = ${sectionId}
+          AND institution_id = ${serverConfig.institutionId}
+          AND deleted_at IS NULL
+        LIMIT 1
+      `) as Array<{ id: string }>;
+      if (validSections.length === 0) {
+        return {
+          success: false,
+          statusCode: 400,
+          error: "Invalid section selected",
+        };
+      }
+    }
+
     const existingUsers = (await sql<Array<{ id: string }>>`
       SELECT id FROM public.users WHERE LOWER(email) = LOWER(${email}) LIMIT 1
     `) as Array<{ id: string }>;

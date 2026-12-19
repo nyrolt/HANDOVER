@@ -1,4 +1,4 @@
-import { AuthorizationError } from "@handover/shared";
+import { AuthorizationError, MarketplaceListingIdSchema } from "@handover/shared";
 import { MarketplaceService } from "./marketplace.service";
 import { logger } from "../../config/logger";
 import type { User } from "@handover/shared";
@@ -84,11 +84,14 @@ export class MarketplaceController {
       if (!user) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
-      const id = req.params?.id;
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Listing ID required" });
+      const parsedId = MarketplaceListingIdSchema.safeParse(req.params?.id);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid marketplace listing ID format",
+        });
       }
-      const updated = await MarketplaceService.updateListing(user, id, req.body);
+      const updated = await MarketplaceService.updateListing(user, parsedId.data, req.body);
       if (!updated) {
         return res.status(404).json({ success: false, error: "Listing not found" });
       }
@@ -104,11 +107,14 @@ export class MarketplaceController {
       if (!user) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
-      const id = req.params?.id;
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Listing ID required" });
+      const parsedId = MarketplaceListingIdSchema.safeParse(req.params?.id);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid marketplace listing ID format",
+        });
       }
-      const deleted = await MarketplaceService.deleteListing(user, id);
+      const deleted = await MarketplaceService.deleteListing(user, parsedId.data);
       if (!deleted) {
         return res.status(404).json({ success: false, error: "Listing not found" });
       }
@@ -124,11 +130,14 @@ export class MarketplaceController {
       if (!user) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
-      const id = req.params?.id;
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Listing ID required" });
+      const parsedId = MarketplaceListingIdSchema.safeParse(req.params?.id);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid marketplace listing ID format",
+        });
       }
-      const inquiry = await MarketplaceService.createInquiry(user, id, req.body);
+      const inquiry = await MarketplaceService.createInquiry(user, parsedId.data, req.body);
       if (!inquiry) {
         return res.status(404).json({ success: false, error: "Listing not found" });
       }
@@ -144,11 +153,14 @@ export class MarketplaceController {
       if (!user) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
-      const id = req.params?.id;
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Listing ID required" });
+      const parsedId = MarketplaceListingIdSchema.safeParse(req.params?.id);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid marketplace listing ID format",
+        });
       }
-      const inquiries = await MarketplaceService.getInquiriesForListing(user, id);
+      const inquiries = await MarketplaceService.getInquiriesForListing(user, parsedId.data);
       return res.status(200).json({ success: true, data: inquiries });
     } catch (err) {
       return this.handleError(err, res, "Failed to load marketplace inquiries");
@@ -161,11 +173,14 @@ export class MarketplaceController {
       if (!user) {
         return res.status(401).json({ success: false, error: "Authentication required" });
       }
-      const id = req.params?.id;
-      if (!id) {
-        return res.status(400).json({ success: false, error: "Listing ID required" });
+      const parsedId = MarketplaceListingIdSchema.safeParse(req.params?.id);
+      if (!parsedId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedId.error.issues[0]?.message || "Invalid marketplace listing ID format",
+        });
       }
-      const img = await MarketplaceService.getListingImage(user, id);
+      const img = await MarketplaceService.getListingImage(user, parsedId.data);
       if (!img) {
         return res.status(404).json({ success: false, error: "Listing image not found" });
       }

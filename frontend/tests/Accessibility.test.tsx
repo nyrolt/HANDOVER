@@ -58,7 +58,6 @@ vi.mock("@/services/submissionsApi", () => ({
     markNotificationRead: vi.fn().mockResolvedValue({ success: true }),
     markAllNotificationsRead: vi.fn().mockResolvedValue({ success: true }),
     submitAssignment: vi.fn().mockResolvedValue({ success: true }),
-    convertFile: vi.fn().mockResolvedValue({ success: true }),
   },
 }));
 

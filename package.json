@@ -32,6 +32,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "npm run --workspace=@handover/frontend test && npm run --workspace=@handover/backend test",
+    "test:unit": "npm run --workspace=@handover/backend test:unit",
+    "test:db": "npm run --workspace=@handover/backend test:db",
     "test:frontend": "npm run --workspace=@handover/frontend test",
     "test:backend": "npm run --workspace=@handover/backend test",
     "test:watch": "npm run --workspace=@handover/backend test:watch",

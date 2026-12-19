@@ -1,3 +1,4 @@
+import { ScannerSubjectIdSchema } from "@handover/shared";
 import { SubjectScannerService } from "./subjectScanner.service";
 import { handleControllerError } from "../../middleware/error.middleware";
 import type { ControllerRequest, ControllerResponse } from "../auth/auth.controller";
@@ -26,9 +27,14 @@ export class SubjectScannerController {
   async listDocuments(req: ControllerRequest, res: ControllerResponse) {
     try {
       if (!req.user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const subjectId = req.params?.["subjectId"] || "";
-      if (!subjectId) return res.status(400).json({ success: false, error: "Subject ID required" });
-      const data = await SubjectScannerService.listDocuments(req.user, subjectId);
+      const parsedSubjectId = ScannerSubjectIdSchema.safeParse(req.params?.["subjectId"]);
+      if (!parsedSubjectId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSubjectId.error.issues[0]?.message || "Invalid scanner subject ID format",
+        });
+      }
+      const data = await SubjectScannerService.listDocuments(req.user, parsedSubjectId.data);
       if (data === null) {
         return res.status(404).json({ success: false, error: "Subject workspace not found" });
       }
@@ -41,9 +47,18 @@ export class SubjectScannerController {
   async scanDocument(req: ControllerRequest, res: ControllerResponse) {
     try {
       if (!req.user) return res.status(401).json({ success: false, error: "Unauthorized" });
-      const subjectId = req.params?.["subjectId"] || "";
-      if (!subjectId) return res.status(400).json({ success: false, error: "Subject ID required" });
-      const data = await SubjectScannerService.scanDocument(req.user, subjectId, req.body);
+      const parsedSubjectId = ScannerSubjectIdSchema.safeParse(req.params?.["subjectId"]);
+      if (!parsedSubjectId.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsedSubjectId.error.issues[0]?.message || "Invalid scanner subject ID format",
+        });
+      }
+      const data = await SubjectScannerService.scanDocument(
+        req.user,
+        parsedSubjectId.data,
+        req.body,
+      );
       if (data === null) {
         return res.status(404).json({ success: false, error: "Subject workspace not found" });
       }

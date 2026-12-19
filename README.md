@@ -34,6 +34,7 @@ A clean, modular SaaS platform for college faculty and students to replace fragm
 - **Admin Portal (`/dashboard` & `/admin`)**: Provision faculty/admin accounts and inspect filterable **Security Audit Logs**.
 - **Account Self-Service**: Supabase-backed forgot/reset password (enforcing recovery-only `amr: recovery` JWTs and single-use replay blocking), verification email resend, and server-side Active Sessions management (`Sign Out All Devices`).
 - **5-Stage Server & Database Firewall**: NGINX + Express pre/post-parse volumetric burst, IPv4 CIDR allow/deny, URL+body WAF, scanner/anomaly guard, SSRF+response DLP, paired with a 5-stage PostgreSQL firewall (`ssl: "require"`, host allowlist, `statement_timeout`/`idle_in_transaction_session_timeout`, `24/24` RLS perimeter verification, runtime SQL/identifier guards, tenant quotas, and DB egress DLP).
+- **PostgreSQL RLS Scope (Current State)**: Row-Level Security is enabled on all `24/24` `public` tables with zero policies defined, which acts as a deny-by-default barrier blocking direct Supabase PostgREST (`anon`/`authenticated`) access. The Express backend currently connects as the `postgres` role (`rolbypassrls = true`), so RLS is bypassed for backend queries. Multi-tenant isolation (`institution_id` / `section_id`) and authorization are enforced exclusively in the backend application layer via RBAC (`can()`) and scoped SQL `WHERE` clauses.
 
 ---
 
@@ -130,12 +131,22 @@ npm run typecheck
 # Lint entire workspace
 npm run lint
 
-# Run Vitest unit, integration & security suites
+# Run safe offline tests (frontend + mocked backend unit/RBAC suites; never touches DB)
 npm test
+
+# Run offline backend unit/RBAC tests only
+npm run test:unit
+
+# Run the 15 database-backed backend integration & security tests (requires TEST_DATABASE_URL)
+npm run test:db
 
 # Run live E2E HTTP verification
 npm run test:e2e
+```
 
+**Test Database Guard**: `npm test` and `npm run test:unit` run only offline, mocked suites and never contact PostgreSQL. The 15 database-backed integration and security test files live under `npm run test:db` and require an explicit `TEST_DATABASE_URL` environment variable pointing to a dedicated test database. Under Vitest, [backend/tests/setup.ts](backend/tests/setup.ts) and [backend/src/config/database.ts](backend/src/config/database.ts) prevent `.env`'s `DATABASE_URL` from being used; if `TEST_DATABASE_URL` is unset, any DB test fails closed with `"Set TEST_DATABASE_URL to run DB tests"` without opening a connection.
+
+```powershell
 # Apply pending database migrations
 npm run db:migrate
 

@@ -13,7 +13,10 @@ export const SUPABASE_URL = process.env["SUPABASE_URL"] || process.env["VITE_SUP
 export const SUPABASE_KEY =
   process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_ANON_KEY"] || "";
 export const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
-export const DATABASE_URL = process.env["DATABASE_URL"] || "";
+const isVitest = process.env["VITEST"] === "true";
+export const DATABASE_URL = isVitest
+  ? process.env["TEST_DATABASE_URL"]?.trim() || ""
+  : process.env["DATABASE_URL"] || "";
 
 const SERVER_CLIENT_OPTIONS = {
   auth: {
@@ -57,6 +60,16 @@ export function getSupabaseAdmin(): SupabaseClient {
 //    (TLS enforcement, host allowlist, bounded pool, statement_timeout & idle_in_transaction_session_timeout)
 const dbConnectionPolicy = DATABASE_URL ? validateDatabaseConnectionPolicy(DATABASE_URL) : null;
 
+function createUnconfiguredSqlClient(message: string): ReturnType<typeof postgres> {
+  const rejectWithReason = () => Promise.reject(new Error(message));
+  const stub = Object.assign(rejectWithReason, {
+    begin: rejectWithReason,
+    unsafe: rejectWithReason,
+    end: () => Promise.resolve(),
+  });
+  return stub as unknown as ReturnType<typeof postgres>;
+}
+
 export const sql =
   DATABASE_URL && dbConnectionPolicy
     ? postgres(DATABASE_URL, {
@@ -70,9 +83,10 @@ export const sql =
           idle_in_transaction_session_timeout: dbConnectionPolicy.idleInTransactionTimeoutMs,
         },
       })
-    : ((() =>
-        Promise.reject(
-          new Error("DATABASE_URL is not configured in .env"),
-        )) as unknown as ReturnType<typeof postgres>);
+    : createUnconfiguredSqlClient(
+        isVitest
+          ? "Set TEST_DATABASE_URL to run DB tests"
+          : "DATABASE_URL is not configured in .env",
+      );
 
 export default { supabase, supabaseAdmin, createSupabaseAuthClient, getSupabaseAdmin, sql };
