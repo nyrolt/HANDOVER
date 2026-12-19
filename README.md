@@ -34,6 +34,7 @@ A clean, modular SaaS platform for college faculty and students to replace fragm
 - **Admin Portal (`/dashboard` & `/admin`)**: Provision faculty/admin accounts and inspect filterable **Security Audit Logs**.
 - **Account Self-Service**: Supabase-backed forgot/reset password (enforcing recovery-only `amr: recovery` JWTs and single-use replay blocking), verification email resend, and server-side Active Sessions management (`Sign Out All Devices`).
 - **5-Stage Server & Database Firewall**: NGINX + Express pre/post-parse volumetric burst, IPv4 CIDR allow/deny, URL+body WAF, scanner/anomaly guard, SSRF+response DLP, paired with a 5-stage PostgreSQL firewall (`ssl: "require"`, host allowlist, `statement_timeout`/`idle_in_transaction_session_timeout`, `24/24` RLS perimeter verification, runtime SQL/identifier guards, tenant quotas, and DB egress DLP).
+- **PostgreSQL RLS Scope (Current State)**: Row-Level Security is enabled on all `24/24` `public` tables with zero policies defined, which acts as a deny-by-default barrier blocking direct Supabase PostgREST (`anon`/`authenticated`) access. The Express backend currently connects as the `postgres` role (`rolbypassrls = true`), so RLS is bypassed for backend queries. Multi-tenant isolation (`institution_id` / `section_id`) and authorization are enforced exclusively in the backend application layer via RBAC (`can()`) and scoped SQL `WHERE` clauses.
 
 ---
 
