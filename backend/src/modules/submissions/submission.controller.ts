@@ -1129,13 +1129,18 @@ export class SubmissionController {
       const parsingError = inspection.parsingError;
       const isRequirementsPassed = isFormatSupported && isSizePassed;
 
+      const shouldRunForensics =
+        magic.valid && isFormatSupported && isSizePassed && isIntegrityPassed;
+
       let forensicsResult: PythonForensicsResult | null = null;
-      try {
-        forensicsResult = await PythonForensicsService.scanBuffer(buffer, body.filename);
-      } catch (fErr) {
-        logger.warn("Preflight forensics notice", {
-          reason: fErr instanceof Error ? fErr.message : String(fErr),
-        });
+      if (shouldRunForensics) {
+        try {
+          forensicsResult = await PythonForensicsService.scanBuffer(buffer, body.filename);
+        } catch (fErr) {
+          logger.warn("Preflight forensics notice", {
+            reason: fErr instanceof Error ? fErr.message : String(fErr),
+          });
+        }
       }
 
       let status:
@@ -1164,28 +1169,46 @@ export class SubmissionController {
       const readyToSubmit = status === "Scan Passed";
       const isFaculty = user.role === "teacher" || user.role === "admin";
       const forensicsPassed =
-        !forensicsResult?.editPrediction?.authorMismatch && (forensicsResult?.riskScore ?? 0) < 50;
+        shouldRunForensics &&
+        !forensicsResult?.editPrediction?.authorMismatch &&
+        (forensicsResult?.riskScore ?? 0) < 50;
 
       const forensicsCheck = isFaculty
-        ? {
-            passed: forensicsPassed,
-            label: "Teacher Scan Edit Prediction",
-            message:
-              forensicsResult?.editPrediction?.summary ||
-              "Document parsed via Teacher Scan engine.",
-            prediction: forensicsResult?.editPrediction?.prediction || "ORIGINAL",
-            isEdited: forensicsResult?.editPrediction?.isEdited ?? false,
-            confidence: forensicsResult?.editPrediction?.confidence ?? 90,
-            author: forensicsResult?.editPrediction?.author || "Unknown",
-            lastModifiedBy: forensicsResult?.editPrediction?.lastModifiedBy || "Unknown",
-            authorMismatch: forensicsResult?.editPrediction?.authorMismatch ?? false,
-            riskScore: forensicsResult?.riskScore ?? 0,
-            editIndicators: forensicsResult?.editPrediction?.editIndicators || [],
-          }
+        ? shouldRunForensics
+          ? {
+              passed: forensicsPassed,
+              label: "Teacher Scan Edit Prediction",
+              message:
+                forensicsResult?.editPrediction?.summary ||
+                "Document parsed via Teacher Scan engine.",
+              prediction: forensicsResult?.editPrediction?.prediction || "ORIGINAL",
+              isEdited: forensicsResult?.editPrediction?.isEdited ?? false,
+              confidence: forensicsResult?.editPrediction?.confidence ?? 90,
+              author: forensicsResult?.editPrediction?.author || "Unknown",
+              lastModifiedBy: forensicsResult?.editPrediction?.lastModifiedBy || "Unknown",
+              authorMismatch: forensicsResult?.editPrediction?.authorMismatch ?? false,
+              riskScore: forensicsResult?.riskScore ?? 0,
+              editIndicators: forensicsResult?.editPrediction?.editIndicators || [],
+            }
+          : {
+              passed: false,
+              label: "Teacher Scan Edit Prediction",
+              message: "Forensics check skipped because preliminary file validation failed.",
+              prediction: "ORIGINAL" as const,
+              isEdited: false,
+              confidence: 0,
+              author: "Unknown",
+              lastModifiedBy: "Unknown",
+              authorMismatch: false,
+              riskScore: 0,
+              editIndicators: [] as string[],
+            }
         : {
             passed: forensicsPassed,
             label: "Document Integrity Check",
-            message: "Preliminary document check completed.",
+            message: shouldRunForensics
+              ? "Preliminary document check completed."
+              : "Forensics check skipped because preliminary file validation failed.",
           };
 
       return res.status(200).json({

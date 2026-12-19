@@ -324,12 +324,42 @@ export class DocumentVerificationService {
     });
     if (similarityPassed) passedChecks++;
 
-    // 5. Teacher Scan Engine: Python Deep Forensics & Edit Prediction (buffer-based)
-    const forensics = fileBuffer
-      ? await PythonForensicsService.scanBuffer(fileBuffer, submission.originalFilename)
-      : await PythonForensicsService.scanFile(submission.storagePath, submission.originalFilename);
+    // 5. Teacher Scan Engine: Python Deep Forensics & Edit Prediction (gated on prior checks)
+    const shouldRunForensics =
+      integrityPassed && magicPassed && formatAllowed && sizeOk && Boolean(fileBuffer);
+    const forensics: PythonForensicsResult = shouldRunForensics
+      ? await PythonForensicsService.scanBuffer(fileBuffer!, submission.originalFilename)
+      : {
+          success: false,
+          fileName: submission.originalFilename,
+          fileSizeBytes: submission.fileSize,
+          fileSizeHuman: `${submission.fileSize} B`,
+          sha256: diskChecksum,
+          entropy: 0,
+          riskScore: 0,
+          badgeLevel: "warn",
+          verdict: "Forensics Skipped",
+          editPrediction: {
+            isEdited: false,
+            prediction: "ORIGINAL",
+            confidence: 0,
+            summary: "Forensics check skipped because preliminary file validation failed.",
+            author: "Unknown",
+            lastModifiedBy: "Unknown",
+            authorMismatch: false,
+            revisionCount: 1,
+            totalEditingTimeMinutes: null,
+            editIndicators: [],
+          },
+          inspectedAt: new Date().toISOString(),
+          signals: [],
+          automatedAiIndicators: [],
+          warnings: ["Forensics check skipped due to failed preliminary validation."],
+          metadata: {},
+          error: "Forensics check skipped",
+        };
     const editPred = forensics.editPrediction;
-    const forensicsAvailable = Boolean(forensics.success);
+    const forensicsAvailable = shouldRunForensics && Boolean(forensics.success);
     const requireForensics =
       process.env["REQUIRE_FORENSICS_PASS"] === "true" || process.env["NODE_ENV"] === "production";
     const isCleanForensics =
@@ -337,11 +367,21 @@ export class DocumentVerificationService {
 
     checks.push({
       name: "Deep Forensics & Edit Prediction (Teacher Scan Engine)",
-      passed: forensicsAvailable ? isCleanForensics : !requireForensics,
-      score: forensicsAvailable ? Math.max(0, 100 - (forensics.riskScore || 0)) : 50,
-      details: forensicsAvailable
-        ? `${editPred.summary} | Prediction: ${editPred.prediction} (${editPred.confidence}% conf) | Creator: ${editPred.author || "Unknown"} -> Editor: ${editPred.lastModifiedBy || "Unknown"}${editPred.revisionCount > 1 ? ` | Rev: ${editPred.revisionCount}` : ""}${editPred.totalEditingTimeMinutes ? ` | Edit Time: ${editPred.totalEditingTimeMinutes}m` : ""}.`
-        : `Forensics engine unavailable (${forensics.error || "no response"}); manual teacher inspection recommended.`,
+      passed: shouldRunForensics
+        ? forensicsAvailable
+          ? isCleanForensics
+          : !requireForensics
+        : false,
+      score: shouldRunForensics
+        ? forensicsAvailable
+          ? Math.max(0, 100 - (forensics.riskScore || 0))
+          : 50
+        : 0,
+      details: !shouldRunForensics
+        ? "Forensics check skipped because file integrity, signature, format, or size validation failed."
+        : forensicsAvailable
+          ? `${editPred.summary} | Prediction: ${editPred.prediction} (${editPred.confidence}% conf) | Creator: ${editPred.author || "Unknown"} -> Editor: ${editPred.lastModifiedBy || "Unknown"}${editPred.revisionCount > 1 ? ` | Rev: ${editPred.revisionCount}` : ""}${editPred.totalEditingTimeMinutes ? ` | Edit Time: ${editPred.totalEditingTimeMinutes}m` : ""}.`
+          : `Forensics engine unavailable (${forensics.error || "no response"}); manual teacher inspection recommended.`,
     });
     if (isCleanForensics) passedChecks++;
 
