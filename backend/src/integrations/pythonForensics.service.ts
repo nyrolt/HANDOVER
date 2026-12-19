@@ -410,7 +410,19 @@ export class PythonForensicsService {
     formData.append("file", new Blob([new Uint8Array(buffer)]), safeFilename);
 
     const headers: Record<string, string> = {};
-    const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim();
+    const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim() || "";
+    if (process.env["NODE_ENV"] === "production") {
+      if (internalToken.length < 32 || internalToken === "CHANGE_ME_RANDOM_HEX_TOKEN") {
+        logger.error(
+          "PythonForensicsService blocked scan: TEACHER_SCAN_INTERNAL_TOKEN missing or shorter than 32 characters in production",
+        );
+        return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
+      }
+    } else if (!internalToken) {
+      logger.warn(
+        "PythonForensicsService TEACHER_SCAN_INTERNAL_TOKEN is unset in non-production mode",
+      );
+    }
     if (internalToken) {
       headers["X-Teacher-Scan-Token"] = internalToken;
     }

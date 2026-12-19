@@ -207,10 +207,10 @@ if (mode === "build") {
   if (
     !internalToken ||
     internalToken === "CHANGE_ME_RANDOM_HEX_TOKEN" ||
-    internalToken.length < 16
+    internalToken.length < 32
   ) {
     console.error(
-      "[handover] ERROR: Set a strong TEACHER_SCAN_INTERNAL_TOKEN (>= 16 chars) before hosting the Forensics API.",
+      "[handover] ERROR: Set a strong TEACHER_SCAN_INTERNAL_TOKEN (>= 32 chars) before hosting the Forensics API.",
     );
     process.exit(1);
   }
