@@ -381,7 +381,7 @@ export class DocumentVerificationService {
         ? "Forensics check skipped because file integrity, signature, format, or size validation failed."
         : forensicsAvailable
           ? `${editPred.summary} | Prediction: ${editPred.prediction} (${editPred.confidence}% conf) | Creator: ${editPred.author || "Unknown"} -> Editor: ${editPred.lastModifiedBy || "Unknown"}${editPred.revisionCount > 1 ? ` | Rev: ${editPred.revisionCount}` : ""}${editPred.totalEditingTimeMinutes ? ` | Edit Time: ${editPred.totalEditingTimeMinutes}m` : ""}.`
-          : `Forensics engine unavailable (${forensics.error || "no response"}); manual teacher inspection recommended.`,
+          : "Forensics inspection unavailable; manual teacher inspection recommended.",
     });
     if (isCleanForensics) passedChecks++;
 

@@ -204,6 +204,8 @@ export class PythonForensicsService {
     return true;
   }
 
+  private static readonly GENERIC_FAILURE_MESSAGE = "Forensics inspection failed";
+
   private static getCliDisabledReason(): string {
     if (this.isRemoteServiceConfigured()) {
       return "Remote Forensics API unavailable. Verify TEACHER_SCAN_URL and network connectivity.";
@@ -220,19 +222,25 @@ export class PythonForensicsService {
   ): Promise<PythonForensicsResult> {
     const filename = originalFilename || path.basename(filePath);
     if (!fs.existsSync(filePath)) {
-      return this.createFallbackResult(filename, false, "File does not exist on disk.");
+      logger.warn("PythonForensicsService scanFile target missing", { filename });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     try {
       const buffer = await fs.promises.readFile(filePath);
       const httpResult = await this.tryHttpInspectBuffer(buffer, filename);
       if (httpResult) return httpResult;
-    } catch {
-      // Fall back to CLI below when permitted
+    } catch (err) {
+      logger.warn("PythonForensicsService scanFile HTTP attempt failed", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
     }
 
     if (!this.isCliFallbackAllowed()) {
-      return this.createFallbackResult(filename, false, this.getCliDisabledReason());
+      logger.warn("PythonForensicsService CLI fallback disabled", {
+        reason: this.getCliDisabledReason(),
+      });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     return this.runCliInspect(filePath, filename);
@@ -252,12 +260,17 @@ export class PythonForensicsService {
         httpResult.fileName = originalFilename;
         return httpResult;
       }
-    } catch {
-      // Fallback to local CLI if permitted
+    } catch (err) {
+      logger.warn("PythonForensicsService scanBuffer HTTP attempt failed", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
     }
 
     if (!this.isCliFallbackAllowed()) {
-      return this.createFallbackResult(originalFilename, false, this.getCliDisabledReason());
+      logger.warn("PythonForensicsService CLI fallback disabled", {
+        reason: this.getCliDisabledReason(),
+      });
+      return this.createFallbackResult(originalFilename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     const tempDir = this.getTempDir();
@@ -286,9 +299,8 @@ export class PythonForensicsService {
     return new Promise((resolve) => {
       const script = this.getAppScriptPath();
       if (!fs.existsSync(script)) {
-        return resolve(
-          this.createFallbackResult(filename, false, `Teacher Scan/app.py not found at ${script}`),
-        );
+        logger.error("PythonForensicsService CLI script not found", undefined, { script });
+        return resolve(this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE));
       }
 
       const pythonExe = this.getPythonExecutable(script);
@@ -298,12 +310,11 @@ export class PythonForensicsService {
         { maxBuffer: 10 * 1024 * 1024, timeout: this.getInspectTimeoutMs() },
         (error, stdout, stderr) => {
           if (error) {
+            logger.error("PythonForensicsService CLI execution failed", error, {
+              stderr: String(stderr || "").slice(0, 1000),
+            });
             return resolve(
-              this.createFallbackResult(
-                filename,
-                false,
-                `Forensics execution error: ${error.message} (${stderr || ""})`,
-              ),
+              this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE),
             );
           }
 
@@ -311,12 +322,11 @@ export class PythonForensicsService {
             const parsed: unknown = JSON.parse(stdout.trim());
             return resolve(this.normalizeParsedResult(parsed, filename));
           } catch (parseErr) {
+            logger.warn("PythonForensicsService CLI returned invalid JSON", {
+              reason: parseErr instanceof Error ? parseErr.message : String(parseErr),
+            });
             return resolve(
-              this.createFallbackResult(
-                filename,
-                false,
-                `Failed to parse forensics JSON: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
-              ),
+              this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE),
             );
           }
         },
@@ -336,20 +346,18 @@ export class PythonForensicsService {
         parsed.protocol !== "https:" &&
         process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] !== "true"
       ) {
-        const reason =
-          "Remote Forensics API must use HTTPS (configure TEACHER_SCAN_URL with https://).";
         logger.warn("PythonForensicsService rejected insecure remote URL", {
           host: parsed.hostname,
           protocol: parsed.protocol,
         });
-        return this.createFallbackResult(filename, false, reason);
+        return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
       }
       assertAllowedEgressUrl(baseUrl);
     } catch (egressErr) {
       const reason =
         egressErr instanceof Error ? egressErr.message : "Blocked forensics egress URL";
       logger.warn("PythonForensicsService blocked egress URL", { reason });
-      return this.createFallbackResult(filename, false, reason);
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     // Send POST /api/inspect directly without a redundant pre-flight GET /health round-trip
@@ -380,11 +388,7 @@ export class PythonForensicsService {
           detail: errText.slice(0, 200),
         });
         if (res.status === 401 || res.status === 403 || res.status === 413) {
-          return this.createFallbackResult(
-            filename,
-            false,
-            `Forensics HTTP service rejected request (${res.status})`,
-          );
+          return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
         }
         return null;
       }

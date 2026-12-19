@@ -1317,9 +1317,18 @@ export class SubmissionController {
         submission.original_filename,
       );
 
+      const safeForensics = forensics.success
+        ? forensics
+        : {
+            ...forensics,
+            error: "Forensics inspection failed",
+            warnings: ["Forensics inspection failed"],
+            rawArtifacts: undefined,
+          };
+
       return res.status(200).json({
         success: true,
-        data: forensics,
+        data: safeForensics,
       });
     } catch (err: unknown) {
       if (err instanceof AuthorizationError) {
