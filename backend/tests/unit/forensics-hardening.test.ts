@@ -264,6 +264,74 @@ describe("Forensics Hardening Unit Tests (offline, mocked)", () => {
       expect(ok.riskScore).toBe(15);
       expect(ok.editPrediction.confidence).toBe(92);
     });
+
+    it("accepts a realistic engine payload without a success field and normalizes success: true", async () => {
+      vi.spyOn(PythonForensicsService, "hasLocalDecryptionKey").mockReturnValue(false);
+      const realisticEnginePayload = {
+        fileName: "homework.docx",
+        fileSizeBytes: 12773,
+        fileSizeHuman: "12.5 KB",
+        sha256: "b".repeat(64),
+        entropy: 5.2,
+        riskScore: 22,
+        badgeLevel: "ok",
+        verdict: "Original / Clean",
+        editPrediction: {
+          isEdited: false,
+          prediction: "ORIGINAL",
+          confidence: 95,
+          summary: "No editing anomalies identified.",
+          author: "Student Name",
+          lastModifiedBy: "Student Name",
+          authorMismatch: false,
+          revisionCount: 1,
+          totalEditingTimeMinutes: 12,
+          editIndicators: [],
+        },
+        inspectedAt: "2026-12-19T16:00:00.000Z",
+        signals: [
+          {
+            category: "Metadata",
+            signal: "Single author",
+            points: 0,
+            detail: "Creator matches lastModifiedBy",
+          },
+        ],
+        automatedAiIndicators: [],
+        warnings: [],
+        metadata: { core: { creator: "Student Name" } },
+      };
+
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(JSON.stringify(realisticEnginePayload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+      const res = await PythonForensicsService.scanBuffer(
+        Buffer.from("%PDF-1.4 test"),
+        "homework.docx",
+      );
+      expect(res.success).toBe(true);
+      expect(res.riskScore).toBe(22);
+      expect(res.editPrediction.confidence).toBe(95);
+      expect(res.signals[0]?.details).toBe("Creator matches lastModifiedBy");
+    });
+
+    it("fails closed on malformed JSON response from engine", async () => {
+      vi.spyOn(PythonForensicsService, "hasLocalDecryptionKey").mockReturnValue(false);
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response("{not valid json", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+      const res = await PythonForensicsService.scanBuffer(Buffer.from("%PDF-1.4 test"), "doc.pdf");
+      expect(res.success).toBe(false);
+      expect(res.verdict).not.toBe("Original / Clean");
+    });
   });
 
   describe("Item 3: Log detailed errors/stderr server-side only; generic messages to callers", () => {

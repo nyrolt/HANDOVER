@@ -488,7 +488,7 @@ describe("Submissions, Verification & Reconciliation Engine", () => {
       const noteOnlyData = (noteOnlyRes.state.body as { data: Record<string, unknown> }).data;
       expect(noteOnlyData["storage_path"]).toBeUndefined();
       expect(noteOnlyData["stored_filename"]).toBeUndefined();
-    }, 20000);
+    }, 60000);
 
     it("never leaks storage_path or stored_filename in submitAssignment responses", async () => {
       const { sql } = await import("../../src/config/database");

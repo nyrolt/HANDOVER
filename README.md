@@ -149,10 +149,10 @@ npm run test:e2e
 #### Running DB tests safely
 
 1. **Create a separate test Supabase project** (never point `TEST_*` variables at your development or production Supabase project).
-2. **Set the `TEST_*` environment variables** in your shell before running tests: `TEST_DATABASE_URL`, `TEST_SUPABASE_URL`, `TEST_SUPABASE_ANON_KEY`, and `TEST_SUPABASE_SERVICE_KEY` (optionally `TEST_STORAGE_DRIVER=supabase` and `TEST_SUPABASE_STORAGE_BUCKET` if testing cloud storage; otherwise storage defaults safely to the local driver).
+2. **Set `NODE_ENV=test` and the `TEST_*` environment variables** in your shell before running tests: `TEST_DATABASE_URL`, `TEST_SUPABASE_URL`, `TEST_SUPABASE_ANON_KEY`, and `TEST_SUPABASE_SERVICE_KEY` (optionally `TEST_STORAGE_DRIVER=supabase` and `TEST_SUPABASE_STORAGE_BUCKET` if testing cloud storage; otherwise storage defaults safely to the local driver).
 3. **Migrate the test database** (`database/schemas/schema.sql` plus `database/migrations/0002`–`0012` in order, skipping rollback files): set **both** `DIRECT_URL` and `DATABASE_URL` to your test database URL and run `npm run db:migrate`.
-4. **Seed baseline test fixtures** (required by 6 of the DB/security test suites): with `DATABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SEED_*` pointed at the test project (`NODE_ENV !== "production"`), run `npm run db:seed`.
-5. **Run the DB suite**: execute `npm run test:db`.
+4. **Seed baseline test fixtures** (required by 6 of the DB/security test suites): with `NODE_ENV=test` and `DATABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SEED_*` pointed at the test project, run `npm run db:seed`.
+5. **Run the DB suite**: execute `npm run test:db` (runs test files serially via `--no-file-parallelism` with a 60s timeout because the test database is remote).
 
 ```powershell
 # Apply pending database migrations
