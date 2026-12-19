@@ -1084,14 +1084,19 @@ export class SubmissionController {
         if (!assignment) {
           return res.status(404).json({ success: false, error: "Assignment not found" });
         }
+        if (student) {
+          if (assignment.sectionId !== student.sectionId) {
+            return res.status(403).json({
+              success: false,
+              error:
+                "Forbidden: You are not enrolled in the section for this coursework assignment.",
+            });
+          }
+        } else {
+          await db.assertSectionAccess(assignment.sectionId, user);
+        }
         contextType = "assignment";
         assignmentTitle = assignment.title;
-        if (student && assignment.sectionId !== student.sectionId) {
-          return res.status(403).json({
-            success: false,
-            error: "Forbidden: You are not enrolled in the section for this coursework assignment.",
-          });
-        }
       } else if (body.projectId) {
         const groups = await db.getProjectGroups(user, student?.sectionId);
         const project = groups.find((g) => g.id === body.projectId);
