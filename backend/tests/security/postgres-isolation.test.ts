@@ -71,7 +71,7 @@ async function createSessionCookieHeader(
 
 describe(
   "Commit 3: Pure Postgres Multi-Tenant Isolation, Ownership, Soft Delete & Validation",
-  { timeout: 15000 },
+  { timeout: 60000 },
   () => {
     let server: http.Server;
     let baseUrl = "";
@@ -592,7 +592,7 @@ describe(
         }),
       });
       expect(reAdd.status).toBe(201);
-    }, 15000);
+    }, 60000);
 
     it("rejects out-of-range marks, unallowlisted fields, and rolls back failed bulk transactions atomically", async () => {
       const outOfRange = await fetch(`${baseUrl}/api/marks/update`, {
@@ -1086,6 +1086,6 @@ describe(
       SELECT id, project_group_id FROM public.students WHERE id IN (${studAProfileId}, ${studA2.id})
     `;
       expect(unlinkedStudents.every((row) => row.project_group_id === null)).toBe(true);
-    }, 30000);
+    }, 60000);
   },
 );

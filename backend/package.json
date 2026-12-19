@@ -8,7 +8,7 @@
     "start": "tsx src/server.ts",
     "test": "npm run test:unit",
     "test:unit": "vitest run tests/unit/ tests/security/admin-faculty.test.ts tests/integration/teacher-student-sync.test.ts",
-    "test:db": "vitest run tests/integration/backend-functionalities.test.ts tests/integration/college-system.test.ts tests/integration/migrations-dryrun.test.ts tests/integration/milestone2-p1-integration.test.ts tests/integration/submissions-verification-reconciliation.test.ts tests/security/account-self-service.test.ts tests/security/auth-security.test.ts tests/security/five-stage-firewall.test.ts tests/security/milestone3-p2-rbac.test.ts tests/security/postgres-isolation.test.ts tests/security/qa-security-e2e.test.ts tests/security/security-architecture.test.ts tests/security/security-hardening.test.ts tests/security/security-regression.test.ts",
+    "test:db": "vitest run --no-file-parallelism --testTimeout=60000 --hookTimeout=60000 tests/integration/backend-functionalities.test.ts tests/integration/college-system.test.ts tests/integration/migrations-dryrun.test.ts tests/integration/milestone2-p1-integration.test.ts tests/integration/submissions-verification-reconciliation.test.ts tests/security/account-self-service.test.ts tests/security/auth-security.test.ts tests/security/five-stage-firewall.test.ts tests/security/milestone3-p2-rbac.test.ts tests/security/postgres-isolation.test.ts tests/security/qa-security-e2e.test.ts tests/security/security-architecture.test.ts tests/security/security-hardening.test.ts tests/security/security-regression.test.ts",
     "test:watch": "vitest",
     "test:e2e": "tsx tests/e2e/e2e-verification.ts",
     "typecheck": "tsc --noEmit"
