@@ -365,5 +365,4 @@ export const ReconciliationAlertIdSchema = prefixedIdSchema(
   "reconciliation alert ID",
 );
 export const NotificationIdSchema = prefixedIdSchema(["notif", "ntf"], "notification ID");
-export const MarketplaceListingIdSchema = prefixedIdSchema("mkt", "marketplace listing ID");
 export const ScannerSubjectIdSchema = prefixedIdSchema("subj", "scanner subject ID");
