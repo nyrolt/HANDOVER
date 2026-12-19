@@ -103,6 +103,42 @@ function hasLocalForensicsKey() {
   return fs.existsSync(path.join(rootDir, "forensics.key"));
 }
 
+const FORENSICS_ENV_ALLOWLIST = [
+  "PATH",
+  "SYSTEMROOT",
+  "WINDIR",
+  "TEMP",
+  "TMP",
+  "LANG",
+  "FORENSICS_DECRYPTION_KEY",
+  "TEACHER_SCAN_INTERNAL_TOKEN",
+  "TEACHER_SCAN_HOST",
+  "TEACHER_SCAN_PORT",
+  "TEACHER_SCAN_ENV",
+  "NODE_ENV",
+];
+
+function buildForensicsChildEnv(overrides = {}) {
+  const env = {
+    PYTHONNOUSERSITE: "1",
+    PYTHONUTF8: "1",
+    PYTHONIOENCODING: "utf-8",
+  };
+  const lookup = new Map();
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v !== undefined) {
+      lookup.set(k.toUpperCase(), v);
+    }
+  }
+  for (const key of FORENSICS_ENV_ALLOWLIST) {
+    const val = lookup.get(key);
+    if (val !== undefined) {
+      env[key] = val;
+    }
+  }
+  return { ...env, ...overrides };
+}
+
 function resolveForensicsPython() {
   const winPy = path.join(rootDir, "forensics", ".venv", "Scripts", "python.exe");
   const unixPy = path.join(rootDir, "forensics", ".venv", "bin", "python");
@@ -154,10 +190,11 @@ if (mode === "build") {
     );
     process.exit(0);
   }
+  const host = (process.env["TEACHER_SCAN_HOST"] || "").trim() || "127.0.0.1";
   const pyExe = resolveForensicsPython();
   const scriptPath = path.join(rootDir, "forensics", "app.py");
-  console.log(`[handover] Starting Forensics engine via ${pyExe}`);
-  runChild(pyExe, [scriptPath], { ...process.env });
+  console.log(`[handover] Starting Forensics engine via ${pyExe} on ${host}`);
+  runChild(pyExe, [scriptPath], buildForensicsChildEnv({ TEACHER_SCAN_HOST: host }));
 } else if (mode === "forensics-host") {
   loadRootEnvIfPresent();
   if (!hasLocalForensicsKey()) {
@@ -170,31 +207,36 @@ if (mode === "build") {
   if (
     !internalToken ||
     internalToken === "CHANGE_ME_RANDOM_HEX_TOKEN" ||
-    internalToken.length < 16
+    internalToken.length < 32
   ) {
     console.error(
-      "[handover] ERROR: Set a strong TEACHER_SCAN_INTERNAL_TOKEN (>= 16 chars) before hosting the Forensics API.",
+      "[handover] ERROR: Set a strong TEACHER_SCAN_INTERNAL_TOKEN (>= 32 chars) before hosting the Forensics API.",
     );
     process.exit(1);
   }
+  const host = (process.env["TEACHER_SCAN_HOST"] || "").trim() || "127.0.0.1";
   const port = process.env["TEACHER_SCAN_PORT"] || "8000";
   const pyExe = resolveForensicsPython();
   const scriptPath = path.join(rootDir, "forensics", "app.py");
   console.log("=================================================================");
   console.log(`[handover] Hosting PRIVATE Forensics API (production hardened)`);
-  console.log(`           Listen URL : http://127.0.0.1:${port}`);
+  console.log(`           Listen URL : http://${host}:${port}`);
   console.log(`           Auth       : X-Teacher-Scan-Token required on /api/inspect`);
   console.log(`           Docs / UI  : Disabled (404 on /, /docs, /redoc, /openapi.json)`);
   console.log(
-    `           Expose via : HTTPS reverse proxy or cloudflared tunnel --url http://127.0.0.1:${port}`,
+    `           Expose via : HTTPS reverse proxy or cloudflared tunnel --url http://${host}:${port}`,
   );
   console.log("=================================================================");
-  runChild(pyExe, [scriptPath], {
-    ...process.env,
-    NODE_ENV: "production",
-    TEACHER_SCAN_ENV: "production",
-    TEACHER_SCAN_PORT: port,
-  });
+  runChild(
+    pyExe,
+    [scriptPath],
+    buildForensicsChildEnv({
+      NODE_ENV: "production",
+      TEACHER_SCAN_ENV: "production",
+      TEACHER_SCAN_HOST: host,
+      TEACHER_SCAN_PORT: port,
+    }),
+  );
 } else {
   console.error(
     `Unknown mode "${mode}". Use: build | frontend | server | forensics | forensics-host`,

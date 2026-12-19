@@ -2,9 +2,11 @@ import path from "node:path";
 import fs from "node:fs";
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
+import { z } from "zod";
 import { DEFAULT_TEMP_DIR, FORENSICS_SCRIPT_PATH, REPO_ROOT } from "../config/paths";
 import { assertAllowedEgressUrl } from "../middleware/firewall.middleware";
 import { logger } from "../config/logger";
+import { FileStorageService } from "./fileStorage.service";
 
 export interface EditPredictionResult {
   isEdited: boolean;
@@ -44,22 +46,79 @@ export interface PythonForensicsResult {
   error?: string;
 }
 
-type RawSignal = {
-  category?: string;
-  signal?: string;
-  points?: number;
-  details?: string;
-  detail?: string;
-};
+const ForensicsSignalSchema = z
+  .object({
+    category: z.string().max(100).optional(),
+    signal: z.string().max(200).optional(),
+    points: z.number().finite().min(-100).max(100).optional(),
+    details: z.string().max(1000).optional(),
+    detail: z.string().max(1000).optional(),
+  })
+  .strict();
+
+const EditPredictionSchema = z
+  .object({
+    isEdited: z.boolean(),
+    prediction: z.enum(["EDITED", "ORIGINAL"]),
+    confidence: z.number().finite().min(0).max(100),
+    summary: z.string().max(2000),
+    author: z.string().max(500).default("Unknown"),
+    lastModifiedBy: z.string().max(500).default("Unknown"),
+    authorMismatch: z.boolean().default(false),
+    revisionCount: z.number().int().min(0).max(100_000).default(1),
+    totalEditingTimeMinutes: z.number().finite().min(0).max(10_000_000).nullable().default(null),
+    editIndicators: z.array(z.string().max(500)).max(200).default([]),
+  })
+  .strict();
+
+export const ForensicsEngineResponseSchema = z
+  .object({
+    success: z.literal(true),
+    fileName: z.string().max(500).optional(),
+    fileSizeBytes: z
+      .number()
+      .int()
+      .min(0)
+      .max(25 * 1024 * 1024)
+      .default(0),
+    fileSizeHuman: z.string().max(64).default("Unknown"),
+    sha256: z.string().max(128).default(""),
+    entropy: z.number().finite().min(0).max(8.5).default(0),
+    riskScore: z.number().finite().min(0).max(100),
+    badgeLevel: z.string().max(32).default("ok"),
+    verdict: z.string().max(500).default("Original / Clean"),
+    editPrediction: EditPredictionSchema,
+    inspectedAt: z.string().max(64).optional(),
+    signals: z.array(ForensicsSignalSchema).max(200).default([]),
+    automatedAiIndicators: z.array(z.string().max(500)).max(200).default([]),
+    warnings: z.array(z.string().max(500)).max(200).default([]),
+    metadata: z
+      .record(z.string().max(100), z.record(z.string().max(100), z.unknown()))
+      .refine((m) => Object.keys(m).length <= 100, "Too many metadata sections")
+      .default({}),
+    rawArtifacts: z
+      .record(z.string().max(100), z.string().max(50_000))
+      .refine((r) => Object.keys(r).length <= 50, "Too many raw artifacts")
+      .optional(),
+  })
+  .strict();
 
 export class PythonForensicsService {
+  private static readonly MAX_FILE_BYTES = 25 * 1024 * 1024;
+  private static readonly MAX_INSPECT_TIMEOUT_MS = 60_000;
+  private static readonly MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+  private static readonly MAX_CONCURRENT_CLI = 2;
+  private static activeCliRuns = 0;
+  private static cliWaitQueue: Array<() => void> = [];
+
   private static getServiceBaseUrl(): string {
     return (process.env["TEACHER_SCAN_URL"] || "http://127.0.0.1:8000").replace(/\/+$/, "");
   }
 
   private static getInspectTimeoutMs(): number {
     const parsed = parseInt(process.env["TEACHER_SCAN_TIMEOUT_MS"] || "20000", 10);
-    return Number.isFinite(parsed) && parsed >= 2000 ? parsed : 20000;
+    if (!Number.isFinite(parsed) || parsed < 2000) return 20000;
+    return Math.min(parsed, this.MAX_INSPECT_TIMEOUT_MS);
   }
 
   private static getAppScriptPath(): string {
@@ -82,45 +141,41 @@ export class PythonForensicsService {
     return DEFAULT_TEMP_DIR;
   }
 
-  private static normalizeParsedResult(
-    parsed: Omit<Partial<PythonForensicsResult>, "signals"> & { signals?: RawSignal[] },
-    filename: string,
-  ): PythonForensicsResult {
-    const normalizedSignals = (parsed.signals || []).map((s) => ({
-      category: String(s.category || "Forensics"),
-      signal: String(s.signal || "Signal"),
-      points: Number(s.points || 0),
-      details: String(s.details ?? s.detail ?? ""),
+  private static normalizeParsedResult(raw: unknown, filename: string): PythonForensicsResult {
+    const validated = ForensicsEngineResponseSchema.safeParse(raw);
+    if (!validated.success) {
+      logger.warn("PythonForensicsService rejected invalid engine response", {
+        issueCount: validated.error.issues.length,
+        firstIssue: validated.error.issues[0]?.path.join(".") || "root",
+      });
+      return this.createFallbackResult(filename, false, "Forensics inspection failed");
+    }
+
+    const data = validated.data;
+    const normalizedSignals = data.signals.map((s) => ({
+      category: s.category || "Forensics",
+      signal: s.signal || "Signal",
+      points: s.points ?? 0,
+      details: s.details ?? s.detail ?? "",
     }));
 
     return {
-      success: true,
-      fileName: parsed.fileName || filename,
-      fileSizeBytes: parsed.fileSizeBytes || 0,
-      fileSizeHuman: parsed.fileSizeHuman || "Unknown",
-      sha256: parsed.sha256 || "",
-      entropy: parsed.entropy || 0,
-      riskScore: parsed.riskScore || 0,
-      badgeLevel: parsed.badgeLevel || "ok",
-      verdict: parsed.verdict || "Original / Clean",
-      editPrediction: parsed.editPrediction || {
-        isEdited: false,
-        prediction: "ORIGINAL",
-        confidence: 90,
-        summary: "No editing anomalies identified.",
-        author: "Unknown",
-        lastModifiedBy: "Unknown",
-        authorMismatch: false,
-        revisionCount: 1,
-        totalEditingTimeMinutes: null,
-        editIndicators: [],
-      },
-      inspectedAt: parsed.inspectedAt || new Date().toISOString(),
+      success: data.success,
+      fileName: data.fileName || filename,
+      fileSizeBytes: data.fileSizeBytes,
+      fileSizeHuman: data.fileSizeHuman,
+      sha256: data.sha256,
+      entropy: data.entropy,
+      riskScore: data.riskScore,
+      badgeLevel: data.badgeLevel,
+      verdict: data.verdict,
+      editPrediction: data.editPrediction,
+      inspectedAt: data.inspectedAt || new Date().toISOString(),
       signals: normalizedSignals,
-      automatedAiIndicators: parsed.automatedAiIndicators || [],
-      warnings: parsed.warnings || [],
-      metadata: parsed.metadata || {},
-      rawArtifacts: parsed.rawArtifacts,
+      automatedAiIndicators: data.automatedAiIndicators,
+      warnings: data.warnings,
+      metadata: data.metadata,
+      rawArtifacts: data.rawArtifacts,
     };
   }
 
@@ -146,17 +201,98 @@ export class PythonForensicsService {
   }
 
   private static isCliFallbackAllowed(): boolean {
+    if (process.env["NODE_ENV"] === "production") {
+      return false;
+    }
     if (this.isRemoteServiceConfigured()) {
       return false;
     }
     if (!this.hasLocalDecryptionKey()) {
       return false;
     }
-    if (process.env["NODE_ENV"] === "production") {
-      return process.env["ALLOW_FORENSICS_CLI_FALLBACK"] === "true";
-    }
     return true;
   }
+
+  private static isConnectionRefusedError(err: unknown): boolean {
+    if (!err || typeof err !== "object") return false;
+    const rec = err as {
+      name?: string;
+      code?: string;
+      message?: string;
+      cause?: { code?: string; errors?: Array<{ code?: string }> };
+    };
+    if (rec.name === "AbortError") return false;
+    if (rec.code === "ECONNREFUSED") return true;
+    if (rec.cause?.code === "ECONNREFUSED") return true;
+    if (Array.isArray(rec.cause?.errors)) {
+      if (rec.cause.errors.some((e) => e?.code === "ECONNREFUSED")) return true;
+    }
+    return typeof rec.message === "string" && rec.message.includes("ECONNREFUSED");
+  }
+
+  private static async readResponseTextWithLimit(res: Response, maxBytes: number): Promise<string> {
+    const contentLengthHeader = res.headers.get("content-length");
+    if (contentLengthHeader) {
+      const declared = Number(contentLengthHeader);
+      if (Number.isFinite(declared) && declared > maxBytes) {
+        throw new Error("Forensics HTTP response exceeds maximum allowed size");
+      }
+    }
+
+    if (!res.body) {
+      const text = await res.text();
+      if (Buffer.byteLength(text, "utf8") > maxBytes) {
+        throw new Error("Forensics HTTP response exceeds maximum allowed size");
+      }
+      return text;
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => {});
+            throw new Error("Forensics HTTP response exceeds maximum allowed size");
+          }
+          chunks.push(value);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return Buffer.concat(chunks, totalBytes).toString("utf8");
+  }
+
+  private static async acquireCliSlot(): Promise<void> {
+    if (this.activeCliRuns < this.MAX_CONCURRENT_CLI) {
+      this.activeCliRuns++;
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      this.cliWaitQueue.push(() => {
+        this.activeCliRuns++;
+        resolve();
+      });
+    });
+  }
+
+  private static releaseCliSlot(): void {
+    this.activeCliRuns = Math.max(0, this.activeCliRuns - 1);
+    const next = this.cliWaitQueue.shift();
+    if (next) {
+      next();
+    }
+  }
+
+  private static readonly GENERIC_FAILURE_MESSAGE = "Forensics inspection failed";
 
   private static getCliDisabledReason(): string {
     if (this.isRemoteServiceConfigured()) {
@@ -174,19 +310,45 @@ export class PythonForensicsService {
   ): Promise<PythonForensicsResult> {
     const filename = originalFilename || path.basename(filePath);
     if (!fs.existsSync(filePath)) {
-      return this.createFallbackResult(filename, false, "File does not exist on disk.");
+      logger.warn("PythonForensicsService scanFile target missing", { filename });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
+    }
+
+    let fileSize = 0;
+    try {
+      const stat = await fs.promises.stat(filePath);
+      fileSize = stat.size;
+    } catch (err) {
+      logger.warn("PythonForensicsService scanFile stat failed", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
+    }
+
+    if (fileSize === 0 || fileSize > this.MAX_FILE_BYTES) {
+      logger.warn("PythonForensicsService rejected file outside size bounds", {
+        fileSize,
+        maxBytes: this.MAX_FILE_BYTES,
+      });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     try {
       const buffer = await fs.promises.readFile(filePath);
       const httpResult = await this.tryHttpInspectBuffer(buffer, filename);
       if (httpResult) return httpResult;
-    } catch {
-      // Fall back to CLI below when permitted
+    } catch (err) {
+      logger.warn("PythonForensicsService scanFile HTTP attempt failed", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     if (!this.isCliFallbackAllowed()) {
-      return this.createFallbackResult(filename, false, this.getCliDisabledReason());
+      logger.warn("PythonForensicsService CLI fallback disabled", {
+        reason: this.getCliDisabledReason(),
+      });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     return this.runCliInspect(filePath, filename);
@@ -194,24 +356,38 @@ export class PythonForensicsService {
 
   /**
    * Scans an in-memory Buffer: attempts HTTP microservice directly first (zero disk I/O),
-   * falling back to temp-file CLI execution only when HTTP is unavailable and fallback is permitted.
+   * falling back to temp-file CLI execution only on connection refused in non-production.
    */
   public static async scanBuffer(
     buffer: Buffer,
     originalFilename: string,
   ): Promise<PythonForensicsResult> {
+    if (buffer.length === 0 || buffer.length > this.MAX_FILE_BYTES) {
+      logger.warn("PythonForensicsService rejected buffer outside size bounds", {
+        fileSize: buffer.length,
+        maxBytes: this.MAX_FILE_BYTES,
+      });
+      return this.createFallbackResult(originalFilename, false, this.GENERIC_FAILURE_MESSAGE);
+    }
+
     try {
       const httpResult = await this.tryHttpInspectBuffer(buffer, originalFilename);
       if (httpResult) {
         httpResult.fileName = originalFilename;
         return httpResult;
       }
-    } catch {
-      // Fallback to local CLI if permitted
+    } catch (err) {
+      logger.warn("PythonForensicsService scanBuffer HTTP attempt failed", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      return this.createFallbackResult(originalFilename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     if (!this.isCliFallbackAllowed()) {
-      return this.createFallbackResult(originalFilename, false, this.getCliDisabledReason());
+      logger.warn("PythonForensicsService CLI fallback disabled", {
+        reason: this.getCliDisabledReason(),
+      });
+      return this.createFallbackResult(originalFilename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     const tempDir = this.getTempDir();
@@ -236,48 +412,92 @@ export class PythonForensicsService {
     }
   }
 
-  private static runCliInspect(filePath: string, filename: string): Promise<PythonForensicsResult> {
-    return new Promise((resolve) => {
-      const script = this.getAppScriptPath();
-      if (!fs.existsSync(script)) {
-        return resolve(
-          this.createFallbackResult(filename, false, `Teacher Scan/app.py not found at ${script}`),
-        );
+  private static readonly FORENSICS_ENV_ALLOWLIST = [
+    "PATH",
+    "SYSTEMROOT",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "LANG",
+    "FORENSICS_DECRYPTION_KEY",
+    "TEACHER_SCAN_INTERNAL_TOKEN",
+    "TEACHER_SCAN_HOST",
+    "TEACHER_SCAN_PORT",
+    "TEACHER_SCAN_ENV",
+    "NODE_ENV",
+  ] as const;
+
+  private static buildChildEnv(): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = {
+      PYTHONNOUSERSITE: "1",
+      PYTHONUTF8: "1",
+      PYTHONIOENCODING: "utf-8",
+    };
+    const lookup = new Map<string, string>();
+    for (const [k, v] of Object.entries(process.env)) {
+      if (v !== undefined) {
+        lookup.set(k.toUpperCase(), v);
       }
+    }
+    for (const key of this.FORENSICS_ENV_ALLOWLIST) {
+      const val = lookup.get(key);
+      if (val !== undefined) {
+        env[key] = val;
+      }
+    }
+    return env;
+  }
 
-      const pythonExe = this.getPythonExecutable(script);
-      execFile(
-        pythonExe,
-        [script, filePath],
-        { maxBuffer: 10 * 1024 * 1024, timeout: this.getInspectTimeoutMs() },
-        (error, stdout, stderr) => {
-          if (error) {
-            return resolve(
-              this.createFallbackResult(
-                filename,
-                false,
-                `Forensics execution error: ${error.message} (${stderr || ""})`,
-              ),
-            );
-          }
+  private static async runCliInspect(
+    filePath: string,
+    filename: string,
+  ): Promise<PythonForensicsResult> {
+    const script = this.getAppScriptPath();
+    if (!fs.existsSync(script)) {
+      logger.error("PythonForensicsService CLI script not found", undefined, { script });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
+    }
 
-          try {
-            const parsed = JSON.parse(stdout.trim()) as Partial<PythonForensicsResult> & {
-              signals?: RawSignal[];
-            };
-            return resolve(this.normalizeParsedResult(parsed, filename));
-          } catch (parseErr) {
-            return resolve(
-              this.createFallbackResult(
-                filename,
-                false,
-                `Failed to parse forensics JSON: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
-              ),
-            );
-          }
-        },
-      );
-    });
+    await this.acquireCliSlot();
+    try {
+      return await new Promise<PythonForensicsResult>((resolve) => {
+        const pythonExe = this.getPythonExecutable(script);
+        execFile(
+          pythonExe,
+          [script, filePath],
+          {
+            maxBuffer: 10 * 1024 * 1024,
+            timeout: this.getInspectTimeoutMs(),
+            killSignal: "SIGKILL",
+            env: this.buildChildEnv(),
+          },
+          (error, stdout, stderr) => {
+            if (error) {
+              logger.error("PythonForensicsService CLI execution failed", error, {
+                stderr: String(stderr || "").slice(0, 1000),
+              });
+              return resolve(
+                this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE),
+              );
+            }
+
+            try {
+              const parsed: unknown = JSON.parse(stdout.trim());
+              return resolve(this.normalizeParsedResult(parsed, filename));
+            } catch (parseErr) {
+              logger.warn("PythonForensicsService CLI returned invalid JSON", {
+                reason: parseErr instanceof Error ? parseErr.message : String(parseErr),
+              });
+              return resolve(
+                this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE),
+              );
+            }
+          },
+        );
+      });
+    } finally {
+      this.releaseCliSlot();
+    }
   }
 
   private static async tryHttpInspectBuffer(
@@ -287,33 +507,47 @@ export class PythonForensicsService {
     const baseUrl = this.getServiceBaseUrl();
     try {
       const parsed = new URL(baseUrl);
+      const allowInsecureRemote =
+        process.env["NODE_ENV"] !== "production" &&
+        process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] === "true";
       if (
         !this.isLoopbackHostname(parsed.hostname) &&
         parsed.protocol !== "https:" &&
-        process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] !== "true"
+        !allowInsecureRemote
       ) {
-        const reason =
-          "Remote Forensics API must use HTTPS (configure TEACHER_SCAN_URL with https://).";
         logger.warn("PythonForensicsService rejected insecure remote URL", {
           host: parsed.hostname,
           protocol: parsed.protocol,
         });
-        return this.createFallbackResult(filename, false, reason);
+        return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
       }
       assertAllowedEgressUrl(baseUrl);
     } catch (egressErr) {
       const reason =
         egressErr instanceof Error ? egressErr.message : "Blocked forensics egress URL";
       logger.warn("PythonForensicsService blocked egress URL", { reason });
-      return this.createFallbackResult(filename, false, reason);
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     }
 
     // Send POST /api/inspect directly without a redundant pre-flight GET /health round-trip
+    const safeFilename = FileStorageService.sanitizeFilename(filename);
     const formData = new FormData();
-    formData.append("file", new Blob([new Uint8Array(buffer)]), filename);
+    formData.append("file", new Blob([new Uint8Array(buffer)]), safeFilename);
 
     const headers: Record<string, string> = {};
-    const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim();
+    const internalToken = process.env["TEACHER_SCAN_INTERNAL_TOKEN"]?.trim() || "";
+    if (process.env["NODE_ENV"] === "production") {
+      if (internalToken.length < 32 || internalToken === "CHANGE_ME_RANDOM_HEX_TOKEN") {
+        logger.error(
+          "PythonForensicsService blocked scan: TEACHER_SCAN_INTERNAL_TOKEN missing or shorter than 32 characters in production",
+        );
+        return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
+      }
+    } else if (!internalToken) {
+      logger.warn(
+        "PythonForensicsService TEACHER_SCAN_INTERNAL_TOKEN is unset in non-production mode",
+      );
+    }
     if (internalToken) {
       headers["X-Teacher-Scan-Token"] = internalToken;
     }
@@ -326,30 +560,30 @@ export class PythonForensicsService {
         method: "POST",
         headers,
         body: formData,
+        redirect: "error",
         signal: inspectController.signal,
       });
 
       if (!res.ok) {
-        const errText = await res.text().catch(() => "");
+        const errText = await this.readResponseTextWithLimit(res, 4096).catch(() => "");
         logger.warn("PythonForensicsService HTTP /api/inspect failed", {
           statusCode: res.status,
           detail: errText.slice(0, 200),
         });
-        if (res.status === 401 || res.status === 403 || res.status === 413) {
-          return this.createFallbackResult(
-            filename,
-            false,
-            `Forensics HTTP service rejected request (${res.status})`,
-          );
-        }
+        return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
+      }
+
+      const rawText = await this.readResponseTextWithLimit(res, this.MAX_HTTP_RESPONSE_BYTES);
+      const parsed: unknown = JSON.parse(rawText);
+      return this.normalizeParsedResult(parsed, filename);
+    } catch (err) {
+      if (this.isConnectionRefusedError(err)) {
         return null;
       }
-      const parsed = (await res.json()) as Partial<PythonForensicsResult> & {
-        signals?: RawSignal[];
-      };
-      return this.normalizeParsedResult(parsed, filename);
-    } catch {
-      return null;
+      logger.warn("PythonForensicsService HTTP /api/inspect aborted or invalid", {
+        reason: err instanceof Error ? err.message : String(err),
+      });
+      return this.createFallbackResult(filename, false, this.GENERIC_FAILURE_MESSAGE);
     } finally {
       clearTimeout(inspectTimer);
     }

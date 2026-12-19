@@ -99,7 +99,9 @@ export function assertAllowedEgressUrl(rawUrl: string): URL {
       if (
         parsedForensics.protocol === "https:" ||
         (parsedForensics.protocol === "http:" &&
-          (isLoopback || process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] === "true"))
+          (isLoopback ||
+            (process.env["NODE_ENV"] !== "production" &&
+              process.env["ALLOW_INSECURE_REMOTE_FORENSICS"] === "true")))
       ) {
         forensicsHost = fh;
       }
