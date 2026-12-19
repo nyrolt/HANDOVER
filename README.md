@@ -137,14 +137,22 @@ npm test
 # Run offline backend unit/RBAC tests only
 npm run test:unit
 
-# Run the 15 database-backed backend integration & security tests (requires TEST_DATABASE_URL)
+# Run the 14 database-backed backend integration & security tests (requires TEST_* env vars)
 npm run test:db
 
 # Run live E2E HTTP verification
 npm run test:e2e
 ```
 
-**Test Database Guard**: `npm test` and `npm run test:unit` run only offline, mocked suites and never contact PostgreSQL. The 15 database-backed integration and security test files live under `npm run test:db` and require an explicit `TEST_DATABASE_URL` environment variable pointing to a dedicated test database. Under Vitest, [backend/tests/setup.ts](backend/tests/setup.ts) and [backend/src/config/database.ts](backend/src/config/database.ts) prevent `.env`'s `DATABASE_URL` from being used; if `TEST_DATABASE_URL` is unset, any DB test fails closed with `"Set TEST_DATABASE_URL to run DB tests"` without opening a connection.
+**Test Database Guard**: `npm test` and `npm run test:unit` run only offline, mocked suites and never contact PostgreSQL, Supabase Auth, or Supabase Storage. The 14 database-backed integration and security test files live under `npm run test:db` and require explicit `TEST_*` environment variables pointing to a dedicated test project. Under Vitest, [backend/tests/setup.ts](backend/tests/setup.ts) and [backend/src/config/database.ts](backend/src/config/database.ts) blank out `.env` Postgres, Supabase, and Storage keys before `dotenv` loads so missing `TEST_*` variables fail closed without opening a connection.
+
+#### Running DB tests safely
+
+1. **Create a separate test Supabase project** (never point `TEST_*` variables at your development or production Supabase project).
+2. **Set the `TEST_*` environment variables** in your shell before running tests: `TEST_DATABASE_URL`, `TEST_SUPABASE_URL`, `TEST_SUPABASE_ANON_KEY`, and `TEST_SUPABASE_SERVICE_KEY` (optionally `TEST_STORAGE_DRIVER=supabase` and `TEST_SUPABASE_STORAGE_BUCKET` if testing cloud storage; otherwise storage defaults safely to the local driver).
+3. **Migrate the test database** (`database/schemas/schema.sql` plus `database/migrations/0002`–`0012` in order, skipping rollback files): set **both** `DIRECT_URL` and `DATABASE_URL` to your test database URL and run `npm run db:migrate`.
+4. **Seed baseline test fixtures** (required by 6 of the DB/security test suites): with `DATABASE_URL`, `SUPABASE_URL`, `VITE_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SEED_*` pointed at the test project (`NODE_ENV !== "production"`), run `npm run db:seed`.
+5. **Run the DB suite**: execute `npm run test:db`.
 
 ```powershell
 # Apply pending database migrations
