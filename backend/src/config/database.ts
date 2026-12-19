@@ -9,11 +9,16 @@ if (fs.existsSync(ROOT_ENV_PATH)) {
   dotenv.config({ path: ROOT_ENV_PATH });
 }
 
-export const SUPABASE_URL = process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "";
-export const SUPABASE_KEY =
-  process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_ANON_KEY"] || "";
-export const SUPABASE_SERVICE_ROLE_KEY = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
 const isVitest = process.env["VITEST"] === "true";
+export const SUPABASE_URL = isVitest
+  ? process.env["TEST_SUPABASE_URL"]?.trim() || ""
+  : process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"] || "";
+export const SUPABASE_KEY = isVitest
+  ? process.env["TEST_SUPABASE_ANON_KEY"]?.trim() || ""
+  : process.env["SUPABASE_PUBLISHABLE_KEY"] || process.env["VITE_SUPABASE_ANON_KEY"] || "";
+export const SUPABASE_SERVICE_ROLE_KEY = isVitest
+  ? process.env["TEST_SUPABASE_SERVICE_KEY"]?.trim() || ""
+  : process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
 export const DATABASE_URL = isVitest
   ? process.env["TEST_DATABASE_URL"]?.trim() || ""
   : process.env["DATABASE_URL"] || "";
@@ -32,7 +37,11 @@ const SERVER_CLIENT_OPTIONS = {
  */
 export function createSupabaseAuthClient(): SupabaseClient {
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    throw new Error("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured in .env");
+    throw new Error(
+      isVitest
+        ? "Set TEST_SUPABASE_URL and TEST_SUPABASE_ANON_KEY to run Supabase Auth tests"
+        : "SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured in .env",
+    );
   }
   return createClient(SUPABASE_URL, SUPABASE_KEY, SERVER_CLIENT_OPTIONS);
 }
@@ -51,7 +60,11 @@ export const supabaseAdmin =
 
 export function getSupabaseAdmin(): SupabaseClient {
   if (!supabaseAdmin) {
-    throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured in .env");
+    throw new Error(
+      isVitest
+        ? "Set TEST_SUPABASE_URL and TEST_SUPABASE_SERVICE_KEY to run Supabase Admin tests"
+        : "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured in .env",
+    );
   }
   return supabaseAdmin;
 }
