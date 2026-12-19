@@ -13,7 +13,7 @@ Even if an outer network or application control were bypassed, Stage 5 enforces 
 
 ## 3. Object Storage Boundary (`STORAGE_DRIVER=supabase`)
 - In production, set `STORAGE_DRIVER=supabase` with a **private** Supabase Storage bucket (`SUPABASE_STORAGE_BUCKET=handover-submissions`).
-- Internal storage paths (`storage_path`, `stored_filename`) are stripped from public API responses; downloads are authorized server-side through `GET /api/submissions/files/:id/download` and `GET /api/student/marketplace/:id/image`.
+- Internal storage paths (`storage_path`, `stored_filename`) are stripped from public API responses; downloads are authorized server-side through `GET /api/submissions/files/:id/download`.
 - Outbound storage HTTP calls are gated by `assertAllowedEgressUrl()` to prevent SSRF.
 
 ## 4. Private Forensics Microservice Boundary (`TEACHER_SCAN_INTERNAL_TOKEN`)
