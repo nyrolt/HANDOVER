@@ -73,7 +73,7 @@ const EditPredictionSchema = z
 
 export const ForensicsEngineResponseSchema = z
   .object({
-    success: z.literal(true),
+    success: z.literal(true).optional(),
     fileName: z.string().max(500).optional(),
     fileSizeBytes: z
       .number()
@@ -160,7 +160,7 @@ export class PythonForensicsService {
     }));
 
     return {
-      success: data.success,
+      success: data.success ?? true,
       fileName: data.fileName || filename,
       fileSizeBytes: data.fileSizeBytes,
       fileSizeHuman: data.fileSizeHuman,
