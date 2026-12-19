@@ -2,6 +2,7 @@
 .env
 .env.*
 forensics.key
+test-db.env.ps1
 
 # Dependencies
 node_modules/
