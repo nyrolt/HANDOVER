@@ -1109,3 +1109,133 @@ paths:
         "201": { description: Document scanned and encrypted }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/workspace/resources:
+    get:
+      tags: [Workspace]
+      summary: List authorized Study Notes Vault resources
+      responses: { "200": { description: Resource list } }
+    post:
+      tags: [Workspace]
+      summary: Create a Study Notes Vault resource
+      responses: { "201": { description: Resource created } }
+
+  /api/workspace/resources/{id}:
+    patch:
+      tags: [Workspace]
+      summary: Update an owned Study Notes Vault resource
+      responses: { "200": { description: Resource updated } }
+    delete:
+      tags: [Workspace]
+      summary: Soft-delete an owned Study Notes Vault resource
+      responses: { "200": { description: Resource deleted } }
+
+  /api/workspace/resources/{id}/download:
+    get:
+      tags: [Workspace]
+      summary: Download an authorized Study Notes Vault attachment
+      responses: { "200": { description: Binary file } }
+
+  /api/workspace/projects:
+    get:
+      tags: [Workspace]
+      summary: List authorized Academic Projects
+      responses: { "200": { description: Project list } }
+    post:
+      tags: [Workspace]
+      summary: Publish an Academic Project
+      responses: { "201": { description: Project created } }
+
+  /api/workspace/projects/{id}:
+    patch:
+      tags: [Workspace]
+      summary: Update an owned Academic Project
+      responses: { "200": { description: Project updated } }
+    delete:
+      tags: [Workspace]
+      summary: Soft-delete an owned Academic Project
+      responses: { "200": { description: Project deleted } }
+
+  /api/workspace/projects/{id}/download:
+    get:
+      tags: [Workspace]
+      summary: Download an authorized Academic Project attachment
+      responses: { "200": { description: Binary file } }
+
+  /api/workspace/lab-documents:
+    get:
+      tags: [Workspace]
+      summary: List authorized Lab Repository documents
+      responses: { "200": { description: Lab document list } }
+    post:
+      tags: [Workspace]
+      summary: Upload a Lab Repository document
+      responses: { "201": { description: Lab document created } }
+
+  /api/workspace/lab-documents/{id}:
+    delete:
+      tags: [Workspace]
+      summary: Soft-delete an owned Lab Repository document
+      responses: { "200": { description: Lab document deleted } }
+
+  /api/workspace/lab-documents/{id}/download:
+    get:
+      tags: [Workspace]
+      summary: Download an authorized Lab Repository document
+      responses: { "200": { description: Binary file } }
+
+  /api/workspace/teams:
+    get:
+      tags: [Workspace]
+      summary: List open/visible Team Finder opportunities
+      responses: { "200": { description: Team posts } }
+    post:
+      tags: [Workspace]
+      summary: Create a Team Finder opportunity
+      responses: { "201": { description: Team post created } }
+
+  /api/workspace/teams/{id}:
+    patch:
+      tags: [Workspace]
+      summary: Update an owned Team Finder opportunity
+      responses: { "200": { description: Team post updated } }
+    delete:
+      tags: [Workspace]
+      summary: Soft-delete an owned Team Finder opportunity
+      responses: { "200": { description: Team post deleted } }
+
+  /api/workspace/teams/{id}/apply:
+    post:
+      tags: [Workspace]
+      summary: Apply to join a Team Finder opportunity
+      responses: { "201": { description: Application submitted } }
+
+  /api/workspace/teams/applications/me:
+    get:
+      tags: [Workspace]
+      summary: List current user's team applications
+      responses: { "200": { description: User applications } }
+
+  /api/workspace/teams/applications/{id}/withdraw:
+    post:
+      tags: [Workspace]
+      summary: Withdraw a pending team application
+      responses: { "200": { description: Application withdrawn } }
+
+  /api/workspace/teams/{id}/applications:
+    get:
+      tags: [Workspace]
+      summary: List applications for a leader-owned team post
+      responses: { "200": { description: Team applications } }
+
+  /api/workspace/teams/applications/{id}:
+    patch:
+      tags: [Workspace]
+      summary: Accept or reject a team application (team leader only)
+      responses: { "200": { description: Application reviewed } }
+
+  /api/workspace/teams/{id}/members/{memberId}:
+    delete:
+      tags: [Workspace]
+      summary: Remove a team member (team leader only)
+      responses: { "200": { description: Member removed } }

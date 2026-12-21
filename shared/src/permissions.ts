@@ -34,7 +34,13 @@ export type PermissionAction =
   | "update:notification"
   | "manage:faculty"
   | "read:scanner"
-  | "manage:scanner";
+  | "manage:scanner"
+  | "read:workspace"
+  | "create:workspace"
+  | "update:workspace"
+  | "delete:workspace"
+  | "apply:team"
+  | "manage:team";
 
 export type PermissionResource =
   | "section"
@@ -48,7 +54,12 @@ export type PermissionResource =
   | "verification"
   | "notification"
   | "faculty"
-  | "scanner";
+  | "scanner"
+  | "workspaceResource"
+  | "workspaceProject"
+  | "labDocument"
+  | "teamPost"
+  | "teamApplication";
 
 export interface PermissionContext {
   institutionId?: string | undefined;
@@ -135,7 +146,13 @@ export function can(
       case "convert:file":
       case "read:scanner":
       case "manage:scanner":
+      case "read:workspace":
+      case "create:workspace":
         return true;
+      case "update:workspace":
+      case "delete:workspace":
+      case "manage:team":
+        return Boolean(context?.targetUserId && context.targetUserId === user.id);
       case "submit:assignment":
         // Submissions are made by students
         return false;
@@ -190,7 +207,15 @@ export function can(
       case "update:notification":
       case "read:scanner":
       case "manage:scanner":
+      case "read:workspace":
+      case "create:workspace":
+      case "apply:team":
         return true;
+
+      case "update:workspace":
+      case "delete:workspace":
+      case "manage:team":
+        return Boolean(context?.targetUserId && context.targetUserId === user.id);
 
       case "verify:submission":
       case "review:submission":

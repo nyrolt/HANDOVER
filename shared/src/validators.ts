@@ -366,3 +366,132 @@ export const ReconciliationAlertIdSchema = prefixedIdSchema(
 );
 export const NotificationIdSchema = prefixedIdSchema(["notif", "ntf"], "notification ID");
 export const ScannerSubjectIdSchema = prefixedIdSchema("subj", "scanner subject ID");
+export const WorkspaceResourceIdSchema = prefixedIdSchema("res", "workspace resource ID");
+export const WorkspaceProjectIdSchema = prefixedIdSchema("wprj", "workspace project ID");
+export const LabDocumentIdSchema = prefixedIdSchema("lab", "lab document ID");
+export const TeamPostIdSchema = prefixedIdSchema("team", "team post ID");
+export const TeamApplicationIdSchema = prefixedIdSchema("tapp", "team application ID");
+export const TeamMemberIdSchema = prefixedIdSchema("tmem", "team member ID");
+
+const SafeHttpUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => !v || /^https?:\/\/.+/i.test(v), "Must be a valid http:// or https:// URL");
+
+const StringTagListSchema = z.array(z.string().trim().min(1).max(40)).max(20).default([]);
+
+export const WorkspaceResourceCategorySchema = z.enum([
+  "Lecture Notes",
+  "Study Guides",
+  "Question Banks",
+  "Practical Materials",
+  "Reference Documents",
+  "Other",
+]);
+
+export const WorkspaceVisibilitySchema = z.enum([
+  "private",
+  "group",
+  "section",
+  "course",
+  "institution",
+]);
+
+export const CreateWorkspaceResourceSchema = z.object({
+  title: z.string().trim().min(2, "Title is required").max(160),
+  description: z.string().trim().max(2000).default(""),
+  subject: z.string().trim().min(1, "Subject is required").max(100),
+  semester: z.string().trim().max(40).default(""),
+  category: WorkspaceResourceCategorySchema,
+  tags: StringTagListSchema,
+  visibility: WorkspaceVisibilitySchema.default("institution"),
+  resourceUrl: SafeHttpUrlSchema.optional(),
+  attachmentFilename: z.string().trim().max(255).optional(),
+  attachmentBase64: z.string().max(21_000_000).optional(),
+});
+
+export const UpdateWorkspaceResourceSchema = CreateWorkspaceResourceSchema.partial();
+
+export const CreateWorkspaceProjectSchema = z.object({
+  title: z.string().trim().min(2, "Project title is required").max(160),
+  shortDescription: z.string().trim().min(4, "Short description is required").max(300),
+  detailedDescription: z.string().trim().max(5000).default(""),
+  category: z.string().trim().min(2).max(60).default("Software"),
+  subject: z.string().trim().min(1, "Course/subject is required").max(100),
+  semester: z.string().trim().max(40).default(""),
+  technologies: StringTagListSchema,
+  skills: StringTagListSchema,
+  githubUrl: SafeHttpUrlSchema.optional(),
+  liveUrl: SafeHttpUrlSchema.optional(),
+  visibility: z.enum(["private", "section", "course", "institution"]).default("institution"),
+  status: z.enum(["active", "archived"]).default("active"),
+  contributors: z
+    .array(
+      z.object({
+        userId: z.string().trim().max(100).optional(),
+        displayName: z.string().trim().min(1).max(100),
+        role: z.string().trim().max(60).default("Contributor"),
+      }),
+    )
+    .max(20)
+    .default([]),
+  attachmentFilename: z.string().trim().max(255).optional(),
+  attachmentBase64: z.string().max(21_000_000).optional(),
+  coverBase64: z.string().max(7_000_000).optional(),
+});
+
+export const UpdateWorkspaceProjectSchema = CreateWorkspaceProjectSchema.partial();
+
+export const LabDocumentCategorySchema = z.enum([
+  "Lab Manual",
+  "Practical Assignment",
+  "Lab Record",
+  "Reference PDF",
+  "Programming Exercise",
+  "Source Code",
+  "Experiment Documentation",
+  "Course Document",
+]);
+
+export const CreateLabDocumentSchema = z.object({
+  title: z.string().trim().min(2, "Document title is required").max(160),
+  description: z.string().trim().max(2000).default(""),
+  subject: z.string().trim().min(1, "Subject is required").max(100),
+  semester: z.string().trim().max(40).default(""),
+  experimentNumber: z.string().trim().max(40).optional(),
+  category: LabDocumentCategorySchema,
+  visibility: z.enum(["private", "section", "course", "institution"]).default("institution"),
+  filename: z.string().trim().min(1, "File is required").max(255),
+  fileBase64: z.string().min(4, "File content is required").max(21_000_000),
+});
+
+export const CreateTeamPostSchema = z.object({
+  title: z.string().trim().min(2, "Team title is required").max(160),
+  description: z.string().trim().min(10, "Project description is required").max(3000),
+  category: z.string().trim().min(2).max(60).default("Academic Project"),
+  subject: z.string().trim().min(1, "Course/subject is required").max(100),
+  requiredSkills: StringTagListSchema,
+  technologies: StringTagListSchema,
+  rolesRecruiting: StringTagListSchema,
+  maxMembers: z.number().int().min(2).max(20),
+  currentMembers: z.number().int().min(1).max(20).default(1),
+  collaborationPreferences: z.string().trim().max(500).default(""),
+  applicationInstructions: z.string().trim().max(1000).default(""),
+  deadline: z.string().trim().max(30).optional(),
+  visibility: z.enum(["section", "course", "institution"]).default("institution"),
+});
+
+export const UpdateTeamPostSchema = CreateTeamPostSchema.partial().extend({
+  status: z.enum(["open", "closed"]).optional(),
+});
+
+export const CreateTeamApplicationSchema = z.object({
+  introduction: z.string().trim().min(5, "Short introduction is required").max(1500),
+  relevantSkills: z.string().trim().min(2, "Relevant skills are required").max(1000),
+  interestNote: z.string().trim().max(1500).default(""),
+});
+
+export const ReviewTeamApplicationSchema = z.object({
+  decision: z.enum(["accepted", "rejected"]),
+});

@@ -330,3 +330,152 @@ export interface StudentDashboardData {
   assignments: Assignment[];
   announcements: Announcement[];
 }
+
+export type WorkspaceResourceCategory =
+  | "Lecture Notes"
+  | "Study Guides"
+  | "Question Banks"
+  | "Practical Materials"
+  | "Reference Documents"
+  | "Other";
+
+export type WorkspaceVisibility = "private" | "group" | "section" | "course" | "institution";
+
+export interface WorkspaceResourceDTO {
+  id: string;
+  institutionId: string;
+  ownerUserId: string;
+  ownerName: string;
+  sectionId: string | null;
+  projectGroupId: string | null;
+  title: string;
+  description: string;
+  subject: string;
+  semester: string;
+  category: WorkspaceResourceCategory;
+  tags: string[];
+  visibility: WorkspaceVisibility;
+  resourceUrl: string | null;
+  hasAttachment: boolean;
+  attachmentFilename: string | null;
+  attachmentMimeType: string | null;
+  attachmentSize: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceProjectContributorDTO {
+  id: string;
+  userId: string | null;
+  displayName: string;
+  role: string;
+}
+
+export interface WorkspaceProjectDTO {
+  id: string;
+  institutionId: string;
+  ownerUserId: string;
+  ownerName: string;
+  sectionId: string | null;
+  title: string;
+  shortDescription: string;
+  detailedDescription: string;
+  category: string;
+  subject: string;
+  semester: string;
+  technologies: string[];
+  skills: string[];
+  githubUrl: string | null;
+  liveUrl: string | null;
+  hasCover: boolean;
+  hasAttachment: boolean;
+  attachmentFilename: string | null;
+  attachmentMimeType: string | null;
+  attachmentSize: number | null;
+  visibility: "private" | "section" | "course" | "institution";
+  status: "active" | "archived";
+  contributors: WorkspaceProjectContributorDTO[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type LabDocumentCategory =
+  | "Lab Manual"
+  | "Practical Assignment"
+  | "Lab Record"
+  | "Reference PDF"
+  | "Programming Exercise"
+  | "Source Code"
+  | "Experiment Documentation"
+  | "Course Document";
+
+export interface LabDocumentDTO {
+  id: string;
+  institutionId: string;
+  ownerUserId: string;
+  ownerName: string;
+  sectionId: string | null;
+  title: string;
+  description: string;
+  subject: string;
+  semester: string;
+  experimentNumber: string | null;
+  category: LabDocumentCategory;
+  visibility: "private" | "section" | "course" | "institution";
+  originalFilename: string;
+  fileMimeType: string;
+  fileSize: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TeamMemberDTO {
+  id: string;
+  userId: string;
+  displayName: string;
+  role: string;
+  createdAt: string;
+}
+
+export interface TeamPostDTO {
+  id: string;
+  institutionId: string;
+  leaderUserId: string;
+  leaderName: string;
+  sectionId: string | null;
+  title: string;
+  description: string;
+  category: string;
+  subject: string;
+  requiredSkills: string[];
+  technologies: string[];
+  rolesRecruiting: string[];
+  maxMembers: number;
+  currentMembers: number;
+  availablePositions: number;
+  collaborationPreferences: string;
+  applicationInstructions: string;
+  deadline: string | null;
+  visibility: "section" | "course" | "institution";
+  status: "open" | "closed";
+  members: TeamMemberDTO[];
+  myApplicationStatus: "pending" | "accepted" | "rejected" | "withdrawn" | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TeamApplicationDTO {
+  id: string;
+  teamPostId: string;
+  teamTitle: string;
+  institutionId: string;
+  applicantUserId: string;
+  applicantName: string;
+  applicantEmail: string;
+  introduction: string;
+  relevantSkills: string;
+  interestNote: string;
+  status: "pending" | "accepted" | "rejected" | "withdrawn";
+  createdAt: string;
+  updatedAt: string;
+}

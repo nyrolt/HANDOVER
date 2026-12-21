@@ -201,6 +201,7 @@ app.use((req, res, next) => {
   const normalizedApiPath = req.path.replace(/^\/api\/v1(?=\/|$)/, "/api");
   if (
     normalizedApiPath.startsWith("/api/submissions") ||
+    normalizedApiPath.startsWith("/api/workspace") ||
     normalizedApiPath.includes("/import") ||
     normalizedApiPath.includes("/upload")
   ) {

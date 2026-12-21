@@ -6,6 +6,7 @@ import { submissionController } from "../modules/submissions/submission.controll
 import { verificationController } from "../modules/submissions/verification.controller";
 import { adminController } from "../modules/admin/admin.controller";
 import { subjectScannerController } from "../modules/scanner/subjectScanner.controller";
+import { workspaceController } from "../modules/workspace/workspace.controller";
 import { authenticate, requireRole, NextFunction } from "../middleware/auth.middleware";
 import { PersistentRateLimiter } from "../modules/security/persistentRateLimiter";
 import { csrfProtection } from "../middleware/csrf.middleware";
@@ -643,5 +644,151 @@ export const apiRoutes: RouteDefinition[] = [
     path: "/api/scanner/subjects/:subjectId/scan",
     middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
     handler: (req, res) => subjectScannerController.scanDocument(req, res),
+  },
+
+  // --- ACADEMIC WORKSPACE ROUTES (Study Notes Vault, Projects & Lab Repo, Team Finder) ---
+  {
+    method: "GET",
+    path: "/api/workspace/resources",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.listResources(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/workspace/resources",
+    middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
+    handler: (req, res) => workspaceController.createResource(req, res),
+  },
+  {
+    method: "PATCH",
+    path: "/api/workspace/resources/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.updateResource(req, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/workspace/resources/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.deleteResource(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/resources/:id/download",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.downloadResourceAttachment(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/projects",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.listProjects(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/workspace/projects",
+    middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
+    handler: (req, res) => workspaceController.createProject(req, res),
+  },
+  {
+    method: "PATCH",
+    path: "/api/workspace/projects/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.updateProject(req, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/workspace/projects/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.deleteProject(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/projects/:id/download",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.downloadProjectAttachment(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/lab-documents",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.listLabDocuments(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/workspace/lab-documents",
+    middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
+    handler: (req, res) => workspaceController.createLabDocument(req, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/workspace/lab-documents/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.deleteLabDocument(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/lab-documents/:id/download",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.downloadLabDocument(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/teams",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.listTeamPosts(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/workspace/teams",
+    middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
+    handler: (req, res) => workspaceController.createTeamPost(req, res),
+  },
+  {
+    method: "PATCH",
+    path: "/api/workspace/teams/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.updateTeamPost(req, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/workspace/teams/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.deleteTeamPost(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/workspace/teams/:id/apply",
+    middlewares: [authenticate, csrfProtection, sensitiveOpsRateLimit],
+    handler: (req, res) => workspaceController.applyToTeam(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/teams/applications/me",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.listMyApplications(req, res),
+  },
+  {
+    method: "POST",
+    path: "/api/workspace/teams/applications/:id/withdraw",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.withdrawApplication(req, res),
+  },
+  {
+    method: "GET",
+    path: "/api/workspace/teams/:id/applications",
+    middlewares: [authenticate],
+    handler: (req, res) => workspaceController.listTeamApplications(req, res),
+  },
+  {
+    method: "PATCH",
+    path: "/api/workspace/teams/applications/:id",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.reviewApplication(req, res),
+  },
+  {
+    method: "DELETE",
+    path: "/api/workspace/teams/:id/members/:memberId",
+    middlewares: [authenticate, csrfProtection],
+    handler: (req, res) => workspaceController.removeTeamMember(req, res),
   },
 ];
