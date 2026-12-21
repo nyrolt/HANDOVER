@@ -1,7 +1,7 @@
 import type { User, UserRole } from "@handover/shared";
 import { authService } from "../modules/auth/auth.service";
 import { can, PermissionAction, PermissionResource } from "@handover/shared";
-import { PersistentRateLimiter } from "../modules/security/persistentRateLimiter";
+import { RateLimiter } from "../modules/security/rateLimiter";
 import { setRequestActor } from "../config/requestContext";
 import {
   ControllerRequest,
@@ -11,7 +11,7 @@ import {
 
 export type NextFunction = () => void | Promise<void>;
 
-const globalLimiter = new PersistentRateLimiter(100, 60);
+const globalLimiter = new RateLimiter(120, 60);
 
 /**
  * Middleware to verify an opaque server-side DB session cookie.
@@ -39,7 +39,7 @@ export async function authenticate(
     return res.status(401).json({ success: false, error: "Invalid or expired session" });
   }
 
-  const limit = await globalLimiter.check(`global:${verified.user.id}`);
+  const limit = globalLimiter.check(`global:${verified.user.id}`);
   if (!limit.allowed) {
     res.setHeader?.("Retry-After", String(limit.resetSeconds));
     return res

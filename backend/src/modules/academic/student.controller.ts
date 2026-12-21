@@ -33,7 +33,7 @@ export class StudentController {
         return res.status(403).json({ success: false, error: "Forbidden: Requires student role" });
       }
 
-      const summary = await getStudentDashboardData(user);
+      const summary = await getStudentDashboardData(user, req.studentProfile);
       if (!summary) {
         return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
@@ -54,7 +54,7 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student = await db.getActiveStudentForUser(user);
+      const student = req.studentProfile ?? (await db.getActiveStudentForUser(user));
       if (!student) {
         return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
@@ -73,7 +73,7 @@ export class StudentController {
         institutionId: user.institutionId,
         sectionId: student.sectionId,
       });
-      const assignments = await db.getAssignments(user, student.sectionId);
+      const assignments = await db.getAssignments(user, student.sectionId, student);
       const { limit, offset } = parsedPage.data;
       const paged = assignments.slice(offset, offset + limit);
       return res.status(200).json({
@@ -101,7 +101,7 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student = await db.getActiveStudentForUser(user);
+      const student = req.studentProfile ?? (await db.getActiveStudentForUser(user));
       if (!student) {
         return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
@@ -111,7 +111,7 @@ export class StudentController {
         studentId: student.id,
         targetStudentId: student.id,
       });
-      const marks = await db.getStudentMarks(student.id, user);
+      const marks = await db.getStudentMarks(student.id, user, student);
       return res.status(200).json({ success: true, data: marks });
     } catch (err: unknown) {
       return sendStudentError(res, err, "Failed to load marks");
@@ -128,7 +128,7 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student = await db.getActiveStudentForUser(user);
+      const student = req.studentProfile ?? (await db.getActiveStudentForUser(user));
       if (!student) {
         return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
@@ -138,9 +138,9 @@ export class StudentController {
         sectionId: student.sectionId,
       });
       const [groups, requests, availableClassmates] = await Promise.all([
-        db.getProjectGroups(user, student.sectionId),
-        db.getGroupRequests(user, student.sectionId),
-        db.getUnassignedSectionClassmates(user),
+        db.getProjectGroups(user, student.sectionId, student),
+        db.getGroupRequests(user, student.sectionId, student),
+        db.getUnassignedSectionClassmates(user, student),
       ]);
       const myGroup =
         groups.find(
@@ -224,7 +224,7 @@ export class StudentController {
         return res.status(401).json({ success: false, error: "Unauthorized" });
       }
 
-      const student = await db.getActiveStudentForUser(user);
+      const student = req.studentProfile ?? (await db.getActiveStudentForUser(user));
       if (!student) {
         return res.status(404).json({ success: false, error: "Active student profile not found" });
       }
@@ -243,7 +243,7 @@ export class StudentController {
         institutionId: user.institutionId,
         sectionId: student.sectionId,
       });
-      const announcements = await db.getAnnouncements(user, student.sectionId);
+      const announcements = await db.getAnnouncements(user, student.sectionId, student);
       const { limit, offset } = parsedPage.data;
       const paged = announcements.slice(offset, offset + limit);
       return res.status(200).json({

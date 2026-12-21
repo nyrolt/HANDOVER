@@ -70,6 +70,49 @@ export class PersistentRateLimiter {
   }
 
   /**
+   * Batched read-only lockout check across multiple buckets in a single SQL query.
+   */
+  public static async peekMany(
+    checks: Array<{ key: string; limiter: PersistentRateLimiter }>,
+  ): Promise<PersistentRateLimitResult[]> {
+    if (checks.length === 0) return [];
+    const keys = checks.map((c) => c.key);
+    try {
+      const rows = await sql<Array<{ bucket_key: string; hit_count: number; expires_at: string }>>`
+        SELECT bucket_key, hit_count, expires_at
+        FROM public.rate_limit_buckets
+        WHERE bucket_key = ANY(${keys})
+          AND expires_at > NOW()
+      `;
+      const byKey = new Map(rows.map((r) => [r.bucket_key, r]));
+      const now = Date.now();
+      return checks.map(({ key, limiter }) => {
+        const row = byKey.get(key);
+        if (!row) {
+          return {
+            allowed: true,
+            remaining: limiter.maxHits,
+            resetSeconds: limiter.windowSeconds,
+          };
+        }
+        const hits = Number(row.hit_count);
+        const resetMs = Math.max(0, new Date(row.expires_at).getTime() - now);
+        return {
+          allowed: hits < limiter.maxHits,
+          remaining: Math.max(0, limiter.maxHits - hits),
+          resetSeconds: Math.max(1, Math.ceil(resetMs / 1000)),
+        };
+      });
+    } catch {
+      return checks.map(({ limiter }) => ({
+        allowed: true,
+        remaining: limiter.maxHits,
+        resetSeconds: limiter.windowSeconds,
+      }));
+    }
+  }
+
+  /**
    * Read-only check to test if a bucket is already locked out without incrementing hits.
    */
   public async peek(key: string): Promise<PersistentRateLimitResult> {

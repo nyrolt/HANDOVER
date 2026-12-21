@@ -28,15 +28,46 @@ export interface ApiRequestOptions {
   headers?: Record<string, string>;
   params?: Record<string, string | undefined>;
   skipAuthExpiryNotify?: boolean;
+  skipCache?: boolean;
 }
 
 type UnauthorizedListener = (status: number, path: string, error?: string) => void;
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const GET_CACHE_TTL_MS = 15_000;
+const GET_CACHE_MAX_ENTRIES = 100;
 
 // Held strictly in process memory — never persisted to localStorage or sessionStorage
 let inMemoryCsrfToken: string | null = null;
 const unauthorizedListeners = new Set<UnauthorizedListener>();
+const getCache = new Map<string, { response: ApiResponse<unknown>; expiresAt: number }>();
+const inFlightGets = new Map<string, Promise<ApiResponse<unknown>>>();
+
+function isCacheableGet(endpoint: string, skipCache?: boolean): boolean {
+  if (skipCache) return false;
+  if (endpoint.startsWith("/api/auth/") || endpoint.startsWith("/api/health")) return false;
+  return true;
+}
+
+export function clearApiCache(): void {
+  getCache.clear();
+  inFlightGets.clear();
+}
+
+function setCachedGet(key: string, response: ApiResponse<unknown>): void {
+  const now = Date.now();
+  if (getCache.size >= GET_CACHE_MAX_ENTRIES) {
+    for (const [k, v] of getCache.entries()) {
+      if (v.expiresAt <= now) getCache.delete(k);
+    }
+    while (getCache.size >= GET_CACHE_MAX_ENTRIES) {
+      const oldest = getCache.keys().next().value;
+      if (oldest === undefined) break;
+      getCache.delete(oldest);
+    }
+  }
+  getCache.set(key, { response, expiresAt: now + GET_CACHE_TTL_MS });
+}
 
 function readCsrfCookie(): string | null {
   if (typeof document === "undefined" || !document.cookie) {
@@ -66,6 +97,7 @@ let csrfFlightPromise: Promise<string | null> | null = null;
 export function clearCsrfToken(): void {
   inMemoryCsrfToken = null;
   csrfFlightPromise = null;
+  clearApiCache();
 }
 
 export function getCsrfToken(): string | null {
@@ -158,112 +190,158 @@ export async function apiRequest<T = unknown>(
     }
   }
 
-  const headers: Record<string, string> = {
-    ...(options.headers || {}),
-  };
-
-  if (options.body !== undefined && !headers["Content-Type"]) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  if (MUTATING_METHODS.has(method)) {
-    const csrfToken = await ensureCsrfToken();
-    if (csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
+  const cacheableGet = method === "GET" && isCacheableGet(endpoint, options.skipCache);
+  if (cacheableGet) {
+    const cached = getCache.get(url);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.response as ApiResponse<T>;
+    }
+    if (cached) {
+      getCache.delete(url);
+    }
+    const existingFlight = inFlightGets.get(url);
+    if (existingFlight) {
+      return existingFlight as Promise<ApiResponse<T>>;
     }
   }
 
-  try {
-    let res = await fetch(url, {
-      method,
-      headers,
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-      credentials: "include",
-    });
+  const executeRequest = async (): Promise<ApiResponse<T>> => {
+    const headers: Record<string, string> = {
+      ...(options.headers || {}),
+    };
 
-    if (res.status === 403 && MUTATING_METHODS.has(method)) {
-      const cloned = res.clone();
-      const errBody = (await cloned.json().catch(() => ({}))) as { error?: string };
-      if ((errBody.error || "").toLowerCase().includes("csrf")) {
-        clearCsrfToken();
-        const freshRes = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
-          method: "GET",
-          credentials: "include",
-        });
-        if (freshRes.ok) {
-          const freshPayload = (await freshRes.json().catch(() => ({}))) as {
-            data?: { csrfToken?: string };
-          };
-          const freshToken = freshPayload?.data?.csrfToken || readCsrfCookie();
-          if (freshToken) {
-            inMemoryCsrfToken = freshToken;
-            headers["X-CSRF-Token"] = freshToken;
-            res = await fetch(url, {
-              method,
-              headers,
-              ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-              credentials: "include",
-            });
+    if (options.body !== undefined && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    if (MUTATING_METHODS.has(method)) {
+      const csrfToken = await ensureCsrfToken();
+      if (csrfToken) {
+        headers["X-CSRF-Token"] = csrfToken;
+      }
+    }
+
+    try {
+      let res = await fetch(url, {
+        method,
+        headers,
+        ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+        credentials: "include",
+      });
+
+      if (res.status === 403 && MUTATING_METHODS.has(method)) {
+        const cloned = res.clone();
+        const errBody = (await cloned.json().catch(() => ({}))) as { error?: string };
+        if ((errBody.error || "").toLowerCase().includes("csrf")) {
+          clearCsrfToken();
+          const freshRes = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
+            method: "GET",
+            credentials: "include",
+          });
+          if (freshRes.ok) {
+            const freshPayload = (await freshRes.json().catch(() => ({}))) as {
+              data?: { csrfToken?: string };
+            };
+            const freshToken = freshPayload?.data?.csrfToken || readCsrfCookie();
+            if (freshToken) {
+              inMemoryCsrfToken = freshToken;
+              headers["X-CSRF-Token"] = freshToken;
+              res = await fetch(url, {
+                method,
+                headers,
+                ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+                credentials: "include",
+              });
+            }
           }
         }
       }
-    }
 
-    const contentType = res.headers.get("content-type") || "";
-    const isJson = contentType.includes("application/json");
-    const data = (isJson ? await res.json() : await res.text()) as Record<string, unknown>;
+      const contentType = res.headers.get("content-type") || "";
+      const isJson = contentType.includes("application/json");
+      const data = (isJson ? await res.json() : await res.text()) as Record<string, unknown>;
 
-    if (!res.ok) {
-      const errorMsg =
-        typeof data === "object" && data !== null && typeof data["error"] === "string"
-          ? data["error"]
-          : typeof data === "object" && data !== null && typeof data["message"] === "string"
-            ? data["message"]
-            : `HTTP Error ${res.status}`;
+      if (!res.ok) {
+        const errorMsg =
+          typeof data === "object" && data !== null && typeof data["error"] === "string"
+            ? data["error"]
+            : typeof data === "object" && data !== null && typeof data["message"] === "string"
+              ? data["message"]
+              : `HTTP Error ${res.status}`;
 
-      if (res.status === 401 && !options.skipAuthExpiryNotify) {
-        unauthorizedListeners.forEach((listener) => listener(401, endpoint, errorMsg));
+        if (res.status === 401) {
+          clearApiCache();
+          if (!options.skipAuthExpiryNotify) {
+            unauthorizedListeners.forEach((listener) => listener(401, endpoint, errorMsg));
+          }
+        }
+
+        return {
+          success: false,
+          status: res.status,
+          error: formatHttpErrorMessage(res.status, errorMsg, `HTTP Error ${res.status}`),
+          code:
+            typeof data === "object" && data !== null && typeof data["code"] === "string"
+              ? data["code"]
+              : undefined,
+        };
       }
 
+      if (MUTATING_METHODS.has(method)) {
+        clearApiCache();
+      }
+
+      let finalResponse: ApiResponse<T>;
+      if (typeof data === "object" && data !== null && "success" in data) {
+        const responseObj = data as unknown as ApiResponse<T>;
+        const maybeData = responseObj.data as { csrfToken?: string } | undefined;
+        if (maybeData && typeof maybeData === "object" && typeof maybeData.csrfToken === "string") {
+          setCsrfToken(maybeData.csrfToken);
+        }
+        finalResponse = {
+          ...responseObj,
+          status: res.status,
+        };
+      } else {
+        finalResponse = {
+          success: true,
+          status: res.status,
+          data: data as unknown as T,
+        };
+      }
+
+      if (cacheableGet && finalResponse.success) {
+        setCachedGet(url, finalResponse as ApiResponse<unknown>);
+      }
+
+      return finalResponse;
+    } catch (err: unknown) {
+      const rawMsg = err instanceof Error ? err.message : "";
+      const isNetworkFailure =
+        !rawMsg ||
+        /failed to fetch|load failed|networkerror|fetch failed|network request failed/i.test(
+          rawMsg,
+        );
+      const msg = isNetworkFailure
+        ? `Cannot reach Handover backend server (${API_BASE_URL || "API"}). Ensure the backend server is running and restarted.`
+        : rawMsg;
       return {
         success: false,
-        status: res.status,
-        error: formatHttpErrorMessage(res.status, errorMsg, `HTTP Error ${res.status}`),
-        code:
-          typeof data === "object" && data !== null && typeof data["code"] === "string"
-            ? data["code"]
-            : undefined,
+        status: 0,
+        error: msg,
       };
     }
+  };
 
-    if (typeof data === "object" && data !== null && "success" in data) {
-      const responseObj = data as unknown as ApiResponse<T>;
-      const maybeData = responseObj.data as { csrfToken?: string } | undefined;
-      if (maybeData && typeof maybeData === "object" && typeof maybeData.csrfToken === "string") {
-        setCsrfToken(maybeData.csrfToken);
-      }
-      return {
-        ...responseObj,
-        status: res.status,
-      };
-    }
-
-    return {
-      success: true,
-      status: res.status,
-      data: data as unknown as T,
-    };
-  } catch (err: unknown) {
-    const msg =
-      err instanceof Error
-        ? err.message
-        : "Cannot reach Handover backend server. Check that it is running.";
-    return {
-      success: false,
-      status: 0,
-      error: msg,
-    };
+  if (!cacheableGet) {
+    return executeRequest();
   }
+
+  const flight = executeRequest().finally(() => {
+    inFlightGets.delete(url);
+  });
+  inFlightGets.set(url, flight as Promise<ApiResponse<unknown>>);
+  return flight;
 }
 
 export const api = {

@@ -125,12 +125,15 @@ export class AuthController {
       const globalAccountKey = `failed-login:acct:${rawEmail || "anonymous"}`;
       const ipKey = `failed-login:ip:${clientIp}`;
 
-      // 1. Check existing lockouts without penalizing successful logins
-      const [acctIpStatus, globalAcctStatus, ipStatus] = await Promise.all([
-        failedAccountIpLoginLimiter.peek(accountIpKey),
-        failedGlobalAccountLoginLimiter.peek(globalAccountKey),
-        failedIpLoginLimiter.peek(ipKey),
+      // 1. Check existing lockouts in a single SQL query without penalizing successful logins
+      const [acctIpStatus, globalAcctStatus, ipStatus] = await PersistentRateLimiter.peekMany([
+        { key: accountIpKey, limiter: failedAccountIpLoginLimiter },
+        { key: globalAccountKey, limiter: failedGlobalAccountLoginLimiter },
+        { key: ipKey, limiter: failedIpLoginLimiter },
       ]);
+      if (!acctIpStatus || !globalAcctStatus || !ipStatus) {
+        return res.status(500).json({ success: false, error: "Authentication service error" });
+      }
 
       if (!acctIpStatus.allowed || !globalAcctStatus.allowed || !ipStatus.allowed) {
         const retryAfter = Math.max(
@@ -173,8 +176,8 @@ export class AuthController {
         });
       }
 
-      // 3. Reset failed-attempt counter for this IP+account pair on successful login
-      await failedAccountIpLoginLimiter.reset(accountIpKey);
+      // 3. Reset failed-attempt counter asynchronously so login response is not blocked by cleanup
+      void failedAccountIpLoginLimiter.reset(accountIpKey);
       void AuditLogService.record({
         institutionId: result.data.user.institutionId,
         actorUserId: result.data.user.id,
@@ -539,14 +542,35 @@ export class AuthController {
     }
   }
 
+  private ensureCsrfCookie(req: ControllerRequest, res: ControllerResponse): string {
+    const existing = extractCookie(req, "handover_csrf");
+    if (existing && existing.length >= 16) {
+      return existing;
+    }
+    const csrfToken = crypto.randomBytes(24).toString("base64url");
+    if (typeof res.cookie === "function") {
+      res.cookie("handover_csrf", csrfToken, {
+        httpOnly: false,
+        sameSite: serverConfig.cookie.sameSite,
+        secure: serverConfig.cookie.secure,
+        ...(serverConfig.cookie.domain ? { domain: serverConfig.cookie.domain } : {}),
+        path: "/",
+        maxAge: serverConfig.sessionTtlMs,
+      });
+    }
+    return csrfToken;
+  }
+
   async getMe(req: ControllerRequest, res: ControllerResponse) {
     try {
       if (req.user) {
+        const csrfToken = this.ensureCsrfCookie(req, res);
         return res.status(200).json({
           success: true,
           data: {
             user: req.user,
             studentProfile: req.studentProfile,
+            csrfToken,
           },
         });
       }
@@ -561,11 +585,13 @@ export class AuthController {
         return res.status(401).json({ success: false, error: "Not authenticated" });
       }
 
+      const csrfToken = this.ensureCsrfCookie(req, res);
       return res.status(200).json({
         success: true,
         data: {
           user: verified.user,
           studentProfile: verified.studentProfile,
+          csrfToken,
         },
       });
     } catch (err) {

@@ -89,7 +89,8 @@ export const sql =
         ssl: "require",
         prepare: false,
         max: dbConnectionPolicy.maxPoolSize,
-        idle_timeout: 20,
+        idle_timeout: 300,
+        max_lifetime: 60 * 30,
         connect_timeout: 10,
         connection: {
           statement_timeout: dbConnectionPolicy.statementTimeoutMs,

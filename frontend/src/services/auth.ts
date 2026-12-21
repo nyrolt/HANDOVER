@@ -112,12 +112,20 @@ export async function bootstrapSession(force = false): Promise<void> {
 
   bootstrapPromise = (async () => {
     try {
-      const res = await api.get<{ user: User; studentProfile?: Student | null }>("/api/auth/me", {
+      const res = await api.get<{
+        user: User;
+        studentProfile?: Student | null;
+        csrfToken?: string;
+      }>("/api/auth/me", {
         skipAuthExpiryNotify: true,
       });
 
       if (res.success && res.data?.user) {
-        await api.get("/api/auth/csrf", { skipAuthExpiryNotify: true }).catch(() => {});
+        if (res.data.csrfToken) {
+          setCsrfToken(res.data.csrfToken);
+        } else {
+          await api.get("/api/auth/csrf", { skipAuthExpiryNotify: true }).catch(() => {});
+        }
         authState = {
           user: res.data.user,
           studentProfile: res.data.studentProfile ?? null,

@@ -23,18 +23,14 @@ export interface StudentDashboardData {
   announcements: Announcement[];
 }
 
-export async function getStudentDashboardData(actor: User): Promise<StudentDashboardData | null> {
-  const student = await db.getActiveStudentForUser(actor);
-  if (!student) return null;
+export async function getStudentDashboardData(
+  actor: User,
+  preloadedStudent?: Student | null,
+): Promise<StudentDashboardData | null> {
+  const bundle = await db.getStudentDashboardBundle(actor, preloadedStudent);
+  if (!bundle) return null;
 
-  const [section, marks, groups, requests, assignments, announcements] = await Promise.all([
-    db.getSectionById(student.sectionId, actor),
-    db.getStudentMarks(student.id, actor),
-    db.getProjectGroups(actor, student.sectionId),
-    db.getGroupRequests(actor, student.sectionId),
-    db.getAssignments(actor, student.sectionId),
-    db.getAnnouncements(actor, student.sectionId),
-  ]);
+  const { student, section, marks, groups, requests, assignments, announcements } = bundle;
 
   const total = marks?.total ?? 0;
   const maxTotal = marks?.maxTotal ?? 80;

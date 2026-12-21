@@ -668,7 +668,247 @@ class PostgresAcademicStore {
     return rows.map(mapStudent);
   }
 
-  public async getUnassignedSectionClassmates(actor: User): Promise<
+  private async resolveActiveStudent(
+    actor: User,
+    preloadedStudent?: Student | null,
+  ): Promise<Student | null> {
+    const institutionId = requireInstitutionId(actor);
+    if (
+      preloadedStudent &&
+      preloadedStudent.userId === actor.id &&
+      preloadedStudent.institutionId === institutionId &&
+      !preloadedStudent.deletedAt
+    ) {
+      return preloadedStudent;
+    }
+    return this.getActiveStudentForUser(actor);
+  }
+
+  /**
+   * Loads section, marks, project groups, group requests, assignments, and announcements
+   * for a student in a single Postgres round-trip instead of 16 sequential/duplicate queries.
+   */
+  public async getStudentDashboardBundle(
+    actor: User,
+    preloadedStudent?: Student | null,
+  ): Promise<{
+    student: Student;
+    section: Section | null;
+    marks: StudentMarks | null;
+    groups: ProjectGroup[];
+    requests: GroupRequest[];
+    assignments: Assignment[];
+    announcements: Announcement[];
+  } | null> {
+    const institutionId = requireInstitutionId(actor);
+    const student = await this.resolveActiveStudent(actor, preloadedStudent);
+    if (!student) return null;
+
+    const rows = (await sql<
+      Array<{
+        section_row: SectionRow | string | null;
+        marks_row: MarksRow | string | null;
+        groups_json: ProjectGroupRow[] | string;
+        requests_json: GroupRequestRow[] | string;
+        assignments_json: AssignmentRow[] | string;
+        announcements_json: AnnouncementRow[] | string;
+      }>
+    >`
+      SELECT
+        (
+          SELECT jsonb_build_object(
+            'id', s.id,
+            'institution_id', s.institution_id,
+            'section_name', s.section_name,
+            'course_name', s.course_name,
+            'academic_year', s.academic_year,
+            'teacher_id', s.teacher_id,
+            'created_at', s.created_at,
+            'updated_at', s.updated_at,
+            'deleted_at', s.deleted_at
+          )
+          FROM public.sections s
+          WHERE s.id = ${student.sectionId}
+            AND s.institution_id = ${institutionId}
+            AND s.deleted_at IS NULL
+          LIMIT 1
+        ) AS section_row,
+        (
+          SELECT jsonb_build_object(
+            'id', m.id,
+            'institution_id', m.institution_id,
+            'section_id', m.section_id,
+            'student_id', m.student_id,
+            'internal_marks', m.internal_marks,
+            'lab_record_marks', m.lab_record_marks,
+            'practical_marks', m.practical_marks,
+            'project_marks', m.project_marks,
+            'assignment_marks', m.assignment_marks,
+            'total', m.total,
+            'max_total', m.max_total,
+            'updated_by', m.updated_by,
+            'updated_at', m.updated_at,
+            'deleted_at', m.deleted_at
+          )
+          FROM public.marks m
+          WHERE m.student_id = ${student.id}
+            AND m.institution_id = ${institutionId}
+            AND m.deleted_at IS NULL
+          LIMIT 1
+        ) AS marks_row,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.created_at DESC)
+            FROM (
+              SELECT
+                g.created_at,
+                jsonb_build_object(
+                  'id', g.id,
+                  'institution_id', g.institution_id,
+                  'section_id', g.section_id,
+                  'group_name', g.group_name,
+                  'project_title', g.project_title,
+                  'project_description', g.project_description,
+                  'guide', g.guide,
+                  'project_marks', g.project_marks,
+                  'max_project_marks', g.max_project_marks,
+                  'status', g.status,
+                  'approved_by', g.approved_by,
+                  'members', g.members,
+                  'created_at', g.created_at,
+                  'updated_at', g.updated_at,
+                  'deleted_at', g.deleted_at
+                ) AS row_data
+              FROM public.project_groups g
+              WHERE g.institution_id = ${institutionId}
+                AND g.section_id = ${student.sectionId}
+                AND g.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS groups_json,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.created_at DESC)
+            FROM (
+              SELECT
+                gr.created_at,
+                jsonb_build_object(
+                  'id', gr.id,
+                  'institution_id', gr.institution_id,
+                  'student_id', gr.student_id,
+                  'student_name', gr.student_name,
+                  'section_id', gr.section_id,
+                  'proposed_group_name', gr.proposed_group_name,
+                  'proposed_project_title', gr.proposed_project_title,
+                  'proposed_members', gr.proposed_members,
+                  'status', gr.status,
+                  'reviewed_by', gr.reviewed_by,
+                  'feedback', gr.feedback,
+                  'created_at', gr.created_at,
+                  'updated_at', gr.updated_at,
+                  'deleted_at', gr.deleted_at
+                ) AS row_data
+              FROM public.group_requests gr
+              WHERE gr.institution_id = ${institutionId}
+                AND gr.student_id = ${student.id}
+                AND gr.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS requests_json,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.deadline ASC)
+            FROM (
+              SELECT
+                a.deadline,
+                jsonb_build_object(
+                  'id', a.id,
+                  'institution_id', a.institution_id,
+                  'section_id', a.section_id,
+                  'title', a.title,
+                  'subject', a.subject,
+                  'description', a.description,
+                  'deadline', a.deadline,
+                  'status', a.status,
+                  'created_by', a.created_by,
+                  'created_at', a.created_at,
+                  'updated_at', a.updated_at,
+                  'deleted_at', a.deleted_at
+                ) AS row_data
+              FROM public.assignments a
+              WHERE a.institution_id = ${institutionId}
+                AND a.section_id = ${student.sectionId}
+                AND a.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS assignments_json,
+        COALESCE(
+          (
+            SELECT jsonb_agg(sub.row_data ORDER BY sub.created_at DESC)
+            FROM (
+              SELECT
+                an.created_at,
+                jsonb_build_object(
+                  'id', an.id,
+                  'institution_id', an.institution_id,
+                  'section_id', an.section_id,
+                  'title', an.title,
+                  'message', an.message,
+                  'teacher_name', an.teacher_name,
+                  'priority', an.priority,
+                  'created_at', an.created_at,
+                  'updated_at', an.updated_at,
+                  'deleted_at', an.deleted_at
+                ) AS row_data
+              FROM public.announcements an
+              WHERE an.institution_id = ${institutionId}
+                AND an.section_id = ${student.sectionId}
+                AND an.deleted_at IS NULL
+            ) sub
+          ),
+          '[]'::jsonb
+        ) AS announcements_json
+    `) as Array<{
+      section_row: SectionRow | string | null;
+      marks_row: MarksRow | string | null;
+      groups_json: ProjectGroupRow[] | string;
+      requests_json: GroupRequestRow[] | string;
+      assignments_json: AssignmentRow[] | string;
+      announcements_json: AnnouncementRow[] | string;
+    }>;
+
+    const result = rows[0];
+    const rawSection =
+      typeof result?.section_row === "string"
+        ? (JSON.parse(result.section_row) as SectionRow)
+        : (result?.section_row ?? null);
+    const rawMarks =
+      typeof result?.marks_row === "string"
+        ? (JSON.parse(result.marks_row) as MarksRow)
+        : (result?.marks_row ?? null);
+
+    return {
+      student,
+      section: rawSection ? mapSection(rawSection) : null,
+      marks: rawMarks ? mapMarks(rawMarks) : null,
+      groups: parseJsonArray<ProjectGroupRow>(result?.groups_json ?? null).map(mapProjectGroup),
+      requests: parseJsonArray<GroupRequestRow>(result?.requests_json ?? null).map(mapGroupRequest),
+      assignments: parseJsonArray<AssignmentRow>(result?.assignments_json ?? null).map(
+        mapAssignment,
+      ),
+      announcements: parseJsonArray<AnnouncementRow>(result?.announcements_json ?? null).map(
+        mapAnnouncement,
+      ),
+    };
+  }
+
+  public async getUnassignedSectionClassmates(
+    actor: User,
+    preloadedStudent?: Student | null,
+  ): Promise<
     Array<{
       id: string;
       name: string;
@@ -677,7 +917,7 @@ class PostgresAcademicStore {
     }>
   > {
     const institutionId = requireInstitutionId(actor);
-    const student = await this.getActiveStudentForUser(actor);
+    const student = await this.resolveActiveStudent(actor, preloadedStudent);
     if (!student) {
       throw new AuthorizationError("Active student enrollment not found", "FORBIDDEN");
     }
@@ -1238,9 +1478,21 @@ class PostgresAcademicStore {
     return parseJsonArray<MarksRow>(result.marks_json).map(mapMarks);
   }
 
-  public async getStudentMarks(studentId: string, actor: User): Promise<StudentMarks | null> {
-    const student = await this.getStudentByIdForActor(studentId, actor);
+  public async getStudentMarks(
+    studentId: string,
+    actor: User,
+    preloadedStudent?: Student | null,
+  ): Promise<StudentMarks | null> {
     const institutionId = requireInstitutionId(actor);
+    const student =
+      actor.role === "student" &&
+      preloadedStudent &&
+      preloadedStudent.id === studentId &&
+      preloadedStudent.userId === actor.id &&
+      preloadedStudent.institutionId === institutionId &&
+      !preloadedStudent.deletedAt
+        ? preloadedStudent
+        : await this.getStudentByIdForActor(studentId, actor);
 
     const rows = (await sql<MarksRow[]>`
       SELECT
@@ -1789,11 +2041,15 @@ class PostgresAcademicStore {
   }
 
   // --- Assignments ---
-  public async getAssignments(actor: User, sectionId?: string): Promise<Assignment[]> {
+  public async getAssignments(
+    actor: User,
+    sectionId?: string,
+    preloadedStudent?: Student | null,
+  ): Promise<Assignment[]> {
     const institutionId = requireInstitutionId(actor);
 
     if (actor.role === "student") {
-      const student = await this.getActiveStudentForUser(actor);
+      const student = await this.resolveActiveStudent(actor, preloadedStudent);
       if (!student) {
         throw new AuthorizationError("Active student enrollment not found", "FORBIDDEN");
       }
@@ -2103,11 +2359,15 @@ class PostgresAcademicStore {
     return rows;
   }
 
-  public async getProjectGroups(actor: User, sectionId?: string): Promise<ProjectGroup[]> {
+  public async getProjectGroups(
+    actor: User,
+    sectionId?: string,
+    preloadedStudent?: Student | null,
+  ): Promise<ProjectGroup[]> {
     const institutionId = requireInstitutionId(actor);
 
     if (actor.role === "student") {
-      const student = await this.getActiveStudentForUser(actor);
+      const student = await this.resolveActiveStudent(actor, preloadedStudent);
       if (!student) {
         throw new AuthorizationError("Active student enrollment not found", "FORBIDDEN");
       }
@@ -2685,11 +2945,15 @@ class PostgresAcademicStore {
     });
   }
 
-  public async getGroupRequests(actor: User, sectionId?: string): Promise<GroupRequest[]> {
+  public async getGroupRequests(
+    actor: User,
+    sectionId?: string,
+    preloadedStudent?: Student | null,
+  ): Promise<GroupRequest[]> {
     const institutionId = requireInstitutionId(actor);
 
     if (actor.role === "student") {
-      const student = await this.getActiveStudentForUser(actor);
+      const student = await this.resolveActiveStudent(actor, preloadedStudent);
       if (!student) {
         throw new AuthorizationError("Active student enrollment not found", "FORBIDDEN");
       }
@@ -2938,11 +3202,15 @@ class PostgresAcademicStore {
   }
 
   // --- Announcements ---
-  public async getAnnouncements(actor: User, sectionId?: string): Promise<Announcement[]> {
+  public async getAnnouncements(
+    actor: User,
+    sectionId?: string,
+    preloadedStudent?: Student | null,
+  ): Promise<Announcement[]> {
     const institutionId = requireInstitutionId(actor);
 
     if (actor.role === "student") {
-      const student = await this.getActiveStudentForUser(actor);
+      const student = await this.resolveActiveStudent(actor, preloadedStudent);
       if (!student) {
         throw new AuthorizationError("Active student enrollment not found", "FORBIDDEN");
       }
