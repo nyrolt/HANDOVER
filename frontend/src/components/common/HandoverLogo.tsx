@@ -18,9 +18,9 @@ export function HandoverLogo({ size = "md", showText = false, className = "" }: 
 
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      {/* Icon Mark — Baby Blue (#8FD9FB) + Crisp White & Deep Ink */}
+      {/* Icon Mark — Bright Azure (#1E88E5) + Crisp White & Sky Blue Accent */}
       <div
-        className={`${iconSize} relative shrink-0 rounded-lg overflow-hidden border border-[#6BC8F5] bg-[#8FD9FB] shadow-2xs`}
+        className={`${iconSize} relative shrink-0 rounded-lg overflow-hidden border border-[#4FC3F7]/70 bg-[#1E88E5] shadow-2xs`}
         title="Handover"
       >
         <svg
@@ -29,36 +29,24 @@ export function HandoverLogo({ size = "md", showText = false, className = "" }: 
           xmlns="http://www.w3.org/2000/svg"
           className="w-full h-full"
         >
-          {/* Baby Blue Background */}
-          <rect width="40" height="40" rx="8" fill="#8FD9FB" />
-
-          {/* Left Upright Pillar */}
-          <rect x="9.5" y="10" width="4.5" height="20" rx="2.25" fill="#0B192C" />
-
-          {/* Right Upright Pillar */}
-          <rect x="26" y="10" width="4.5" height="20" rx="2.25" fill="#0B192C" />
-
-          {/* Transfer Bridge (Handover bar) */}
-          <path d="M12 20H28" stroke="#0B192C" strokeWidth="4.2" strokeLinecap="round" />
-
-          {/* Handover Directional Chevron */}
+          <rect width="40" height="40" rx="8" fill="#1E88E5" />
+          <rect x="9.5" y="10" width="4.5" height="20" rx="2.25" fill="#FFFFFF" />
+          <rect x="26" y="10" width="4.5" height="20" rx="2.25" fill="#FFFFFF" />
+          <path d="M12 20H28" stroke="#FFFFFF" strokeWidth="4.2" strokeLinecap="round" />
           <path
             d="M17.5 16L21.5 20L17.5 24"
-            stroke="#FFFFFF"
+            stroke="#D9F2FF"
             strokeWidth="3.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-
-          {/* Verified Transfer Node Dot */}
-          <circle cx="28.25" cy="11.5" r="2.25" fill="#FFFFFF" stroke="#0B192C" strokeWidth="1" />
+          <circle cx="28.25" cy="11.5" r="2.25" fill="#29B6F6" stroke="#FFFFFF" strokeWidth="1" />
         </svg>
       </div>
 
-      {/* Brand Text (Optional) */}
       {showText && (
         <div className="flex flex-col text-left">
-          <span className="tracking-tight text-lg font-bold text-slate-900 leading-none">
+          <span className="tracking-tight text-lg font-bold text-[#1A2B4C] leading-none">
             Handover
           </span>
           <span className="text-[10px] font-mono font-medium text-slate-500 tracking-wider">

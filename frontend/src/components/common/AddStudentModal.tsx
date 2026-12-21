@@ -105,14 +105,14 @@ export function AddStudentModal({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
-      <DialogContent className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+      <DialogContent className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
         <DialogHeader className="text-left">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] text-[#0B192C] flex items-center justify-center">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center">
               <UserPlus className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <DialogTitle className="text-base font-bold text-slate-800">
+              <DialogTitle className="text-base font-bold text-[#1A2B4C]">
                 Add New Student
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-500">
@@ -134,10 +134,10 @@ export function AddStudentModal({
           )}
 
           {registeredStudents.length > 0 && (
-            <div className="rounded-lg border border-[#CBEAFD] bg-[#E9F7FE] p-2.5">
+            <div className="rounded-xl border border-[#4FC3F7]/45 bg-[#F0F6FC] p-3">
               <label
                 htmlFor="add-student-sync-select"
-                className="block text-xs font-semibold text-[#0B192C] mb-1"
+                className="block text-xs font-semibold text-[#1A2B4C] mb-1"
               >
                 Sync from Signed-Up Students
               </label>
@@ -145,7 +145,7 @@ export function AddStudentModal({
                 id="add-student-sync-select"
                 value={selectedUserId}
                 onChange={(e) => handleSelectRegistered(e.target.value)}
-                className="w-full text-xs h-9 bg-white border border-[#CBEAFD] rounded-md px-2 font-medium"
+                className="w-full text-xs h-9 bg-white border border-slate-200 focus:border-[#4FC3F7] rounded-lg px-2.5 font-medium text-[#1A2B4C]"
               >
                 <option value="">-- Select a registered student (auto-fills details) --</option>
                 {registeredStudents.map((stu) => {
@@ -249,7 +249,7 @@ export function AddStudentModal({
               type="submit"
               size="sm"
               disabled={submitting || sections.length === 0}
-              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs"
+              className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs"
             >
               {submitting ? (
                 <>

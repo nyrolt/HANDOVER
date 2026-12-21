@@ -179,7 +179,7 @@ interface HeroFeedItem {
 const HERO_FEED_ITEMS: HeroFeedItem[] = [
   {
     id: "1",
-    avatarBg: "bg-[#8FD9FB] text-[#0B192C]",
+    avatarBg: "bg-[#E1F0FF] text-[#1E88E5]",
     avatarText: "E",
     author: "Prof. Vance published continuous marks",
     action: "CSE-401 • Section A • Distributed Systems",
@@ -201,7 +201,7 @@ const HERO_FEED_ITEMS: HeroFeedItem[] = [
   },
   {
     id: "3",
-    avatarBg: "bg-[#8FD9FB] text-white",
+    avatarBg: "bg-[#1E88E5] text-white",
     avatarText: "S",
     author: "Section CSE-B completed milestone audit",
     action: "Continuous Evaluation Marks (0–20 clamped)",
@@ -365,7 +365,7 @@ function IndexPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-[#8FD9FB] selection:text-[#0B192C] antialiased overflow-x-hidden">
+    <div className="min-h-screen bg-[#EFF3F6] text-[#1A2B4C] flex flex-col font-sans selection:bg-[#D9F2FF] selection:text-[#1A2B4C] antialiased overflow-x-hidden">
       {/* 1. TOP NOTCH NAVBAR */}
       <NotchNavbar userRole={user?.role} onLogout={logout} />
       <div className="h-16" />
@@ -376,7 +376,7 @@ function IndexPage() {
           {/* Background Concentric Rotating Orbit Rings */}
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1400px] h-[1400px] pointer-events-none -z-10 flex items-center justify-center">
             {/* Subtle Radial Glow in Center */}
-            <div className="absolute w-[600px] h-[600px] bg-[#E9F7FE] rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute w-[600px] h-[600px] bg-[#E1F0FF] rounded-full blur-3xl pointer-events-none" />
 
             {/* Outer Ring */}
             <div className="absolute w-[1180px] h-[1180px] rounded-full border border-slate-200/40" />
@@ -387,7 +387,7 @@ function IndexPage() {
                 <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
               </div>
               <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter">
-                <FileSpreadsheet className="w-3.5 h-3.5 text-[#0B192C]" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-[#1E88E5]" />
               </div>
               <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter">
                 <Code2 className="w-3.5 h-3.5 text-slate-700" />
@@ -403,7 +403,7 @@ function IndexPage() {
                 <UserCheck className="w-3.5 h-3.5 text-slate-700" />
               </div>
               <div className="absolute top-1/2 -right-4 -translate-y-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter-slow">
-                <Target className="w-3.5 h-3.5 text-[#0B192C]" />
+                <Target className="w-3.5 h-3.5 text-[#1E88E5]" />
               </div>
               <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center text-slate-700 animate-spin-counter-slow">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
@@ -463,7 +463,7 @@ function IndexPage() {
             {/* Primary CTA Buttons with AsciiGlitchRipple */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <Link to="/auth" search={{ tab: "signin", role: "teacher" }}>
-                <Button className="w-full sm:w-auto bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-10 px-7 font-semibold rounded-full shadow-xs gap-2 group">
+                <Button className="w-full sm:w-auto bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-10 px-7 font-semibold rounded-full shadow-xs gap-2 group">
                   <AsciiGlitchRipple as="span" className="text-white">
                     Join Handover
                   </AsciiGlitchRipple>
@@ -510,7 +510,7 @@ function IndexPage() {
                     className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                       HERO_FEED_ITEMS[activeFeedIndex]?.badgeType === "live"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD]"
+                        : "bg-[#E1F0FF] text-[#1E88E5] border border-[#4FC3F7]/40"
                     }`}
                   >
                     {HERO_FEED_ITEMS[activeFeedIndex]?.badge}
@@ -534,7 +534,7 @@ function IndexPage() {
                     onClick={() => setActiveFeedIndex(i)}
                     className={`transition-all duration-200 ${
                       activeFeedIndex === i
-                        ? "w-6 h-1 rounded-full bg-[#8FD9FB]"
+                        ? "w-6 h-1 rounded-full bg-[#1E88E5]"
                         : "w-1.5 h-1 rounded-full bg-slate-300 hover:bg-slate-400"
                     }`}
                     aria-label={`Slide ${i + 1}`}
@@ -565,7 +565,7 @@ function IndexPage() {
                 <span className="text-[10px] font-mono text-slate-500 block uppercase font-semibold">
                   STUDENT PRIVACY
                 </span>
-                <span className="text-base font-bold text-[#0B192C]">FERPA Compliant</span>
+                <span className="text-base font-bold text-[#1E88E5]">FERPA Compliant</span>
                 <p className="text-[11px] text-slate-500 mt-0.5">Read-only verified scorecards</p>
               </div>
               <div className="p-3 bg-slate-50/70 border border-slate-200/60 rounded-xl">
@@ -605,7 +605,7 @@ function IndexPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             {/* Left Column (7 cols): Narrative */}
             <div className="lg:col-span-7 space-y-4">
-              <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#0B192C]">
+              <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#1E88E5]">
                 PROOF-BASED NETWORK
               </p>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 leading-tight">
@@ -668,7 +668,7 @@ function IndexPage() {
               {/* Pipeline Steps */}
               <div className="space-y-3 text-xs">
                 <div className="flex items-start gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
-                  <div className="w-6 h-6 rounded-full bg-[#E9F7FE] text-[#0B192C] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-full bg-[#E1F0FF] text-[#1E88E5] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                     1
                   </div>
                   <div>
@@ -692,7 +692,7 @@ function IndexPage() {
                 </div>
 
                 <div className="flex items-start gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
-                  <div className="w-6 h-6 rounded-full bg-[#E9F7FE] text-[#0B192C] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-full bg-[#E1F0FF] text-[#1E88E5] flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                     3
                   </div>
                   <div>
@@ -704,7 +704,7 @@ function IndexPage() {
                 </div>
 
                 <div className="flex items-start gap-3 bg-white p-3 rounded-xl border border-slate-200/80">
-                  <div className="w-6 h-6 rounded-full bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                  <div className="w-6 h-6 rounded-full bg-[#1E88E5] text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                     4
                   </div>
                   <div>
@@ -743,15 +743,15 @@ function IndexPage() {
             {/* Card 1: Continuous Marks */}
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 hover:border-slate-400 transition-all shadow-xs group flex flex-col justify-between">
               <div className="space-y-4">
-                <div className="w-10 h-10 rounded-xl bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center">
                   <Target className="w-5 h-5" />
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-base font-semibold text-slate-900 group-hover:text-[#0B192C] transition-colors">
+                    <h3 className="text-base font-semibold text-slate-900 group-hover:text-[#1E88E5] transition-colors">
                       Continuous Marks: evaluate in public
                     </h3>
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B192C] group-hover:translate-x-0.5 transition-all" />
+                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#1E88E5] group-hover:translate-x-0.5 transition-all" />
                   </div>
                   <p className="text-xs text-slate-500 leading-relaxed">
                     Make continuous evaluation transparent with clamped 0–20 bounding and resolve it
@@ -822,22 +822,22 @@ function IndexPage() {
               {/* Mini Visual Sandbox in Card */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-mono text-slate-600 bg-slate-50/70 p-2.5 rounded-lg">
                 <span>Read-Only FERPA Scorecard</span>
-                <span className="font-bold text-[#0B192C]">Zero Peer Leakage</span>
+                <span className="font-bold text-[#1E88E5]">Zero Peer Leakage</span>
               </div>
             </div>
 
             {/* Card 4: Proof Marksheets */}
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 hover:border-slate-400 transition-all shadow-xs group flex flex-col justify-between">
               <div className="space-y-4">
-                <div className="w-10 h-10 rounded-xl bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center">
                   <FileSpreadsheet className="w-5 h-5" />
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-base font-semibold text-slate-900 group-hover:text-[#0B192C] transition-colors">
+                    <h3 className="text-base font-semibold text-slate-900 group-hover:text-[#1E88E5] transition-colors">
                       Proof Marksheets: shareable proof
                     </h3>
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#0B192C] group-hover:translate-x-0.5 transition-all" />
+                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#1E88E5] group-hover:translate-x-0.5 transition-all" />
                   </div>
                   <p className="text-xs text-slate-500 leading-relaxed">
                     Share a clean UTF-8 CSV Marks Card that links back to your verified
@@ -861,7 +861,7 @@ function IndexPage() {
           className="py-20 max-w-6xl mx-auto px-4 sm:px-8 space-y-8 border-t border-slate-100 scroll-mt-20"
         >
           <div className="space-y-3">
-            <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#0B192C]">
+            <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#1E88E5]">
               <AsciiGlitchRipple as="span">ACADEMIC CAPABILITIES MATRIX</AsciiGlitchRipple>
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
@@ -877,10 +877,10 @@ function IndexPage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             <div className="md:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#0B192C] bg-[#E9F7FE] border border-[#CBEAFD] px-2.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#1E88E5] bg-[#E1F0FF] border border-[#4FC3F7]/40 px-2.5 py-0.5 rounded-full">
                   Forensics & Plagiarism
                 </span>
-                <ShieldCheck className="w-5 h-5 text-[#0B192C]" />
+                <ShieldCheck className="w-5 h-5 text-[#1E88E5]" />
               </div>
               <h3 className="text-lg font-bold text-slate-900">
                 Automated Submission Verification & Document Forensics
@@ -906,22 +906,22 @@ function IndexPage() {
               </div>
             </div>
 
-            <div className="md:col-span-5 bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5] rounded-2xl p-6 space-y-3 shadow-xs">
+            <div className="md:col-span-5 bg-[#1E88E5] text-white border border-[#388EE8] rounded-2xl p-6 space-y-3 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#0B192C] bg-white/80 border border-white px-2.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#1E88E5] bg-white px-2.5 py-0.5 rounded-full">
                   Admin Governance
                 </span>
-                <Lock className="w-5 h-5 text-[#0B192C]" />
+                <Lock className="w-5 h-5 text-white" />
               </div>
-              <h3 className="text-lg font-bold text-[#0B192C]">
+              <h3 className="text-lg font-bold text-white">
                 Institution Admin Console & Audit Trails
               </h3>
-              <p className="text-xs text-[#0B192C]/80 leading-relaxed">
+              <p className="text-xs text-white/85 leading-relaxed">
                 Provision verified faculty and administrator accounts centrally, enforce
                 tenant-scoped RBAC across every endpoint, and review filterable security audit logs
                 in real time.
               </p>
-              <div className="pt-2 flex flex-wrap gap-2 text-[11px] font-mono text-[#0B192C]">
+              <div className="pt-2 flex flex-wrap gap-2 text-[11px] font-mono text-white">
                 <span className="px-2.5 py-1 rounded-lg bg-white/85 border border-white">
                   HttpOnly JWT
                 </span>
@@ -936,10 +936,10 @@ function IndexPage() {
 
             <div className="md:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#0B192C] bg-[#E9F7FE] border border-[#CBEAFD] px-2.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#1E88E5] bg-[#E1F0FF] border border-[#4FC3F7]/40 px-2.5 py-0.5 rounded-full">
                   Faculty Gradebook
                 </span>
-                <FileSpreadsheet className="w-5 h-5 text-[#0B192C]" />
+                <FileSpreadsheet className="w-5 h-5 text-[#1E88E5]" />
               </div>
               <h3 className="text-lg font-bold text-slate-900">
                 Spreadsheet-Speed Clamped Evaluation
@@ -976,7 +976,7 @@ function IndexPage() {
         >
           <span id="compare" className="absolute -top-20 pointer-events-none" />
           <div className="space-y-3">
-            <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#0B192C]">
+            <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#1E88E5]">
               COMPARISON MATRIX
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
@@ -998,7 +998,7 @@ function IndexPage() {
                     <th className="py-4 px-4 text-slate-600 font-medium">Excel Spreadsheets</th>
                     <th className="py-4 px-4 text-slate-600 font-medium">Google Sheets</th>
                     <th className="py-4 px-4 text-slate-600 font-medium">Legacy ERP / LMS</th>
-                    <th className="py-4 px-5 font-bold text-[#0B192C] bg-[#E9F7FE] text-sm border-l border-[#CBEAFD]">
+                    <th className="py-4 px-5 font-bold text-[#1A2B4C] bg-[#F0F6FC] text-sm border-l border-slate-200">
                       Handover Academic OS
                     </th>
                   </tr>
@@ -1010,7 +1010,7 @@ function IndexPage() {
                       <td className="py-4 px-4 text-slate-500 leading-relaxed">{row.excel}</td>
                       <td className="py-4 px-4 text-slate-500 leading-relaxed">{row.sheets}</td>
                       <td className="py-4 px-4 text-slate-500 leading-relaxed">{row.legacyLms}</td>
-                      <td className="py-4 px-5 font-semibold text-slate-950 bg-[#E9F7FE] leading-relaxed border-l border-[#CBEAFD]">
+                      <td className="py-4 px-5 font-semibold text-[#1A2B4C] bg-[#F0F6FC]/70 leading-relaxed border-l border-slate-200">
                         {row.handover}
                       </td>
                     </tr>
@@ -1045,28 +1045,28 @@ function IndexPage() {
             {/* Studio Browser Frame */}
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
               {/* Window Header / Bezel */}
-              <div className="bg-[#E9F7FE] text-[#0B192C] px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#CBEAFD]">
+              <div className="bg-[#F0F6FC] text-[#1A2B4C] px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block" />
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />
                   </div>
-                  <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#CBEAFD] font-mono text-[11px] text-[#0B192C]">
-                    <Lock className="w-3 h-3 text-[#0B192C]" />
+                  <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 font-mono text-[11px] text-[#1A2B4C]">
+                    <Lock className="w-3 h-3 text-[#1E88E5]" />
                     <span>handover.internal/cse-401/section-a/gradebook</span>
                   </div>
                 </div>
 
                 {/* View Switcher Tabs */}
-                <div className="flex items-center gap-1 bg-white/90 border border-[#CBEAFD] p-0.5 rounded-lg text-xs">
+                <div className="flex items-center gap-1 bg-white/90 border border-slate-200 p-0.5 rounded-lg text-xs">
                   <button
                     type="button"
                     onClick={() => setActiveDemoTab("spreadsheet")}
                     className={`px-3 py-1 rounded-md transition-colors ${
                       activeDemoTab === "spreadsheet"
-                        ? "bg-[#8FD9FB] text-[#0B192C] font-semibold shadow-2xs"
-                        : "text-slate-600 hover:text-[#0B192C]"
+                        ? "bg-[#D9F2FF] text-[#1E88E5] font-semibold shadow-2xs"
+                        : "text-slate-600 hover:text-[#1E88E5]"
                     }`}
                   >
                     Faculty Gradebook
@@ -1076,8 +1076,8 @@ function IndexPage() {
                     onClick={() => setActiveDemoTab("student")}
                     className={`px-3 py-1 rounded-md transition-colors ${
                       activeDemoTab === "student"
-                        ? "bg-[#8FD9FB] text-[#0B192C] font-semibold shadow-2xs"
-                        : "text-slate-600 hover:text-[#0B192C]"
+                        ? "bg-[#D9F2FF] text-[#1E88E5] font-semibold shadow-2xs"
+                        : "text-slate-600 hover:text-[#1E88E5]"
                     }`}
                   >
                     Student Transcript
@@ -1087,8 +1087,8 @@ function IndexPage() {
                     onClick={() => setActiveDemoTab("groups")}
                     className={`px-3 py-1 rounded-md transition-colors ${
                       activeDemoTab === "groups"
-                        ? "bg-[#8FD9FB] text-[#0B192C] font-semibold shadow-2xs"
-                        : "text-slate-600 hover:text-[#0B192C]"
+                        ? "bg-[#D9F2FF] text-[#1E88E5] font-semibold shadow-2xs"
+                        : "text-slate-600 hover:text-[#1E88E5]"
                     }`}
                   >
                     Project Groups
@@ -1331,7 +1331,7 @@ function IndexPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left Column (5 cols): Context and Help info */}
             <div className="lg:col-span-5 space-y-4">
-              <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#0B192C]">
+              <p className="text-xs font-mono font-semibold tracking-wider uppercase text-[#1E88E5]">
                 FREQUENTLY ASKED QUESTIONS
               </p>
               <h2 className="text-3xl font-bold text-slate-900 tracking-tight">Handover FAQ</h2>
@@ -1349,7 +1349,7 @@ function IndexPage() {
                   compatible with standard university ERPs.
                 </p>
                 <Link to="/auth" search={{ tab: "signup" }} className="inline-block pt-1">
-                  <span className="font-semibold text-[#0B192C] hover:text-[#0B192C] flex items-center gap-1">
+                  <span className="font-semibold text-[#1E88E5] hover:text-[#1E88E5] flex items-center gap-1">
                     <span>Create Department Account</span>
                     <ArrowRight className="w-3 h-3" />
                   </span>
@@ -1425,20 +1425,20 @@ function IndexPage() {
 
         {/* 9. BABY BLUE + WHITE BOTTOM CTA CARD (EXPANDED TO 6XL CONTAINER) */}
         <section className="py-16 max-w-6xl mx-auto px-4 sm:px-8">
-          <div className="relative rounded-3xl bg-[#8FD9FB] text-[#0B192C] p-8 sm:p-14 border border-[#6BC8F5] text-center space-y-6 overflow-hidden shadow-lg">
+          <div className="relative rounded-3xl bg-[#1E88E5] text-white p-8 sm:p-14 border border-[#388EE8] text-center space-y-6 overflow-hidden shadow-lg">
             {/* Subtle Ambient White Sheen */}
             <div className="absolute -top-24 -left-24 w-96 h-96 bg-white/40 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-white/30 rounded-full blur-3xl pointer-events-none" />
 
             <div className="max-w-2xl mx-auto space-y-3 relative z-10">
-              <span className="inline-block px-3 py-1 rounded-full bg-white/80 border border-white text-[10px] font-mono uppercase tracking-widest text-[#0B192C] font-semibold">
+              <span className="inline-block px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[10px] font-mono uppercase tracking-widest text-white font-semibold">
                 CONTINUOUS ACADEMIC INTEGRITY
               </span>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0B192C] leading-tight">
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
                 Leave fragmented spreadsheets behind. <br />
                 Run your department on Handover.
               </h2>
-              <p className="text-xs sm:text-sm text-[#0B192C]/80 leading-relaxed max-w-lg mx-auto">
+              <p className="text-xs sm:text-sm text-white/85 leading-relaxed max-w-lg mx-auto">
                 Manage continuous evaluation marks, verified coursework submissions, and student
                 project groups with multi-tenant security.
               </p>
@@ -1446,7 +1446,7 @@ function IndexPage() {
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 relative z-10">
               <Link to="/auth" search={{ tab: "signup" }}>
-                <Button className="w-full sm:w-auto bg-white hover:bg-[#F5FBFF] text-[#0B192C] border border-white text-xs h-10 px-7 font-semibold rounded-full shadow-sm gap-2">
+                <Button className="w-full sm:w-auto bg-white hover:bg-[#F0F6FC] text-[#1E88E5] border border-white text-xs h-10 px-7 font-semibold rounded-full shadow-sm gap-2">
                   <span>Join now</span>
                 </Button>
               </Link>
@@ -1454,14 +1454,14 @@ function IndexPage() {
               <Link to="/auth" search={{ tab: "signin" }}>
                 <Button
                   variant="outline"
-                  className="w-full sm:w-auto border-[#0B192C]/25 bg-white/40 hover:bg-white/75 text-[#0B192C] text-xs h-10 px-7 font-semibold rounded-full gap-2"
+                  className="w-full sm:w-auto border-white/40 bg-white/15 hover:bg-white/25 text-white text-xs h-10 px-7 font-semibold rounded-full gap-2"
                 >
                   <span>Sign in to workspace</span>
                 </Button>
               </Link>
             </div>
 
-            <p className="text-[11px] font-mono text-[#0B192C]/75 relative z-10">
+            <p className="text-[11px] font-mono text-white/80 relative z-10">
               Free for open academic sections • Multi-tenant role-based access control
             </p>
           </div>

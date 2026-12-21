@@ -24,9 +24,9 @@ function DashboardPage() {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-sans">
+      <main className="min-h-screen bg-[#EFF3F6] flex items-center justify-center p-4 font-sans">
         <div className="flex items-center gap-2.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 px-4 py-3 rounded-xl shadow-2xs">
-          <Loader2 className="w-4 h-4 animate-spin text-[#0B192C]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#1E88E5]" />
           <span>Verifying active session...</span>
         </div>
       </main>
@@ -36,7 +36,7 @@ function DashboardPage() {
   // If user is unauthenticated, present a clean entrance modal / card
   if (!user) {
     return (
-      <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-sans">
+      <main className="min-h-screen bg-[#EFF3F6] flex items-center justify-center p-4 font-sans">
         <div className="bg-white border border-slate-200 rounded-2xl p-7 max-w-md w-full shadow-xs text-center space-y-6">
           <div className="flex justify-center mx-auto">
             <HandoverLogo size="lg" />
@@ -58,7 +58,7 @@ function DashboardPage() {
 
           <div className="space-y-2.5">
             <Link to="/auth" search={{ tab: "signin" }} className="w-full block">
-              <Button className="w-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-10 font-semibold justify-between px-4 shadow-xs">
+              <Button className="w-full bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-10 font-semibold justify-between px-4 shadow-xs">
                 <div className="flex items-center gap-2">
                   <LogIn className="w-4 h-4" />
                   <span>Sign In to Your Account</span>

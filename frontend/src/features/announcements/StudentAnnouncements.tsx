@@ -49,13 +49,13 @@ export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-slate-200/90 border-l-[3px] border-l-[#4FC3F7] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center text-[#1E88E5] shrink-0">
             <Bell className="w-4.5 h-4.5" />
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
+            <h2 className="font-serif text-2xl font-normal text-[#1A2B4C] tracking-tight">
               Teacher Announcements
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -71,11 +71,11 @@ export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
 
       <div className="space-y-4">
         {announcements.length === 0 ? (
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-12 text-center text-slate-600 shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-600">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-600 shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center mx-auto mb-3 text-[#1E88E5]">
               <Bell className="w-6 h-6" />
             </div>
-            <p className="text-sm font-semibold text-slate-800">
+            <p className="text-sm font-semibold text-[#1A2B4C]">
               No announcements posted for your section.
             </p>
             <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
@@ -94,7 +94,7 @@ export function StudentAnnouncements({ student }: StudentAnnouncementsProps) {
             return (
               <div
                 key={ann.id}
-                className="bg-white border border-[#CBEAFD] rounded-xl p-5 sm:p-6 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
+                className="bg-white border border-slate-200/90 rounded-xl p-5 sm:p-6 space-y-3.5 shadow-xs hover:border-[#4FC3F7] transition-all"
               >
                 <div className="flex items-start justify-between">
                   <div>

@@ -140,9 +140,9 @@ export function StudentSubmissionModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
-      <DialogContent className="bg-white rounded-2xl shadow-2xl border border-[#CBEAFD] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
+      <DialogContent className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden text-[#1A2B4C] p-0 gap-0 [&>button:last-child]:hidden">
         {/* Header */}
-        <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/50">
+        <div className="p-5 sm:p-6 border-b border-slate-100 flex items-start justify-between gap-4 bg-[#F0F6FC]">
           <div>
             <div className="flex items-center gap-2">
               <span className="font-mono text-[11px] font-medium px-2 py-0.5 rounded bg-slate-200/80 text-slate-700">
@@ -186,8 +186,8 @@ export function StudentSubmissionModal({
             onClick={() => setActiveTab("submit")}
             className={`py-3 text-xs font-medium border-b-2 transition-all mr-6 flex items-center gap-2 ${
               activeTab === "submit"
-                ? "border-[#8FD9FB] text-[#0B192C] font-semibold"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "border-[#1E88E5] text-[#1E88E5] font-semibold"
+                : "border-transparent text-slate-500 hover:text-[#1A2B4C]"
             }`}
           >
             <Upload className="w-3.5 h-3.5" />
@@ -200,11 +200,11 @@ export function StudentSubmissionModal({
               onClick={() => setActiveTab("status")}
               className={`py-3 text-xs font-medium border-b-2 transition-all flex items-center gap-2 ${
                 activeTab === "status"
-                  ? "border-[#8FD9FB] text-[#0B192C] font-semibold"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  ? "border-[#1E88E5] text-[#1E88E5] font-semibold"
+                  : "border-transparent text-slate-500 hover:text-[#1A2B4C]"
               }`}
             >
-              <FileCheck className="w-3.5 h-3.5 text-[#0B192C]" />
+              <FileCheck className="w-3.5 h-3.5" />
               Submission Status
             </button>
           )}
@@ -248,7 +248,7 @@ export function StudentSubmissionModal({
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div
-                      className="bg-[#8FD9FB] h-2 rounded-full transition-all duration-300"
+                      className="bg-[#1E88E5] h-2 rounded-full transition-all duration-300"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
@@ -262,7 +262,7 @@ export function StudentSubmissionModal({
                 <Button
                   onClick={handleSubmit}
                   disabled={!selectedFile || !fileBase64 || isSubmitting}
-                  className="bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70"
+                  className="bg-[#1E88E5] text-white hover:bg-[#2196F3]"
                 >
                   {isSubmitting ? (
                     <>
@@ -347,7 +347,7 @@ export function StudentSubmissionModal({
                   <Button
                     type="button"
                     onClick={() => setActiveTab("submit")}
-                    className="bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70 text-xs"
+                    className="bg-[#1E88E5] text-white hover:bg-[#2196F3] text-xs"
                   >
                     <Upload className="w-3.5 h-3.5 mr-1.5" />
                     Upload Resubmission

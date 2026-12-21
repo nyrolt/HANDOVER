@@ -98,11 +98,11 @@ export function AccountSessionsPanel({ onSignedOutAll }: AccountSessionsPanelPro
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center shrink-0">
             <Shield className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
-            <h3 id="active-sessions-heading" className="text-sm font-semibold text-slate-900">
+            <h3 id="active-sessions-heading" className="text-sm font-semibold text-[#1A2B4C]">
               Active Account Sessions
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">

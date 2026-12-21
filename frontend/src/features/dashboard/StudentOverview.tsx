@@ -49,7 +49,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
   if (loading && !data) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#0B192C]" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#1E88E5]" />
         <span>Loading academic overview...</span>
       </div>
     );
@@ -79,9 +79,9 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
   return (
     <div className="space-y-6">
       {/* Student Overview Banner */}
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
+      <div className="bg-white border border-slate-200/90 border-l-[3px] border-l-[#4FC3F7] rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
         <div className="flex items-start gap-4">
-          <div className="w-13 h-13 rounded-2xl bg-[#8FD9FB] border border-[#6BC8F5] flex items-center justify-center font-mono font-bold text-[#0B192C] text-lg shrink-0 shadow-2xs">
+          <div className="w-13 h-13 rounded-2xl bg-[#E1F0FF] border border-[#4FC3F7]/50 flex items-center justify-center font-mono font-bold text-[#1E88E5] text-lg shrink-0 shadow-2xs">
             {student.name
               .split(" ")
               .map((n) => n[0])
@@ -96,36 +96,36 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
               </span>
               <span className="text-xs font-mono text-slate-600">ID: {student.id.slice(0, 8)}</span>
             </div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-normal text-slate-900 tracking-tight">
+            <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#1A2B4C] tracking-tight">
               {student.name}
             </h2>
             <div className="flex flex-wrap items-center gap-2.5 mt-2 text-xs text-slate-500">
-              <span className="bg-slate-50 px-2 py-0.5 rounded border border-slate-200/80">
+              <span className="bg-[#F0F6FC] px-2 py-0.5 rounded border border-slate-200/80">
                 Roll No:{" "}
-                <strong className="text-slate-900 font-mono tabular-nums">
+                <strong className="text-[#1A2B4C] font-mono tabular-nums">
                   {student.rollNumber}
                 </strong>
               </span>
               <span>•</span>
               <span>
                 Section:{" "}
-                <strong className="text-slate-900">{section?.sectionName || "Enrolled"}</strong>
+                <strong className="text-[#1A2B4C]">{section?.sectionName || "Enrolled"}</strong>
               </span>
               <span>•</span>
               <span>
-                Course: <strong className="text-slate-900">{section?.courseName}</strong>
+                Course: <strong className="text-[#1A2B4C]">{section?.courseName}</strong>
               </span>
             </div>
           </div>
         </div>
 
         {/* Quick Marks Summary */}
-        <div className="bg-slate-50/80 border border-[#CBEAFD] rounded-xl p-4 flex items-center gap-5 self-start md:self-auto shrink-0 shadow-2xs">
+        <div className="bg-[#F0F6FC] border border-[#4FC3F7]/40 rounded-xl p-4 flex items-center gap-5 self-start md:self-auto shrink-0 shadow-2xs">
           <div>
             <div className="text-[10px] uppercase font-medium text-slate-600 font-mono tracking-wider">
               Continuous Score
             </div>
-            <div className="text-3xl font-semibold text-slate-900 font-mono tabular-nums tracking-tight mt-0.5">
+            <div className="text-3xl font-semibold text-[#1A2B4C] font-mono tabular-nums tracking-tight mt-0.5">
               {marks?.total ?? 0}
               <span className="text-xs font-normal text-slate-600 font-sans">
                 /{marks?.maxTotal || 80}
@@ -133,7 +133,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </div>
             <div className="w-24 h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
               <div
-                className="h-full bg-[#8FD9FB] rounded-full transition-all duration-500"
+                className="h-full bg-[#1E88E5] rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.min(100, Math.round(((marks?.total ?? 0) / (marks?.maxTotal || 80)) * 100))}%`,
                 }}
@@ -145,7 +145,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             <div className="text-[10px] uppercase font-medium text-slate-600 font-mono tracking-wider">
               Grade Tier
             </div>
-            <div className="text-xl font-bold font-mono text-[#0B192C] mt-1">
+            <div className="text-xl font-bold font-mono text-[#1E88E5] mt-1">
               <AsciiGlitchRipple as="span">{grade.split(" ")[0] || "N/A"}</AsciiGlitchRipple>
             </div>
             <div className="text-[10px] font-mono text-slate-600 mt-1">{percentage}% aggregate</div>
@@ -157,37 +157,37 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div
           onClick={() => onNavigate("assignments")}
-          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-[#4FC3F7] transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Active Coursework</span>
-            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center">
               <BookOpen className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-semibold text-slate-900 font-mono tabular-nums tracking-tight">
+            <div className="text-2xl font-semibold text-[#1A2B4C] font-mono tabular-nums tracking-tight">
               {activeAssignments.length}
             </div>
             <div className="mt-1 text-[11px] text-slate-500 flex items-center justify-between font-normal">
               <span>{assignments.length} total assignments</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#0B192C] transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#1E88E5] transition-colors" />
             </div>
           </div>
         </div>
 
         <div
           onClick={() => onNavigate("group")}
-          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-[#4FC3F7] transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Project Group</span>
-            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center">
               <Layers className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-base font-semibold text-slate-900 truncate">
+            <div className="text-base font-semibold text-[#1A2B4C] truncate">
               {approvedGroup?.groupName || (pendingRequest ? "Pending Approval" : "Not Formed")}
             </div>
             <div className="mt-1 text-[11px] text-slate-500 flex items-center justify-between font-normal">
@@ -198,14 +198,14 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                     ? "Awaiting review"
                     : "Propose team"}
               </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-[#0B192C] transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#1E88E5] transition-colors" />
             </div>
           </div>
         </div>
 
         <div
           onClick={() => onNavigate("marks")}
-          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-[#4FC3F7] transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Evaluation Standing</span>
@@ -214,21 +214,21 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-semibold text-slate-900 font-mono tabular-nums tracking-tight">
+            <div className="text-2xl font-semibold text-[#1A2B4C] font-mono tabular-nums tracking-tight">
               {percentage}%
             </div>
             <div className="mt-1 text-[11px] text-slate-500 flex items-center justify-between font-normal">
               <span>
                 <AsciiGlitchRipple as="span">Verified Scorecard</AsciiGlitchRipple>
               </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-600 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 transition-colors" />
             </div>
           </div>
         </div>
 
         <div
           onClick={() => onNavigate("announcements")}
-          className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
+          className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-[#4FC3F7] transition-all cursor-pointer group flex flex-col justify-between shadow-xs hover:shadow-sm"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Class Notices</span>
@@ -237,12 +237,12 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-semibold text-slate-900 font-mono tabular-nums tracking-tight">
+            <div className="text-2xl font-semibold text-[#1A2B4C] font-mono tabular-nums tracking-tight">
               {announcements.length}
             </div>
             <div className="mt-1 text-[11px] text-slate-500 flex items-center justify-between font-normal">
               <span>Section bulletins</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-amber-600 transition-colors" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-600 transition-colors" />
             </div>
           </div>
         </div>
@@ -412,7 +412,7 @@ export function StudentOverview({ student, onNavigate }: StudentOverviewProps) {
                 <Button
                   size="sm"
                   onClick={() => onNavigate("group")}
-                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 px-3 rounded-md font-medium"
+                  className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 px-3.5 rounded-lg font-semibold"
                 >
                   Propose Team & Topic
                 </Button>

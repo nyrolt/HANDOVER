@@ -19,17 +19,17 @@ z.config({ jitless: true });
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 font-sans">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-slate-800">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-slate-700">Page not found</h2>
-        <p className="mt-2 text-sm text-slate-500">
+    <div className="flex min-h-screen items-center justify-center bg-[#EFF3F6] px-4 font-sans">
+      <div className="max-w-md bg-white border border-slate-200/90 rounded-2xl p-8 text-center shadow-xs">
+        <h1 className="text-7xl font-bold text-[#1A2B4C] font-mono">404</h1>
+        <h2 className="mt-4 text-xl font-semibold text-[#1A2B4C]">Page not found</h2>
+        <p className="mt-2 text-sm text-slate-600">
           The requested page does not exist or has been relocated.
         </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-lg bg-[#8FD9FB] px-4 py-2 text-xs font-semibold text-[#0B192C] border border-[#6BC8F5]/70 transition-colors hover:bg-[#70CCF7] shadow-xs"
+            className="inline-flex items-center justify-center rounded-lg bg-[#1E88E5] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#2196F3] shadow-xs"
           >
             Return to Handover
           </Link>
@@ -44,12 +44,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 font-sans">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+    <div className="flex min-h-screen items-center justify-center bg-[#EFF3F6] px-4 font-sans">
+      <div className="max-w-md bg-white border border-slate-200/90 rounded-2xl p-8 text-center shadow-xs">
+        <h1 className="text-xl font-semibold tracking-tight text-[#1A2B4C]">
           This page encountered an error
         </h1>
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-slate-600">
           Something went wrong while rendering this view. You can try refreshing or head back home.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -58,13 +58,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
               router.invalidate();
               reset();
             }}
-            className="inline-flex items-center justify-center rounded-lg bg-[#8FD9FB] px-4 py-2 text-xs font-semibold text-[#0B192C] border border-[#6BC8F5]/70 transition-colors hover:bg-[#70CCF7] shadow-xs"
+            className="inline-flex items-center justify-center rounded-lg bg-[#1E88E5] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#2196F3] shadow-xs cursor-pointer"
           >
             Try again
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#1A2B4C] transition-colors hover:bg-[#F0F6FC] hover:border-[#4FC3F7]"
           >
             Return home
           </a>

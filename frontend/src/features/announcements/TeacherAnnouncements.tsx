@@ -97,7 +97,7 @@ export function TeacherAnnouncements() {
       <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-[#0B192C]" />
+            <Bell className="w-5 h-5 text-[#1E88E5]" />
             <h2 className="text-base font-bold text-slate-800">Class Announcements</h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -110,7 +110,7 @@ export function TeacherAnnouncements() {
           <select
             value={selectedSectionId}
             onChange={(e) => setSelectedSectionId(e.target.value)}
-            className="h-8 px-3 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#8FD9FB]"
+            className="h-8 px-3 text-xs font-semibold bg-[#F0F6FC] border border-slate-200 rounded-lg text-[#1A2B4C] focus:outline-none focus:border-[#4FC3F7] focus:ring-2 focus:ring-[#29B6F6]/25"
           >
             <option value="all">All Sections</option>
             {sections.map((s) => (
@@ -123,7 +123,7 @@ export function TeacherAnnouncements() {
           <Button
             size="sm"
             onClick={() => setCreateOpen(true)}
-            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5 h-8 shadow-xs"
+            className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs gap-1.5 font-semibold h-8 shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
             Post Announcement
@@ -143,11 +143,11 @@ export function TeacherAnnouncements() {
 
       <div className="space-y-3.5">
         {loading && announcements.length === 0 ? (
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 text-center text-xs text-slate-500">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-8 text-center text-xs text-slate-500">
             Loading announcements...
           </div>
         ) : announcements.length === 0 ? (
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center shadow-xs">
             <div className="w-14 h-14 rounded-2xl bg-amber-50/80 border border-amber-100/60 flex items-center justify-center mx-auto mb-4 text-amber-600">
               <Megaphone className="w-7 h-7" />
             </div>
@@ -183,7 +183,7 @@ export function TeacherAnnouncements() {
             return (
               <div
                 key={ann.id}
-                className="bg-white border border-[#CBEAFD] rounded-xl p-5 hover:border-slate-300 transition-all space-y-3 shadow-xs"
+                className="bg-white border border-slate-200/90 rounded-xl p-5 hover:border-[#4FC3F7] transition-all space-y-3 shadow-xs"
               >
                 <div className="flex items-start justify-between">
                   <div>
@@ -283,7 +283,7 @@ export function TeacherAnnouncements() {
                   type="checkbox"
                   checked={isImportant}
                   onChange={(e) => setIsImportant(e.target.checked)}
-                  className="rounded text-[#0B192C] focus:ring-[#8FD9FB]"
+                  className="rounded text-[#1E88E5] focus:ring-[#29B6F6]"
                 />
                 <span className="font-semibold">Mark as High Priority / Important</span>
               </label>
@@ -301,7 +301,7 @@ export function TeacherAnnouncements() {
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5"
+                  className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs gap-1.5 font-semibold"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Post Notice

@@ -1,4 +1,4 @@
-/* Unified Handover Scanner Surface Theme — White + Baby Blue (#8FD9FB)
+/* Unified Handover Scanner Surface Theme — Academic Light Grey + Azure Palette
  * Aligned with Handover's canonical design tokens in styles.css
  * (Zero inline styles — fully compliant with strict nonce CSP).
  */
@@ -16,7 +16,7 @@
 
 .exec-accent-bar {
   height: 3px;
-  background-color: var(--primary);
+  background-color: var(--sky-blue);
 }
 
 .exec-card {
@@ -30,13 +30,13 @@
 }
 
 .exec-card:hover {
-  border-color: var(--primary);
+  border-color: var(--curved-border);
 }
 
 .exec-btn-primary {
   background-color: var(--primary);
   color: var(--primary-foreground);
-  border: 1px solid #6bc8f5;
+  border: 1px solid var(--primary);
   font-weight: 600;
   transition:
     background-color 150ms ease,
@@ -45,8 +45,8 @@
 }
 
 .exec-btn-primary:hover:not(:disabled) {
-  background-color: #70ccf7;
-  border-color: #4bbbf2;
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 .exec-btn-primary:focus-visible,
@@ -60,18 +60,18 @@
 .exec-btn-secondary {
   background-color: var(--card);
   color: var(--foreground);
-  border: 1px solid var(--primary);
+  border: 1px solid var(--curved-border);
   font-weight: 600;
   transition: background-color 150ms ease;
 }
 
 .exec-btn-secondary:hover:not(:disabled) {
-  background-color: var(--secondary);
+  background-color: var(--surface-secondary);
 }
 
 .exec-btn-ghost {
   background-color: var(--secondary);
-  color: var(--secondary-foreground);
+  color: var(--primary);
   border: 1px solid var(--border);
 }
 
@@ -82,8 +82,8 @@
 }
 
 .exec-nav-active {
-  background-color: var(--primary);
-  color: var(--primary-foreground);
+  background-color: var(--accent);
+  color: var(--accent-foreground);
   font-weight: 600;
 }
 
@@ -104,5 +104,5 @@
 }
 
 .exec-icon-gold {
-  color: var(--primary-foreground);
+  color: var(--primary);
 }

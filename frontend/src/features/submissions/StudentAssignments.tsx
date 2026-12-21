@@ -78,13 +78,13 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-slate-200/90 border-l-[3px] border-l-[#4FC3F7] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0B192C] shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center text-[#1E88E5] shrink-0">
             <BookOpen className="w-4.5 h-4.5" />
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
+            <h2 className="font-serif text-2xl font-normal text-[#1A2B4C] tracking-tight">
               Course Assignments & Submissions
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -118,16 +118,16 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
       {/* Assignment List */}
       <div className="space-y-4">
         {loading && assignments.length === 0 ? (
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-12 text-center text-slate-500 shadow-xs space-y-2">
-            <Clock className="w-6 h-6 text-slate-600 mx-auto animate-spin" />
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-500 shadow-xs space-y-2">
+            <Clock className="w-6 h-6 text-[#1E88E5] mx-auto animate-spin" />
             <p className="text-xs font-medium">Loading assignments...</p>
           </div>
         ) : assignments.length === 0 ? (
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-12 text-center text-slate-600 shadow-xs">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-600">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-12 text-center text-slate-600 shadow-xs">
+            <div className="w-12 h-12 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center mx-auto mb-3 text-[#1E88E5]">
               <BookOpen className="w-6 h-6" />
             </div>
-            <p className="text-sm font-semibold text-slate-800">
+            <p className="text-sm font-semibold text-[#1A2B4C]">
               No assignments posted for your section yet.
             </p>
             <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
@@ -144,7 +144,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
             return (
               <div
                 key={assignment.id}
-                className="bg-white border border-[#CBEAFD] rounded-xl p-5 sm:p-6 space-y-4 shadow-xs hover:border-slate-300 transition-all"
+                className="bg-white border border-slate-200/90 rounded-xl p-5 sm:p-6 space-y-4 shadow-xs hover:border-[#4FC3F7] transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div>
@@ -163,7 +163,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                                 ? "bg-amber-50 text-amber-700 border-amber-200"
                                 : reviewOutcome.key === "rejected"
                                   ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
+                                  : "bg-[#E1F0FF] text-[#1E88E5] border-[#4FC3F7]/50"
                           }`}
                         >
                           {reviewOutcome.key === "accepted" ? (
@@ -173,7 +173,7 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                           ) : reviewOutcome.key === "resubmission" ? (
                             <AlertTriangle className="w-3 h-3 text-amber-600" />
                           ) : (
-                            <Clock className="w-3 h-3 text-[#0B192C]" />
+                            <Clock className="w-3 h-3 text-[#1E88E5]" />
                           )}
                           {reviewOutcome.label} (v
                           {submission.submission_version || submission.submissionVersion || 1})
@@ -235,21 +235,21 @@ export function StudentAssignments({ student }: StudentAssignmentsProps) {
                       onClick={() => openSubmissionModal(assignment)}
                       className={
                         submission
-                          ? "bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200 text-xs"
+                          ? "bg-[#F0F6FC] text-[#1A2B4C] hover:bg-[#E1F0FF] border border-slate-200 hover:border-[#4FC3F7] text-xs"
                           : isClosed
                             ? "bg-slate-200 text-slate-500 border border-slate-200 text-xs cursor-not-allowed"
-                            : "bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70 text-xs"
+                            : "bg-[#1E88E5] text-white hover:bg-[#2196F3] text-xs"
                       }
                     >
                       {submission && reviewOutcome ? (
                         reviewOutcome.canResubmit ? (
                           <>
-                            <Upload className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
+                            <Upload className="w-3.5 h-3.5 mr-1.5 text-[#1E88E5]" />
                             Resubmit File
                           </>
                         ) : (
                           <>
-                            <FileText className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
+                            <FileText className="w-3.5 h-3.5 mr-1.5 text-[#1E88E5]" />
                             View Submission Status
                           </>
                         )

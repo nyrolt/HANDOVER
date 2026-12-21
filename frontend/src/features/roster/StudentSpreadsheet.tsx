@@ -394,7 +394,7 @@ export function StudentSpreadsheet({
       {/* Quick Summary KPI Ticker */}
       {totalStudentsCount > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
               ENROLLED ROSTER
             </span>
@@ -403,7 +403,7 @@ export function StudentSpreadsheet({
               <span className="text-xs font-sans font-normal text-slate-600">students</span>
             </div>
           </div>
-          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
               CLASS AVERAGE
             </span>
@@ -412,7 +412,7 @@ export function StudentSpreadsheet({
               <span className="text-xs font-sans font-normal text-slate-600">/80</span>
             </div>
           </div>
-          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs">
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
               HIGHEST TOTAL
             </span>
@@ -421,7 +421,7 @@ export function StudentSpreadsheet({
               <span className="text-xs font-sans font-normal text-slate-600">/80</span>
             </div>
           </div>
-          <div className="bg-white border border-[#CBEAFD] rounded-xl p-3.5 shadow-xs flex items-center justify-between">
+          <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-xs flex items-center justify-between">
             <div>
               <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
                 EVALUATION
@@ -433,7 +433,7 @@ export function StudentSpreadsheet({
             </div>
             <button
               onClick={() => exportToCSV(currentSection, rows)}
-              className="text-xs font-semibold text-[#0B192C] hover:text-[#0B192C] bg-[#E9F7FE] border border-[#CBEAFD] px-3 py-1 rounded-md cursor-pointer"
+              className="text-xs font-semibold text-[#1E88E5] hover:text-[#2196F3] bg-[#E1F0FF] border border-[#4FC3F7]/40 px-3 py-1 rounded-md cursor-pointer"
             >
               CSV
             </button>
@@ -543,7 +543,7 @@ export function StudentSpreadsheet({
           <Button
             size="sm"
             onClick={onOpenAddStudent}
-            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5 h-8 rounded-md font-medium px-3"
+            className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs gap-1.5 h-8 rounded-md font-semibold px-3"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Student
@@ -641,7 +641,7 @@ export function StudentSpreadsheet({
                 <tr>
                   <td colSpan={11} className="py-16 text-center">
                     <div className="max-w-md mx-auto space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#E9F7FE] text-[#0B192C] flex items-center justify-center mx-auto shadow-xs border border-[#CBEAFD]">
+                      <div className="w-12 h-12 rounded-2xl bg-[#E1F0FF] text-[#1E88E5] flex items-center justify-center mx-auto shadow-xs border border-[#4FC3F7]/40">
                         <FileSpreadsheet className="w-6 h-6" />
                       </div>
                       <h4 className="text-base font-bold text-neutral-900">
@@ -659,7 +659,7 @@ export function StudentSpreadsheet({
                           <button
                             type="button"
                             onClick={onOpenAddStudent}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs font-semibold shadow-2xs transition-colors"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs font-semibold shadow-2xs transition-colors"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add Student</span>
@@ -773,9 +773,9 @@ export function StudentSpreadsheet({
                             row.grade.startsWith("O")
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : row.grade.startsWith("A+")
-                                ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
+                                ? "bg-[#E1F0FF] text-[#1E88E5] border-[#4FC3F7]/50"
                                 : row.grade.startsWith("A")
-                                  ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
+                                  ? "bg-[#E1F0FF] text-[#1E88E5] border-[#4FC3F7]/50"
                                   : row.grade.startsWith("B+")
                                     ? "bg-purple-50 text-purple-700 border-purple-200"
                                     : row.grade.startsWith("B")
@@ -901,7 +901,7 @@ export function StudentSpreadsheet({
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
+                  className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-md font-semibold"
                 >
                   Save Changes
                 </Button>
@@ -1017,7 +1017,7 @@ export function StudentSpreadsheet({
                 <Button
                   type="submit"
                   size="sm"
-                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium"
+                  className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-md font-semibold"
                 >
                   Import Rows
                 </Button>
@@ -1087,7 +1087,7 @@ export function StudentSpreadsheet({
                           size="sm"
                           disabled={enrollingUserId === stu.id || !selectedSectionId}
                           onClick={() => void handleEnrollRegistered(stu.id, stu.rollNumber)}
-                          className="h-7 text-xs bg-[#8FD9FB] text-[#0B192C] hover:bg-[#70CCF7] border border-[#6BC8F5]/70"
+                          className="h-7 text-xs bg-[#1E88E5] text-white hover:bg-[#2196F3] font-semibold"
                         >
                           {enrollingUserId === stu.id ? "Adding..." : "Add to Section"}
                         </Button>

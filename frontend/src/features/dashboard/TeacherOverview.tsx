@@ -47,8 +47,8 @@ const PIPELINE_NODES = [
     label: "INTERNAL THEORY",
     marks: "/20",
     icon: BookOpen,
-    color: "text-[#0B192C]",
-    bg: "bg-[#E9F7FE] border-[#CBEAFD]",
+    color: "text-[#1E88E5]",
+    bg: "bg-[#E1F0FF] border-[#4FC3F7]/40",
   },
   {
     id: "lab",
@@ -63,8 +63,8 @@ const PIPELINE_NODES = [
     label: "PRACTICAL VIVA",
     marks: "/20",
     icon: Binary,
-    color: "text-[#0B192C]",
-    bg: "bg-[#E9F7FE] border-[#CBEAFD]",
+    color: "text-[#1E88E5]",
+    bg: "bg-[#E1F0FF] border-[#4FC3F7]/40",
   },
   {
     id: "project",
@@ -266,8 +266,8 @@ export function TeacherOverview({
       icon: Users,
       actionTab: "students",
       color: "indigo",
-      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0B192C]",
-      iconColor: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
+      badgeColor: "bg-[#E1F0FF] border-[#4FC3F7]/40 text-[#1E88E5]",
+      iconColor: "text-[#1E88E5] bg-[#E1F0FF] border-[#4FC3F7]/40",
     },
     {
       title: "Active Sections",
@@ -286,8 +286,8 @@ export function TeacherOverview({
       icon: BookOpen,
       actionTab: "assignments",
       color: "blue",
-      badgeColor: "bg-[#E9F7FE] border-[#CBEAFD] text-[#0B192C]",
-      iconColor: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
+      badgeColor: "bg-[#E1F0FF] border-[#4FC3F7]/40 text-[#1E88E5]",
+      iconColor: "text-[#1E88E5] bg-[#E1F0FF] border-[#4FC3F7]/40",
     },
     {
       title: "Project Groups",
@@ -346,7 +346,7 @@ export function TeacherOverview({
   return (
     <div className="space-y-6 font-sans">
       {/* Overview Banner */}
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+      <div className="bg-white border border-slate-200/90 border-l-[3px] border-l-[#4FC3F7] rounded-2xl p-6 sm:p-7 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
         <div className="relative z-10 space-y-2">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-mono tracking-wider text-slate-500 uppercase font-semibold">
@@ -360,7 +360,7 @@ export function TeacherOverview({
 
           <h2 className="font-serif text-2xl sm:text-3xl font-normal text-slate-900 tracking-tight">
             Faculty Command{" "}
-            <AsciiGlitchRipple as="span" className="font-serif italic font-normal text-[#0B192C]">
+            <AsciiGlitchRipple as="span" className="font-serif italic font-normal text-[#1E88E5]">
               Overview
             </AsciiGlitchRipple>
           </h2>
@@ -376,7 +376,7 @@ export function TeacherOverview({
           <Button
             size="sm"
             onClick={onOpenAddStudent}
-            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 gap-1.5 text-xs h-9 rounded-lg px-4 font-semibold shadow-xs cursor-pointer"
+            className="bg-[#1E88E5] hover:bg-[#2196F3] text-white gap-1.5 text-xs h-9 rounded-lg px-4 font-semibold shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Student</span>
@@ -412,7 +412,7 @@ export function TeacherOverview({
             <div
               key={s.title}
               onClick={() => onNavigate(s.actionTab)}
-              className="bg-white border border-[#CBEAFD] rounded-xl p-4.5 hover:border-slate-300 hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between"
+              className="bg-white border border-slate-200/90 rounded-xl p-4.5 hover:border-[#4FC3F7] hover:shadow-xs transition-all cursor-pointer group flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono tracking-wider text-slate-500 uppercase font-semibold">
@@ -442,11 +442,11 @@ export function TeacherOverview({
       {/* ────────────────────────────────────────────────────────
           FEATURE 1: Continuous Academic Evaluation Pipeline
           ──────────────────────────────────────────────────────── */}
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 shadow-xs space-y-5">
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0B192C]">
+              <div className="w-8 h-8 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center text-[#1E88E5]">
                 <Activity className="w-4 h-4" />
               </div>
               <h3 className="font-serif text-xl font-normal text-slate-900 tracking-tight">
@@ -462,7 +462,7 @@ export function TeacherOverview({
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono font-medium px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
               Active Stage:{" "}
-              <strong className="text-[#0B192C] uppercase">{activePipelineStep}</strong>
+              <strong className="text-[#1E88E5] uppercase">{activePipelineStep}</strong>
             </span>
             <Button
               size="sm"
@@ -486,14 +486,14 @@ export function TeacherOverview({
                 onClick={() => setActivePipelineStep(node.id as PipelineStep)}
                 className={`relative rounded-xl p-4 border transition-all cursor-pointer flex flex-col justify-between ${
                   isActive
-                    ? "bg-[#8FD9FB] text-[#0B192C] border-[#4BBBF2] font-semibold shadow-sm scale-[1.01]"
-                    : "bg-white border-[#CBEAFD] hover:bg-[#F5FBFF] hover:border-[#8FD9FB]"
+                    ? "bg-[#D9F2FF] text-[#1A2B4C] border-[#4FC3F7] font-semibold shadow-sm scale-[1.01]"
+                    : "bg-white border-slate-200/90 hover:bg-[#F0F6FC] hover:border-[#4FC3F7]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
                     className={`text-[10px] font-mono tracking-wider font-semibold ${
-                      isActive ? "text-[#0B192C]" : "text-slate-600"
+                      isActive ? "text-[#1E88E5]" : "text-slate-600"
                     }`}
                   >
                     STAGE 0{i + 1}
@@ -501,7 +501,7 @@ export function TeacherOverview({
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center ${
                       isActive
-                        ? "bg-white text-[#0B192C] border border-white/80 shadow-2xs"
+                        ? "bg-white text-[#1E88E5] border border-[#4FC3F7]/50 shadow-2xs"
                         : node.bg + " " + node.color
                     }`}
                   >
@@ -511,12 +511,12 @@ export function TeacherOverview({
 
                 <div>
                   <div
-                    className={`text-xs font-bold ${isActive ? "text-[#0B192C]" : "text-slate-900"}`}
+                    className={`text-xs font-bold ${isActive ? "text-[#1A2B4C]" : "text-slate-900"}`}
                   >
                     {node.label}
                   </div>
                   <div
-                    className={`text-lg font-bold font-mono mt-1 ${isActive ? "text-[#0B192C]" : "text-slate-900"}`}
+                    className={`text-lg font-bold font-mono mt-1 ${isActive ? "text-[#1E88E5]" : "text-slate-900"}`}
                   >
                     {node.marks}
                   </div>
@@ -524,19 +524,19 @@ export function TeacherOverview({
 
                 <div
                   className={`mt-3 pt-2 border-t flex items-center justify-between text-[10px] font-mono ${
-                    isActive ? "border-[#0B192C]/15" : "border-slate-100"
+                    isActive ? "border-[#4FC3F7]/50" : "border-slate-100"
                   }`}
                 >
                   <span
                     className={
-                      isActive ? "text-[#0B192C] font-semibold" : "text-slate-600 font-medium"
+                      isActive ? "text-[#1E88E5] font-semibold" : "text-slate-600 font-medium"
                     }
                   >
                     {isActive ? "ACTIVE PROCESSING" : "VERIFIED"}
                   </span>
                   {i < 4 && (
                     <ChevronRight
-                      className={`w-3.5 h-3.5 ${isActive ? "text-[#0B192C]" : "text-slate-500"}`}
+                      className={`w-3.5 h-3.5 ${isActive ? "text-[#1E88E5]" : "text-slate-500"}`}
                     />
                   )}
                 </div>
@@ -553,10 +553,10 @@ export function TeacherOverview({
         {/* Left 2 Cols: Academic Health & Weekly Velocity Pulse */}
         <div className="lg:col-span-2 space-y-6">
           {/* Academic Health Card */}
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center">
                   <Award className="w-4 h-4" />
                 </div>
                 <div>
@@ -578,7 +578,7 @@ export function TeacherOverview({
                 </div>
                 <button
                   onClick={() => onNavigate("marks")}
-                  className="text-[#0B192C] hover:text-[#0B192C] font-semibold text-xs flex items-center gap-1 cursor-pointer"
+                  className="text-[#1E88E5] hover:text-[#1E88E5] font-semibold text-xs flex items-center gap-1 cursor-pointer"
                 >
                   Gradebook <ArrowRight className="w-3 h-3" />
                 </button>
@@ -604,12 +604,12 @@ export function TeacherOverview({
                       title={`Outstanding (O): ${cohortDistribution.oCount} (${cohortDistribution.oPct}%)`}
                     />
                     <div
-                      className="bg-[#8FD9FB] h-full transition-all duration-300"
+                      className="bg-[#1E88E5] h-full transition-all duration-300"
                       style={{ width: `${cohortDistribution.aPlusPct}%` }}
                       title={`Excellent (A+): ${cohortDistribution.aPlusCount} (${cohortDistribution.aPlusPct}%)`}
                     />
                     <div
-                      className="bg-[#8FD9FB] h-full transition-all duration-300"
+                      className="bg-[#1E88E5] h-full transition-all duration-300"
                       style={{ width: `${cohortDistribution.aPct}%` }}
                       title={`Very Good (A): ${cohortDistribution.aCount} (${cohortDistribution.aPct}%)`}
                     />
@@ -626,10 +626,10 @@ export function TeacherOverview({
                   <span className="w-2 h-2 rounded-full bg-emerald-500" /> O (Outstanding ≥90%)
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A+ (Excellent ≥80%)
+                  <span className="w-2 h-2 rounded-full bg-[#1E88E5]" /> A+ (Excellent ≥80%)
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A (Very Good ≥70%)
+                  <span className="w-2 h-2 rounded-full bg-[#29B6F6]" /> A (Very Good ≥70%)
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-400" /> B/C (Passing)
@@ -639,11 +639,11 @@ export function TeacherOverview({
           </div>
 
           {/* Weekly Velocity Pulse Chart (Card 2 Inspired) */}
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-[#0B192C]" />
+                  <Calendar className="w-4 h-4 text-[#1E88E5]" />
                   <h3 className="text-sm font-bold text-slate-900">
                     Weekly Grading & Assessment Velocity
                   </h3>
@@ -653,7 +653,7 @@ export function TeacherOverview({
                 </p>
               </div>
 
-              <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD] font-semibold">
+              <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-[#E1F0FF] text-[#1E88E5] border border-[#4FC3F7]/40 font-semibold">
                 {totalLast7Days > 0
                   ? `Peak: ${peakVelocityDay.fullDay} (${peakVelocityDay.count} Submission${peakVelocityDay.count === 1 ? "" : "s"})`
                   : "No submissions in last 7 days"}
@@ -672,7 +672,7 @@ export function TeacherOverview({
                       onMouseLeave={() => setHoveredDay(null)}
                       className="flex flex-col items-center gap-2 h-full justify-end cursor-pointer group"
                     >
-                      <div className="text-[10px] font-mono font-semibold text-slate-500 group-hover:text-[#0B192C] transition-colors">
+                      <div className="text-[10px] font-mono font-semibold text-slate-500 group-hover:text-[#1E88E5] transition-colors">
                         {day.count}
                       </div>
                       <div className="w-full bg-slate-100 rounded-t-lg overflow-hidden h-24 flex items-end">
@@ -680,8 +680,8 @@ export function TeacherOverview({
                           style={{ height: `${day.pct}%` }}
                           className={`w-full rounded-t-lg transition-all duration-300 ${
                             isHovered
-                              ? "bg-[#8FD9FB] shadow-sm"
-                              : "bg-slate-800 group-hover:bg-[#8FD9FB]"
+                              ? "bg-[#1E88E5] shadow-sm"
+                              : "bg-slate-800 group-hover:bg-[#29B6F6]"
                           }`}
                         />
                       </div>
@@ -727,7 +727,7 @@ export function TeacherOverview({
                 return (
                   <div
                     key={section.id}
-                    className="bg-white border border-[#CBEAFD] rounded-2xl p-5 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
+                    className="bg-white border border-slate-200/90 rounded-2xl p-5 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
                   >
                     <div className="flex items-start justify-between">
                       <div>
@@ -772,7 +772,7 @@ export function TeacherOverview({
                       <Button
                         size="sm"
                         onClick={() => onNavigate("students", section.id)}
-                        className="w-full text-xs bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-semibold gap-1.5 h-9 rounded-xl shadow-xs cursor-pointer"
+                        className="w-full text-xs bg-[#1E88E5] hover:bg-[#2196F3] text-white font-semibold gap-1.5 h-9 rounded-xl shadow-xs cursor-pointer"
                       >
                         <FileSpreadsheet className="w-3.5 h-3.5" />
                         <span>Open Student Sheet</span>
@@ -789,13 +789,13 @@ export function TeacherOverview({
         {/* Right Col: Knowledge Base & Recent Activity */}
         <div className="space-y-6">
           {/* Knowledge Base Resources (Card 4 Inspired) */}
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#0B192C]" />
+                <BookOpen className="w-4 h-4 text-[#1E88E5]" />
                 <span>Knowledge Base & Rubrics</span>
               </h3>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD] font-semibold">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E1F0FF] text-[#1E88E5] border border-[#4FC3F7]/40 font-semibold">
                 4 Blueprints
               </span>
             </div>
@@ -808,7 +808,7 @@ export function TeacherOverview({
                   className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-slate-300 transition-all cursor-pointer group space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-xs text-slate-900 group-hover:text-[#0B192C] transition-colors">
+                    <span className="font-semibold text-xs text-slate-900 group-hover:text-[#1E88E5] transition-colors">
                       {res.title}
                     </span>
                     <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
@@ -850,7 +850,7 @@ export function TeacherOverview({
           )}
 
           {/* Recent Activity Audit Feed with Category Filters */}
-          <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-slate-600" />
@@ -869,7 +869,7 @@ export function TeacherOverview({
                   onClick={() => setActivityFilter(filter)}
                   className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
                     activityFilter === filter
-                      ? "bg-[#8FD9FB] text-[#0B192C] border-[#6BC8F5] font-semibold"
+                      ? "bg-[#D9F2FF] text-[#1E88E5] border-[#4FC3F7] font-semibold"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                   }`}
                 >
@@ -896,7 +896,7 @@ export function TeacherOverview({
                       key={log.id}
                       className="py-3 first:pt-0 last:pb-0 flex items-start gap-2.5"
                     >
-                      <div className="w-2 h-2 rounded-full bg-[#8FD9FB] mt-1.5 shrink-0" />
+                      <div className="w-2 h-2 rounded-full bg-[#29B6F6] mt-1.5 shrink-0" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-900 truncate">

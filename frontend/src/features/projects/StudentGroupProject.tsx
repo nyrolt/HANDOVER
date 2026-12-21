@@ -121,7 +121,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
   if (loading && sectionGroups.length === 0 && !approvedGroup && !myCreatedRequest) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#0B192C]" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#1E88E5]" />
         <span>Loading section project teams...</span>
       </div>
     );
@@ -141,13 +141,13 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-slate-200/90 border-l-[3px] border-l-[#4FC3F7] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0B192C]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center text-[#1E88E5]">
               <Layers className="w-4 h-4" />
             </div>
-            <h2 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
+            <h2 className="font-serif text-2xl font-normal text-[#1A2B4C] tracking-tight">
               Project Groups & Collaborative Teams
             </h2>
           </div>
@@ -183,7 +183,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
 
       {/* STATE 1: STUDENT HAS AN OFFICIAL APPROVED GROUP */}
       {approvedGroup ? (
-        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-mono font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -262,14 +262,14 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                     className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3 text-xs shadow-2xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] flex items-center justify-center font-bold text-xs shrink-0 font-mono">
+                      <div className="w-8 h-8 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center font-bold text-xs shrink-0 font-mono">
                         {m.studentName.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-semibold text-slate-900 truncate">
+                        <div className="font-semibold text-[#1A2B4C] truncate">
                           {m.studentName}{" "}
                           {isYou && (
-                            <span className="text-[#0B192C] font-medium text-[11px]">(You)</span>
+                            <span className="text-[#1E88E5] font-medium text-[11px]">(You)</span>
                           )}
                         </div>
                         <div className="text-[10px] font-mono text-slate-600">
@@ -334,7 +334,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
         </div>
       ) : (
         /* STATE 3: NO GROUP YET -> PROPOSAL FORM */
-        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-6 shadow-xs">
           <div className="space-y-1.5">
             <h3 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
               Propose a Project Group
@@ -423,7 +423,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                         <div
                           className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${
                             isSelected
-                              ? "bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]"
+                              ? "bg-[#1E88E5] text-white border border-[#1E88E5]"
                               : "border border-slate-300"
                           }`}
                         >
@@ -443,7 +443,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
             <Button
               type="submit"
               disabled={submittingProposal}
-              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 px-4 font-medium rounded-md gap-1.5"
+              className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-9 px-4 font-semibold rounded-lg gap-1.5"
             >
               {submittingProposal ? (
                 <>
@@ -486,7 +486,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
 
         <div className="overflow-x-auto border border-slate-200 rounded-md">
           <table className="w-full text-left text-xs border-collapse">
-            <thead className="border-b border-slate-200 text-slate-600 font-medium text-[11px] bg-slate-50">
+            <thead className="border-b border-slate-200 text-[#1A2B4C] font-semibold text-[11px] bg-[#F0F6FC]">
               <tr>
                 <th className="py-2.5 px-3">Group Name</th>
                 <th className="py-2.5 px-4">Project Topic</th>
@@ -527,7 +527,7 @@ export function StudentGroupProject({ student }: StudentGroupProjectProps) {
                             key={m.studentId}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
                               m.studentId === student.id
-                                ? "bg-[#8FD9FB] text-[#0B192C] font-semibold"
+                                ? "bg-[#D9F2FF] text-[#1E88E5] font-semibold border border-[#4FC3F7]/40"
                                 : "bg-slate-100 text-slate-700 border border-slate-200"
                             }`}
                           >

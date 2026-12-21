@@ -75,7 +75,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     success: "bg-emerald-50 border-emerald-200 text-emerald-900",
     error: "bg-rose-50 border-rose-200 text-rose-900",
     warning: "bg-amber-50 border-amber-200 text-amber-900",
-    info: "bg-white border-slate-200 text-slate-900",
+    info: "bg-white border-[#4FC3F7]/60 text-[#1A2B4C]",
   };
 
   const renderIcon = (variant: ToastVariant) => {
@@ -91,7 +91,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
         );
       default:
-        return <Info className="w-4 h-4 text-[#0B192C] shrink-0 mt-0.5" aria-hidden="true" />;
+        return <Info className="w-4 h-4 text-[#1E88E5] shrink-0 mt-0.5" aria-hidden="true" />;
     }
   };
 

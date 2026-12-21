@@ -336,12 +336,12 @@ export function SubmissionsBulkVerificationModal({
           if (!nextOpen && !inspectingSub) onClose();
         }}
       >
-        <DialogContent className="bg-white rounded-2xl shadow-2xl border border-[#CBEAFD] w-[calc(100vw-2rem)] max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-slate-900 p-0 gap-0 [&>button:last-child]:hidden">
+        <DialogContent className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-[calc(100vw-2rem)] max-w-5xl max-h-[92vh] flex flex-col overflow-hidden text-[#1A2B4C] p-0 gap-0 [&>button:last-child]:hidden">
           {/* Header */}
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-slate-50/70">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD]">
+                <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded bg-[#E1F0FF] text-[#1E88E5] border border-[#4FC3F7]/50">
                   {isProject ? "Group Project" : assignment?.subject || "Coursework"}
                 </span>
                 <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
@@ -360,7 +360,7 @@ export function SubmissionsBulkVerificationModal({
               <Button
                 onClick={handleTriggerBulkVerification}
                 disabled={isVerifying || selectedSubIds.length === 0}
-                className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-9 px-4 gap-1.5 shadow-xs font-medium"
+                className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-9 px-4 gap-1.5 shadow-xs font-semibold"
               >
                 {isVerifying ? (
                   <>
@@ -443,20 +443,20 @@ export function SubmissionsBulkVerificationModal({
 
           {/* Live Queue Progress Banner */}
           {queueProgress && (
-            <div className="bg-[#E9F7FE] text-[#0B192C] p-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#CBEAFD] animate-in fade-in">
+            <div className="bg-[#F0F6FC] text-[#1A2B4C] p-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 animate-in fade-in">
               <div className="space-y-1 flex-1">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="flex items-center gap-1.5 text-[#0B192C] font-medium">
-                    <ShieldCheck className="w-4 h-4 text-[#0B192C]" />
+                  <span className="flex items-center gap-1.5 text-[#1E88E5] font-medium">
+                    <ShieldCheck className="w-4 h-4 text-[#1E88E5]" />
                     Concurrency Queue (5 parallel workers active)
                   </span>
-                  <span className="font-semibold text-[#0B192C] tabular-nums">
+                  <span className="font-semibold text-[#1E88E5] tabular-nums">
                     {queueProgress.percent}% ({queueProgress.processed} / {queueProgress.total})
                   </span>
                 </div>
-                <div className="w-full bg-white border border-[#CBEAFD] rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-white border border-slate-200/90 rounded-full h-2 overflow-hidden">
                   <div
-                    className="bg-[#8FD9FB] h-2 rounded-full transition-all duration-300"
+                    className="bg-[#1E88E5] h-2 rounded-full transition-all duration-300"
                     style={{ width: `${queueProgress.percent}%` }}
                   />
                 </div>
@@ -483,7 +483,7 @@ export function SubmissionsBulkVerificationModal({
               >
                 {selectedSubIds.length === eligibleSubmissions.length &&
                 eligibleSubmissions.length > 0 ? (
-                  <CheckSquare className="w-3.5 h-3.5 text-[#0B192C]" />
+                  <CheckSquare className="w-3.5 h-3.5 text-[#1E88E5]" />
                 ) : (
                   <Square className="w-3.5 h-3.5 text-slate-600" />
                 )}
@@ -495,7 +495,7 @@ export function SubmissionsBulkVerificationModal({
                   type="checkbox"
                   checked={forceRescan}
                   onChange={(e) => setForceRescan(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-slate-300 text-[#0B192C] focus:ring-[#8FD9FB]"
+                  className="w-3.5 h-3.5 rounded border-slate-300 text-[#1E88E5] focus:ring-[#29B6F6]"
                 />
                 <span>Force Re-scan Verified</span>
               </label>
@@ -513,7 +513,7 @@ export function SubmissionsBulkVerificationModal({
                   onClick={() => setActiveFilter(f.id)}
                   className={`text-xs px-2.5 py-1 rounded-md border font-medium transition-all ${
                     activeFilter === f.id
-                      ? "bg-[#8FD9FB] text-[#0B192C] border-[#6BC8F5] font-semibold"
+                      ? "bg-[#D9F2FF] text-[#1E88E5] border-[#4FC3F7] font-semibold"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                   }`}
                 >
@@ -529,7 +529,7 @@ export function SubmissionsBulkVerificationModal({
                 placeholder="Search student or file..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#8FD9FB]"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-[#29B6F6]"
               />
             </div>
           </div>
@@ -557,16 +557,16 @@ export function SubmissionsBulkVerificationModal({
                     <div
                       key={sub.id}
                       className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                        isSelected ? "bg-[#E9F7FE]" : "hover:bg-slate-50/70"
+                        isSelected ? "bg-[#F0F6FC]" : "hover:bg-slate-50/70"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <button
                           onClick={() => handleToggleSub(sub.id)}
-                          className="text-slate-600 hover:text-[#0B192C] transition-colors cursor-pointer shrink-0"
+                          className="text-slate-600 hover:text-[#1E88E5] transition-colors cursor-pointer shrink-0"
                         >
                           {isSelected ? (
-                            <CheckSquare className="w-4 h-4 text-[#0B192C]" />
+                            <CheckSquare className="w-4 h-4 text-[#1E88E5]" />
                           ) : (
                             <Square className="w-4 h-4 text-slate-300" />
                           )}
@@ -635,7 +635,7 @@ export function SubmissionsBulkVerificationModal({
                                   ? "bg-amber-50 text-amber-700 border-amber-200"
                                   : sub.status === "Rejected"
                                     ? "bg-rose-50 text-rose-700 border-rose-200"
-                                    : "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
+                                    : "bg-[#E1F0FF] text-[#1E88E5] border-[#4FC3F7]/50"
                             }`}
                           >
                             {sub.status === "Verified" ? (
@@ -643,7 +643,7 @@ export function SubmissionsBulkVerificationModal({
                             ) : sub.status === "Needs Teacher Review" ? (
                               <AlertTriangle className="w-3 h-3 text-amber-600" />
                             ) : (
-                              <Clock className="w-3 h-3 text-[#0B192C]" />
+                              <Clock className="w-3 h-3 text-[#1E88E5]" />
                             )}
                             {sub.status}
                           </span>
@@ -683,7 +683,7 @@ export function SubmissionsBulkVerificationModal({
             <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex items-start justify-between gap-4 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD]">
+                  <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-[#E1F0FF] text-[#1E88E5] border border-[#4FC3F7]/50">
                     Document Forensics &amp; Review
                   </span>
                   <span className="text-xs text-slate-500 font-mono">
@@ -750,7 +750,7 @@ export function SubmissionsBulkVerificationModal({
                     >
                       {scanningForensics ? (
                         <>
-                          <Loader2 className="w-3 h-3 animate-spin mr-1 text-[#0B192C]" />
+                          <Loader2 className="w-3 h-3 animate-spin mr-1 text-[#1E88E5]" />
                           <span>Scanning...</span>
                         </>
                       ) : (
@@ -842,7 +842,7 @@ export function SubmissionsBulkVerificationModal({
                   >
                     {scanningForensics ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5 text-[#0B192C]" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5 text-[#1E88E5]" />
                         <span>Analyzing...</span>
                       </>
                     ) : (
@@ -870,7 +870,7 @@ export function SubmissionsBulkVerificationModal({
                     }
                     className={`pb-2 font-medium border-b-2 transition-colors ${
                       forensicsTab === tab.id
-                        ? "border-[#8FD9FB] text-[#0B192C]"
+                        ? "border-[#1E88E5] text-[#1E88E5]"
                         : "border-transparent text-slate-500 hover:text-slate-800"
                     }`}
                   >
@@ -998,8 +998,8 @@ export function SubmissionsBulkVerificationModal({
 
                   return (
                     <div className="space-y-2 text-xs">
-                      <div className="p-2.5 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] text-[#0B192C] text-[11px] flex items-center gap-2">
-                        <Info className="w-4 h-4 text-[#0B192C] shrink-0" />
+                      <div className="p-2.5 rounded-lg bg-[#F0F6FC] border border-[#4FC3F7]/50 text-[#1A2B4C] text-[11px] flex items-center gap-2">
+                        <Info className="w-4 h-4 text-[#1E88E5] shrink-0" />
                         <span>
                           Page-by-page layer &amp; embedded artifact map extracted by Teacher Scan.
                         </span>
@@ -1234,7 +1234,7 @@ export function SubmissionsBulkVerificationModal({
                     size="sm"
                     onClick={handleSaveReview}
                     disabled={submittingReview}
-                    className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs px-4"
+                    className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs px-4 font-semibold"
                   >
                     {submittingReview ? "Recording Decision..." : "Save Faculty Decision"}
                   </Button>

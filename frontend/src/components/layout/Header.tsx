@@ -80,7 +80,7 @@ export function Header({
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       void loadNotifications();
-    }, 15000);
+    }, 60000);
     return () => clearInterval(interval);
   }, [user, loadNotifications]);
 
@@ -104,7 +104,7 @@ export function Header({
   };
 
   return (
-    <header className="h-14 border-t-2 border-t-[#8FD9FB] border-b border-[#D4EEFC] bg-white sticky top-0 z-30 px-4 md:px-6 flex items-center justify-between font-sans">
+    <header className="h-14 border-t-2 border-t-[#29B6F6] border-b border-slate-200/90 bg-white sticky top-0 z-30 px-4 md:px-6 flex items-center justify-between font-sans shadow-[0_1px_2px_rgba(26,43,76,0.03)]">
       {/* Left: Mobile Toggle + Brand & Page Title Breadcrumb */}
       <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         {onToggleMobileMenu && (
@@ -120,11 +120,11 @@ export function Header({
 
         <Link
           to="/"
-          className="flex items-center gap-2 text-slate-900 text-sm hover:opacity-90 transition-opacity shrink-0"
+          className="flex items-center gap-2 text-[#1A2B4C] text-sm hover:opacity-90 transition-opacity shrink-0"
           title="Return to Handover Homepage"
         >
           <HandoverLogo size="sm" />
-          <span className="hidden sm:inline font-semibold text-slate-900 tracking-tight">
+          <span className="hidden sm:inline font-semibold text-[#1A2B4C] tracking-tight">
             Handover
           </span>
         </Link>
@@ -132,7 +132,7 @@ export function Header({
         <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0 hidden sm:block" />
 
         <div className="min-w-0 flex items-center">
-          <h1 className="text-xs sm:text-sm font-semibold text-slate-900 truncate tracking-tight">
+          <h1 className="text-xs sm:text-sm font-semibold text-[#1A2B4C] truncate tracking-tight">
             {currentTitle}
           </h1>
         </div>
@@ -152,7 +152,7 @@ export function Header({
               value={searchQuery}
               onChange={(e) => onSearch(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full h-8 pl-8 pr-3 text-xs bg-[#F5FBFF] border border-[#CBEAFD] rounded-md focus:bg-white focus:outline-none focus:border-[#8FD9FB] focus:ring-2 focus:ring-[#8FD9FB]/40 transition-colors text-[#0B192C] placeholder:text-slate-400"
+              className="w-full h-8 pl-8 pr-3 text-xs bg-[#F0F6FC] border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#4FC3F7] focus:ring-2 focus:ring-[#29B6F6]/25 transition-colors text-[#1A2B4C] placeholder:text-slate-400"
             />
           </div>
         </div>
@@ -174,7 +174,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                className="relative p-2 rounded-lg text-slate-500 hover:text-[#1E88E5] hover:bg-[#F0F6FC] transition-colors cursor-pointer"
                 title="System Notifications"
                 aria-label={
                   unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "System Notifications"
@@ -186,7 +186,7 @@ export function Header({
                 {unreadCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#8FD9FB] ring-2 ring-white animate-pulse"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#29B6F6] ring-2 ring-white"
                   />
                 )}
               </button>
@@ -196,14 +196,14 @@ export function Header({
                 <div
                   role="region"
                   aria-label="System notifications"
-                  className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-[#CBEAFD] rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-[#E9F7FE]"
+                  className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200/90 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100"
                 >
-                  <div className="p-3.5 px-4 bg-[#F5FBFF] flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#0B192C]">Notifications</span>
+                  <div className="p-3.5 px-4 bg-[#F0F6FC] flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#1A2B4C]">Notifications</span>
                     {unreadCount > 0 && (
                       <button
                         onClick={handleMarkAllRead}
-                        className="text-[11px] font-medium text-[#0B192C] hover:text-[#0B192C]"
+                        className="text-[11px] font-semibold text-[#1E88E5] hover:text-[#2196F3] cursor-pointer"
                       >
                         Mark all as read
                       </button>
@@ -225,12 +225,12 @@ export function Header({
                             onClick={() => {
                               if (unread) void handleMarkRead(n.id);
                             }}
-                            className={`w-full text-left p-3.5 text-xs space-y-1 transition-colors hover:bg-slate-50/80 ${
-                              unread ? "bg-[#E9F7FE]" : ""
+                            className={`w-full text-left p-3.5 text-xs space-y-1 transition-colors hover:bg-[#F0F6FC] ${
+                              unread ? "bg-[#D9F2FF]/45" : ""
                             }`}
                           >
                             <div className="flex items-center justify-between">
-                              <span className="font-semibold text-slate-800">{n.title}</span>
+                              <span className="font-semibold text-[#1A2B4C]">{n.title}</span>
                               <span className="font-mono text-[10px] text-slate-400">
                                 {formatNotifTime(n)}
                               </span>
@@ -254,14 +254,14 @@ export function Header({
                   type="button"
                   aria-label="Open account and active sessions"
                   title="View active sessions & account security"
-                  className="flex items-center gap-2 px-2 py-1 rounded-md bg-[#F5FBFF] hover:bg-[#E9F7FE] border border-[#CBEAFD] transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-2 py-1 rounded-lg bg-[#F0F6FC] hover:bg-[#E1F0FF] border border-slate-200/80 hover:border-[#4FC3F7] transition-colors cursor-pointer"
                 >
-                  <div className="w-6 h-6 rounded-md bg-[#8FD9FB] text-[#0B192C] flex items-center justify-center text-xs font-bold shrink-0">
+                  <div className="w-6 h-6 rounded-md bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center text-xs font-bold shrink-0">
                     {user.name.charAt(0).toUpperCase()}
                   </div>
 
                   <div className="text-left text-xs leading-tight min-w-0 hidden xs:block sm:block">
-                    <div className="font-medium text-slate-900 truncate max-w-[120px] sm:max-w-[160px]">
+                    <div className="font-semibold text-[#1A2B4C] truncate max-w-[120px] sm:max-w-[160px]">
                       {user.name}
                     </div>
                     <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
@@ -274,9 +274,9 @@ export function Header({
                   </div>
                 </button>
               </DialogTrigger>
-              <DialogContent className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-xl w-full p-6">
+              <DialogContent className="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-xl w-full p-6">
                 <DialogHeader>
-                  <DialogTitle className="text-base font-semibold text-slate-900">
+                  <DialogTitle className="text-base font-semibold text-[#1A2B4C]">
                     Account Security &amp; Active Sessions
                   </DialogTitle>
                   <DialogDescription className="text-xs text-slate-500">
@@ -308,7 +308,7 @@ export function Header({
           <Link to="/auth" search={{ tab: "signin" }}>
             <Button
               size="sm"
-              className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-semibold px-3"
+              className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-lg font-semibold px-3.5"
             >
               Sign In
             </Button>

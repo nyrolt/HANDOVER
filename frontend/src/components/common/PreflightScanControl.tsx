@@ -108,15 +108,15 @@ export function PreflightScanControl({
           onClick={() => fileInputRef.current?.click()}
           className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
             isDragging
-              ? "border-[#8FD9FB] bg-[#E9F7FE] scale-[0.99]"
-              : "border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300"
+              ? "border-[#29B6F6] bg-[#D9F2FF]/60 scale-[0.99]"
+              : "border-slate-200 bg-[#F0F6FC]/70 hover:bg-[#F0F6FC] hover:border-[#4FC3F7]"
           }`}
         >
-          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-center mx-auto mb-2 text-slate-700">
-            <Upload className="w-5 h-5 text-[#0B192C]" />
+          <div className="w-11 h-11 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 shadow-xs flex items-center justify-center mx-auto mb-2 text-[#1E88E5]">
+            <Upload className="w-5 h-5 text-[#1E88E5]" />
           </div>
 
-          <div className="text-sm font-semibold text-slate-800">
+          <div className="text-sm font-semibold text-[#1A2B4C]">
             {selectedFile ? selectedFile.name : "Click to browse or drag and drop your file here"}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -141,13 +141,13 @@ export function PreflightScanControl({
 
       {/* Selected File Card */}
       {selectedFile && (
-        <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 flex items-center justify-between gap-3 shadow-2xs">
+        <div className="bg-[#F0F6FC] border border-slate-200/90 rounded-xl p-3.5 flex items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 shrink-0 shadow-2xs">
-              <FileText className="w-4.5 h-4.5 text-[#0B192C]" />
+            <div className="w-9 h-9 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center text-[#1E88E5] shrink-0 shadow-2xs">
+              <FileText className="w-4.5 h-4.5 text-[#1E88E5]" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-800 truncate">
+              <div className="text-xs font-semibold text-[#1A2B4C] truncate">
                 {selectedFile.name}
               </div>
               <div className="text-[11px] text-slate-500 font-mono flex items-center gap-2">

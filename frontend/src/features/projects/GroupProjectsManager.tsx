@@ -272,7 +272,7 @@ export function GroupProjectsManager() {
           <Button
             size="sm"
             onClick={() => setCreateModalOpen(true)}
-            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md px-3 font-medium gap-1.5"
+            className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-md px-3 font-semibold gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create Project Group</span>
@@ -341,7 +341,7 @@ export function GroupProjectsManager() {
                   <Button
                     size="sm"
                     onClick={() => handleReviewProposal(req.id, "Approved")}
-                    className="h-8 text-xs bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 rounded-md font-medium gap-1 px-3"
+                    className="h-8 text-xs bg-[#1E88E5] hover:bg-[#2196F3] text-white rounded-md font-semibold gap-1 px-3"
                   >
                     <Check className="w-3.5 h-3.5" />
                     Approve Group
@@ -375,8 +375,8 @@ export function GroupProjectsManager() {
 
       {/* Project Group Cards Grid */}
       {filteredGroups.length === 0 ? (
-        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
-          <div className="w-14 h-14 rounded-2xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center mx-auto mb-4 text-[#0B192C]">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center shadow-xs">
+          <div className="w-14 h-14 rounded-2xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center mx-auto mb-4 text-[#1E88E5]">
             <Layers className="w-7 h-7" />
           </div>
           <h3 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
@@ -404,7 +404,7 @@ export function GroupProjectsManager() {
           {filteredGroups.map((group) => (
             <div
               key={group.id}
-              className="bg-white border border-[#CBEAFD] rounded-xl p-5 space-y-4 hover:shadow-xs transition-shadow"
+              className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 hover:border-[#4FC3F7] hover:shadow-xs transition-all"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -414,7 +414,7 @@ export function GroupProjectsManager() {
                       className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
                         group.status === "Completed"
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
+                          : "bg-[#E1F0FF] text-[#1E88E5] border-[#4FC3F7]/50"
                       }`}
                     >
                       {group.status}
@@ -585,9 +585,9 @@ export function GroupProjectsManager() {
                       setSelectedProjectForVerification(group);
                       setVerificationMode("scan");
                     }}
-                    className="h-8 text-xs bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 font-medium rounded-md cursor-pointer shadow-2xs"
+                    className="h-8 text-xs bg-[#1E88E5] hover:bg-[#2196F3] text-white font-semibold rounded-md cursor-pointer shadow-2xs"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-[#0B192C]" />
+                    <ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-white" />
                     <span>Scan Project Files</span>
                   </Button>
                 </div>
@@ -752,7 +752,7 @@ export function GroupProjectsManager() {
                 </Button>
                 <Button
                   type="submit"
-                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium px-4"
+                  className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-md font-semibold px-4"
                 >
                   Save Group
                 </Button>
@@ -856,7 +856,7 @@ export function GroupProjectsManager() {
                 </Button>
                 <Button
                   type="submit"
-                  className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium px-4"
+                  className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-md font-semibold px-4"
                 >
                   Update Group
                 </Button>
@@ -911,7 +911,7 @@ export function GroupProjectsManager() {
                 size="sm"
                 onClick={() => void handleAddMemberToGroup()}
                 disabled={!studentToAddId}
-                className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md font-medium px-3"
+                className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-md font-semibold px-3"
               >
                 Add Member
               </Button>

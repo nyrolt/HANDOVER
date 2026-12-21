@@ -226,7 +226,7 @@ export function MarksManager() {
           <Button
             size="sm"
             onClick={() => exportToCSV(currentSection, rows)}
-            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs h-8 rounded-md gap-1.5 px-3 font-medium"
+            className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs h-8 rounded-md gap-1.5 px-3 font-semibold"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
@@ -313,7 +313,7 @@ export function MarksManager() {
                       setSearchQuery(alt.studentName || "");
                       setShowReconciliationDrawer(false);
                     }}
-                    className="text-xs font-semibold text-[#0B192C] hover:underline"
+                    className="text-xs font-semibold text-[#1E88E5] hover:underline"
                   >
                     Award Marks in Grid →
                   </button>
@@ -343,7 +343,7 @@ export function MarksManager() {
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             CLASS AVERAGE
           </span>
@@ -354,7 +354,7 @@ export function MarksManager() {
           <div className="text-xs text-slate-500 mt-0.5">Mean student performance</div>
         </div>
 
-        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             HIGHEST TOTAL
           </span>
@@ -365,7 +365,7 @@ export function MarksManager() {
           <div className="text-xs text-slate-500 mt-0.5">Section top performer</div>
         </div>
 
-        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 shadow-xs">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             PASS RATE
           </span>
@@ -377,7 +377,7 @@ export function MarksManager() {
           </div>
         </div>
 
-        <div className="bg-white border border-[#CBEAFD] rounded-xl p-4 flex flex-col justify-between shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-4 flex flex-col justify-between shadow-xs">
           <span className="text-[10px] font-mono uppercase tracking-wider text-slate-600 font-semibold">
             SYNC STATUS
           </span>
@@ -408,14 +408,14 @@ export function MarksManager() {
             )}
             {gradeAPlus > 0 && (
               <div
-                className="bg-[#8FD9FB] h-full transition-all"
+                className="bg-[#1E88E5] h-full transition-all"
                 style={{ width: pctWidth(gradeAPlus) }}
                 title={`A+ (Excellent ≥80%): ${gradeAPlus}`}
               />
             )}
             {gradeA > 0 && (
               <div
-                className="bg-[#8FD9FB] h-full transition-all"
+                className="bg-[#1E88E5] h-full transition-all"
                 style={{ width: pctWidth(gradeA) }}
                 title={`A (Very Good ≥70%): ${gradeA}`}
               />
@@ -440,10 +440,10 @@ export function MarksManager() {
               <span className="w-2 h-2 rounded-full bg-emerald-500" /> O (≥90%): {gradeO}
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A+ (≥80%): {gradeAPlus}
+              <span className="w-2 h-2 rounded-full bg-[#1E88E5]" /> A+ (≥80%): {gradeAPlus}
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#8FD9FB]" /> A (≥70%): {gradeA}
+              <span className="w-2 h-2 rounded-full bg-[#29B6F6]" /> A (≥70%): {gradeA}
             </span>
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-amber-400" /> B/C (≥40%): {gradePass}
@@ -641,9 +641,9 @@ export function MarksManager() {
                             r.grade.startsWith("O")
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : r.grade.startsWith("A+")
-                                ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
+                                ? "bg-[#E1F0FF] text-[#1E88E5] border-[#4FC3F7]/50"
                                 : r.grade.startsWith("A")
-                                  ? "bg-[#E9F7FE] text-[#0B192C] border-[#CBEAFD]"
+                                  ? "bg-[#E1F0FF] text-[#1E88E5] border-[#4FC3F7]/50"
                                   : r.grade.startsWith("B+")
                                     ? "bg-purple-50 text-purple-700 border-purple-200"
                                     : r.grade.startsWith("B")

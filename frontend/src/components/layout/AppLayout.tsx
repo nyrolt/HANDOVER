@@ -67,6 +67,35 @@ const StudentAnnouncements = lazy(() =>
 const StudentProfile = lazy(() =>
   import("@/features/profile/StudentProfile").then((m) => ({ default: m.StudentProfile })),
 );
+const StudyNotesVault = lazy(() =>
+  import("@/features/workspace/StudyNotesVault").then((m) => ({ default: m.StudyNotesVault })),
+);
+const ProjectsLabRepository = lazy(() =>
+  import("@/features/workspace/ProjectsLabRepository").then((m) => ({
+    default: m.ProjectsLabRepository,
+  })),
+);
+const TeamFinder = lazy(() =>
+  import("@/features/workspace/TeamFinder").then((m) => ({ default: m.TeamFinder })),
+);
+
+const VALID_STUDENT_TABS = new Set<StudentTab>([
+  "overview",
+  "assignments",
+  "group",
+  "marks",
+  "announcements",
+  "profile",
+  "notes-vault",
+  "projects-lab",
+  "team-finder",
+]);
+
+function readInitialStudentTab(): StudentTab {
+  if (typeof window === "undefined") return "overview";
+  const tab = new URLSearchParams(window.location.search).get("tab") as StudentTab | null;
+  return tab && VALID_STUDENT_TABS.has(tab) ? tab : "overview";
+}
 
 function WorkspaceFallback() {
   return (
@@ -85,8 +114,18 @@ export function AppLayout() {
 
   // Tab State
   const [teacherTab, setTeacherTab] = useState<TeacherTab>("overview");
-  const [studentTab, setStudentTab] = useState<StudentTab>("overview");
+  const [studentTab, setStudentTab] = useState<StudentTab>(readInitialStudentTab);
   const [adminTab, setAdminTab] = useState<AdminTab>("faculty");
+
+  const handleStudentTabChange = (tab: StudentTab) => {
+    setStudentTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (tab === "overview") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url.toString());
+    }
+  };
   const [targetSpreadsheetSectionId, setTargetSpreadsheetSectionId] = useState<string | undefined>(
     undefined,
   );
@@ -98,8 +137,18 @@ export function AppLayout() {
   // Search state
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Mobile menu drawer state
+  // Mobile menu drawer & desktop collapse rail state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      setStudentTab(readInitialStudentTab());
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
   const [activeAssignmentsCount, setActiveAssignmentsCount] = useState(0);
@@ -174,6 +223,12 @@ export function AppLayout() {
         return "Teacher Notices & Bulletins";
       case "profile":
         return "Student Profile";
+      case "notes-vault":
+        return "Study Notes & Resources Vault";
+      case "projects-lab":
+        return "Projects & Lab Repository";
+      case "team-finder":
+        return "Team Finder";
     }
   };
 
@@ -200,10 +255,10 @@ export function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5FBFF] text-[#0B192C] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#EFF3F6] text-[#1A2B4C] flex flex-col font-sans">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#8FD9FB] focus:text-[#0B192C] focus:rounded-lg focus:text-xs focus:font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#1E88E5] focus:text-white focus:rounded-lg focus:text-xs focus:font-semibold"
       >
         Skip to main content
       </a>
@@ -225,13 +280,15 @@ export function AppLayout() {
           onTabChange={(tab) => {
             if (isAdmin) setAdminTab(tab as AdminTab);
             else if (isTeacher) setTeacherTab(tab as TeacherTab);
-            else setStudentTab(tab as StudentTab);
+            else handleStudentTabChange(tab as StudentTab);
             setMobileMenuOpen(false);
           }}
           pendingApprovalsCount={pendingApprovalsCount}
           activeAssignmentsCount={activeAssignmentsCount}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         />
 
         {/* Dynamic Content Pane */}
@@ -298,7 +355,7 @@ export function AppLayout() {
                     {studentTab === "overview" && (
                       <StudentOverview
                         student={studentProfile}
-                        onNavigate={(tab) => setStudentTab(tab as StudentTab)}
+                        onNavigate={(tab) => handleStudentTabChange(tab as StudentTab)}
                       />
                     )}
 
@@ -316,7 +373,9 @@ export function AppLayout() {
 
                     {studentTab === "profile" && <StudentProfile student={studentProfile} />}
                   </>
-                ) : (
+                ) : studentTab === "notes-vault" ||
+                  studentTab === "projects-lab" ||
+                  studentTab === "team-finder" ? null : (
                   <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-600 space-y-2">
                     <p className="text-sm font-semibold text-slate-900">
                       Student Roster Link Pending
@@ -328,6 +387,9 @@ export function AppLayout() {
                     </p>
                   </div>
                 )}
+                {studentTab === "notes-vault" && <StudyNotesVault currentUserId={user.id} />}
+                {studentTab === "projects-lab" && <ProjectsLabRepository currentUserId={user.id} />}
+                {studentTab === "team-finder" && <TeamFinder currentUserId={user.id} />}
               </>
             )}
           </Suspense>

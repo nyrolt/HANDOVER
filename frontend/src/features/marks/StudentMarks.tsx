@@ -51,7 +51,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
   if (loading && !dashboard) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#0B192C]" />
+        <Loader2 className="w-4 h-4 animate-spin text-[#1E88E5]" />
         <span>Loading verified academic marksheet...</span>
       </div>
     );
@@ -81,8 +81,8 @@ export function StudentMarks({ student }: StudentMarksProps) {
       max: 20,
       weightage: "25%",
       icon: BookOpen,
-      color: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
-      barColor: "bg-[#8FD9FB]",
+      color: "text-[#1E88E5] bg-[#E1F0FF] border-[#4FC3F7]/40",
+      barColor: "bg-[#1E88E5]",
       description: "Mid-term written theory assessments and periodic unit examinations.",
     },
     {
@@ -101,8 +101,8 @@ export function StudentMarks({ student }: StudentMarksProps) {
       max: 20,
       weightage: "25%",
       icon: Binary,
-      color: "text-[#0B192C] bg-[#E9F7FE] border-[#CBEAFD]",
-      barColor: "bg-[#8FD9FB]",
+      color: "text-[#1E88E5] bg-[#E1F0FF] border-[#4FC3F7]/40",
+      barColor: "bg-[#29B6F6]",
       description: "Live terminal execution, algorithmic problem-solving and oral viva voce.",
     },
     {
@@ -120,13 +120,13 @@ export function StudentMarks({ student }: StudentMarksProps) {
   return (
     <div className="space-y-6">
       {/* Top Header Card */}
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white border border-slate-200/90 border-l-[3px] border-l-[#4FC3F7] rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center text-[#0B192C]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center text-[#1E88E5]">
               <Award className="w-4 h-4" />
             </div>
-            <h2 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
+            <h2 className="font-serif text-2xl font-normal text-[#1A2B4C] tracking-tight">
               Academic Marksheet & Transcript
             </h2>
           </div>
@@ -154,19 +154,19 @@ export function StudentMarks({ student }: StudentMarksProps) {
       </div>
 
       {/* Main Grade Summary Card */}
-      <div className="bg-white border border-[#CBEAFD] rounded-2xl p-6 sm:p-7 space-y-5 shadow-xs">
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 space-y-5 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
-            <div className="text-[11px] font-mono uppercase font-semibold text-[#0B192C] tracking-wider mb-1">
+            <div className="text-[11px] font-mono uppercase font-semibold text-[#1E88E5] tracking-wider mb-1">
               Official Transcript Record • {section?.sectionName || "Section"}
             </div>
-            <h3 className="font-serif text-2xl sm:text-3xl font-normal text-slate-900 tracking-tight">
+            <h3 className="font-serif text-2xl sm:text-3xl font-normal text-[#1A2B4C] tracking-tight">
               {student.name}
             </h3>
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 mt-2">
-              <span className="bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-mono">
+              <span className="bg-[#F0F6FC] px-2 py-0.5 rounded border border-slate-200 font-mono">
                 Roll No:{" "}
-                <strong className="text-slate-900 tabular-nums">{student.rollNumber}</strong>
+                <strong className="text-[#1A2B4C] tabular-nums">{student.rollNumber}</strong>
               </span>
               <span>•</span>
               <span>{section?.courseName || "Computer Science & Engineering"}</span>
@@ -175,12 +175,12 @@ export function StudentMarks({ student }: StudentMarksProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-5 bg-slate-50/90 border border-[#CBEAFD] p-4.5 rounded-xl self-start lg:self-auto shrink-0 font-mono shadow-2xs">
+          <div className="flex items-center gap-5 bg-[#F0F6FC] border border-[#4FC3F7]/40 p-4.5 rounded-xl self-start lg:self-auto shrink-0 font-mono shadow-2xs">
             <div>
               <div className="text-[10px] font-medium uppercase text-slate-600 tracking-wider">
                 Continuous Total
               </div>
-              <div className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight mt-0.5">
+              <div className="text-3xl font-semibold text-[#1A2B4C] tabular-nums tracking-tight mt-0.5">
                 {total}
                 <span className="text-xs font-normal text-slate-600 font-sans"> / {maxTotal}</span>
               </div>
@@ -192,10 +192,10 @@ export function StudentMarks({ student }: StudentMarksProps) {
               <div className="text-[10px] font-medium uppercase text-slate-600 tracking-wider">
                 Aggregate
               </div>
-              <div className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">
+              <div className="text-xl font-bold text-[#1A2B4C] tabular-nums mt-0.5">
                 {percentage}%
               </div>
-              <div className="text-xs font-bold text-[#0B192C] mt-0.5">
+              <div className="text-xs font-bold text-[#1E88E5] mt-0.5">
                 Grade {grade.split(" ")[0]}
               </div>
             </div>
@@ -234,7 +234,7 @@ export function StudentMarks({ student }: StudentMarksProps) {
           return (
             <div
               key={c.title}
-              className="bg-white border border-[#CBEAFD] rounded-xl p-5 space-y-3.5 shadow-xs hover:border-slate-300 transition-all"
+              className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-3.5 shadow-xs hover:border-[#4FC3F7] transition-all"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">

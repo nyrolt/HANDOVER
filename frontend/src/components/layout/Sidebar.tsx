@@ -13,6 +13,11 @@ import {
   GraduationCap,
   ShieldCheck,
   ScanText,
+  Library,
+  FolderKanban,
+  UsersRound,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from "lucide-react";
 import type { UserRole } from "@/types";
@@ -28,7 +33,15 @@ export type TeacherTab =
   | "announcements";
 
 export type StudentTab =
-  "overview" | "assignments" | "group" | "marks" | "announcements" | "profile";
+  | "overview"
+  | "assignments"
+  | "group"
+  | "marks"
+  | "announcements"
+  | "profile"
+  | "notes-vault"
+  | "projects-lab"
+  | "team-finder";
 
 export type AdminTab = "faculty" | "audit-logs";
 
@@ -40,6 +53,8 @@ interface SidebarProps {
   activeAssignmentsCount?: number;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 interface NavItem {
@@ -58,35 +73,37 @@ export function Sidebar({
   activeAssignmentsCount = 0,
   mobileOpen = false,
   onCloseMobile,
+  collapsed = false,
+  onToggleCollapse,
 }: SidebarProps) {
-  const teacherNavGroups = [
+  const teacherNavGroups: Array<{ group: string; items: NavItem[] }> = [
     {
       group: "Core workspace",
       items: [
         { id: "overview", label: "Overview", icon: LayoutDashboard },
-        { id: "students", label: "Students sheet", icon: Users },
+        { id: "students", label: "Students", icon: Users },
         { id: "sections", label: "Sections", icon: FolderGit2 },
-        { id: "marks", label: "Marks & gradebook", icon: Award },
-      ],
-    },
-    {
-      group: "Coursework & teams",
-      items: [
         { id: "assignments", label: "Assignments", icon: BookOpen },
         {
           id: "groups",
-          label: "Group projects",
+          label: "Project groups",
           icon: Layers,
           badge: pendingApprovalsCount > 0 ? `${pendingApprovalsCount}` : undefined,
-          badgeVariant: "amber" as const,
+          badgeVariant: "amber",
         },
+      ],
+    },
+    {
+      group: "Evaluation & communication",
+      items: [
+        { id: "marks", label: "Marks & grades", icon: Award },
         { id: "reports", label: "Reports", icon: BarChart3 },
         { id: "announcements", label: "Announcements", icon: Bell },
       ],
     },
   ];
 
-  const studentNavGroups = [
+  const studentNavGroups: Array<{ group: string; items: NavItem[] }> = [
     {
       group: "Academic hub",
       items: [
@@ -97,7 +114,7 @@ export function Sidebar({
           label: "Assignments",
           icon: BookOpen,
           badge: activeAssignmentsCount > 0 ? `${activeAssignmentsCount}` : undefined,
-          badgeVariant: "default" as const,
+          badgeVariant: "default",
         },
       ],
     },
@@ -107,6 +124,14 @@ export function Sidebar({
         { id: "group", label: "My project group", icon: Layers },
         { id: "announcements", label: "Announcements", icon: Bell },
         { id: "profile", label: "Profile", icon: UserCheck },
+      ],
+    },
+    {
+      group: "Academic workspace",
+      items: [
+        { id: "notes-vault", label: "Study Notes Vault", icon: Library },
+        { id: "projects-lab", label: "Projects & Lab Repository", icon: FolderKanban },
+        { id: "team-finder", label: "Team Finder", icon: UsersRound },
       ],
     },
   ];
@@ -131,47 +156,57 @@ export function Sidebar({
     }
   };
 
-  const sidebarContent = (
-    <div className="w-64 border-r border-[#6BC8F5] bg-[#8FD9FB] text-[#0B192C] flex flex-col shrink-0 h-full select-none">
+  const renderSidebarContent = (isCompact: boolean) => (
+    <div
+      className={`${
+        isCompact ? "w-[72px]" : "w-64"
+      } border-r border-slate-200/90 bg-white text-[#1A2B4C] flex flex-col shrink-0 h-full select-none transition-[width] duration-200`}
+    >
       {/* Workspace Context Header */}
-      <div className="p-3.5 border-b border-white/45">
-        <div className="flex items-center justify-between p-2.5 rounded-lg bg-white/85 border border-white shadow-2xs">
+      <div className="p-3 border-b border-slate-100">
+        <div
+          className={`flex items-center ${
+            isCompact ? "justify-center p-2" : "justify-between p-2.5"
+          } rounded-xl bg-[#F0F6FC] border border-[#4FC3F7]/35`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-md bg-[#8FD9FB] border border-[#6BC8F5] text-[#0B192C] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#E1F0FF] border border-[#4FC3F7]/40 text-[#1E88E5] flex items-center justify-center shrink-0">
               {role === "admin" ? (
-                <ShieldCheck className="w-4 h-4 text-[#0B192C]" />
+                <ShieldCheck className="w-4 h-4 text-[#1E88E5]" />
               ) : role === "teacher" ? (
-                <GraduationCap className="w-4 h-4 text-[#0B192C]" />
+                <GraduationCap className="w-4 h-4 text-[#1E88E5]" />
               ) : (
-                <Users className="w-4 h-4 text-[#0B192C]" />
+                <Users className="w-4 h-4 text-[#1E88E5]" />
               )}
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#0B192C] truncate">
-                {role === "admin"
-                  ? "Admin Console"
-                  : role === "teacher"
-                    ? "Faculty Workspace"
-                    : "Student Portal"}
-              </div>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#0B192C]" />
-                <span className="text-[11px] text-[#0B192C]/75 truncate">
+            {!isCompact && (
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#1A2B4C] truncate">
                   {role === "admin"
-                    ? "Institution Admin"
+                    ? "Admin Console"
                     : role === "teacher"
-                      ? "Dept. of CS"
-                      : "Verified Student"}
-                </span>
+                      ? "Faculty Workspace"
+                      : "Student Portal"}
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#29B6F6]" />
+                  <span className="text-[11px] text-slate-500 truncate">
+                    {role === "admin"
+                      ? "Institution Admin"
+                      : role === "teacher"
+                        ? "Dept. of CS"
+                        : "Verified Student"}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Close button for mobile drawer */}
           {onCloseMobile && (
             <button
+              type="button"
               onClick={onCloseMobile}
-              className="md:hidden p-1 text-[#0B192C]/75 hover:text-[#0B192C] rounded-md hover:bg-[#8FD9FB]/40"
+              className="md:hidden p-1 text-slate-500 hover:text-[#1A2B4C] rounded-md hover:bg-[#E1F0FF] cursor-pointer"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
@@ -183,13 +218,18 @@ export function Sidebar({
       {/* Navigation Sections */}
       <nav
         aria-label="Workspace navigation"
-        className="flex-1 px-3 py-4 space-y-6 overflow-y-auto scrollbar-thin scrollbar-thumb-white/60"
+        className="flex-1 px-2.5 py-4 space-y-5 overflow-y-auto"
       >
-        {navGroups.map((g) => (
-          <div key={g.group} className="space-y-1">
-            <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold text-[#0B192C]/70 tracking-normal">
-              {g.group}
-            </div>
+        {navGroups.map((g, idx) => (
+          <div
+            key={g.group}
+            className={`space-y-1 ${idx > 0 ? "pt-3 border-t border-slate-100" : ""}`}
+          >
+            {!isCompact && (
+              <div className="px-3 pb-1 text-[11px] font-semibold text-slate-500 tracking-wide">
+                {g.group}
+              </div>
+            )}
             {g.items.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -198,30 +238,40 @@ export function Sidebar({
                   type="button"
                   key={item.id}
                   aria-current={isActive ? "page" : undefined}
+                  aria-label={isCompact ? item.label : undefined}
+                  title={isCompact ? item.label : undefined}
                   onClick={() => handleSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-md text-xs transition-colors group relative cursor-pointer ${
+                  className={`w-full flex items-center ${
+                    isCompact ? "justify-center px-2" : "justify-between px-3"
+                  } py-2.5 rounded-lg text-xs transition-colors group relative cursor-pointer ${
                     isActive
-                      ? "bg-white text-[#0B192C] font-semibold shadow-sm"
-                      : "text-[#0B192C] hover:bg-white/45 font-medium"
+                      ? "bg-[#D9F2FF] text-[#1E88E5] font-semibold"
+                      : "text-[#1A2B4C] hover:bg-[#F0F6FC] hover:text-[#1E88E5] font-medium"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#29B6F6]"
+                    />
+                  )}
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 transition-colors ${
-                        isActive ? "text-[#0B192C]" : "text-[#0B192C]/80 group-hover:text-[#0B192C]"
+                        isActive ? "text-[#1E88E5]" : "text-slate-500 group-hover:text-[#1E88E5]"
                       }`}
                     />
-                    <span>{item.label}</span>
+                    {!isCompact && <span className="truncate">{item.label}</span>}
                   </div>
 
-                  {item.badge && (
+                  {!isCompact && item.badge && (
                     <span
                       className={`text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded text-center leading-none ${
                         item.badgeVariant === "amber"
-                          ? "bg-amber-200 text-[#0B192C] border border-amber-300"
+                          ? "bg-amber-50 text-amber-700 border border-amber-200"
                           : isActive
-                            ? "bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]"
-                            : "bg-white/75 text-[#0B192C] border border-white"
+                            ? "bg-white text-[#1E88E5] border border-[#4FC3F7]/50"
+                            : "bg-[#E1F0FF] text-[#1E88E5]"
                       }`}
                     >
                       {item.badge}
@@ -235,35 +285,61 @@ export function Sidebar({
 
         {/* AI Document Scanner Direct Workspace Link (hidden from Student Portal) */}
         {role !== "student" && (
-          <div className="space-y-1 pt-2 border-t border-white/45">
-            <div className="px-3 pb-1.5 pt-1 text-[11px] font-semibold text-[#0B192C]/70 tracking-normal">
-              Tools
-            </div>
+          <div className="space-y-1 pt-3 border-t border-slate-100">
+            {!isCompact && (
+              <div className="px-3 pb-1 text-[11px] font-semibold text-slate-500 tracking-wide">
+                Tools
+              </div>
+            )}
             <Link
               to="/scanner"
+              title={isCompact ? "AI Document Scanner" : undefined}
+              aria-label={isCompact ? "AI Document Scanner" : undefined}
               onClick={() => {
                 if (onCloseMobile) onCloseMobile();
               }}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-md text-xs text-[#0B192C] hover:bg-white/45 font-medium transition-colors group"
+              className={`w-full flex items-center ${
+                isCompact ? "justify-center px-2" : "justify-between px-3"
+              } py-2.5 rounded-lg text-xs text-[#1A2B4C] hover:bg-[#F0F6FC] hover:text-[#1E88E5] font-medium transition-colors group`}
             >
-              <div className="flex items-center gap-2.5">
-                <ScanText className="w-4 h-4 shrink-0 text-[#0B192C]/80 group-hover:text-[#0B192C] transition-colors" />
-                <span>AI Document Scanner</span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ScanText className="w-4 h-4 shrink-0 text-slate-500 group-hover:text-[#1E88E5] transition-colors" />
+                {!isCompact && <span className="truncate">AI Document Scanner</span>}
               </div>
             </Link>
           </div>
         )}
       </nav>
 
-      {/* Grounded Institutional Context Footer */}
-      <div className="p-3 border-t border-white/45 bg-white/35 shrink-0">
-        <div className="flex items-center justify-between px-2 py-1 text-[11px] text-[#0B192C] font-medium">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#0B192C]" />
-            <span>Multi-tenant scoped</span>
+      {/* Collapse Toggle + Grounded Institutional Context Footer */}
+      <div className="p-2.5 border-t border-slate-100 bg-[#F0F6FC]/70 shrink-0 space-y-2">
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+            title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+            className={`hidden md:flex w-full items-center ${
+              isCompact ? "justify-center" : "justify-between px-2.5"
+            } py-1.5 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-[#E1F0FF] hover:text-[#1E88E5] transition-colors cursor-pointer`}
+          >
+            {!isCompact && <span>Collapse rail</span>}
+            {isCompact ? (
+              <PanelLeftOpen className="w-4 h-4" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
+        )}
+        {!isCompact && (
+          <div className="flex items-center justify-between px-2 py-1 text-[11px] text-[#1A2B4C] font-medium">
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#1E88E5]" />
+              <span>Multi-tenant scoped</span>
+            </div>
+            <span className="text-[10px] font-mono text-slate-500">RBAC v2.1</span>
           </div>
-          <span className="text-[10px] font-mono text-[#0B192C]/80">RBAC v2.1</span>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -272,19 +348,19 @@ export function Sidebar({
     <>
       {/* Desktop Persistent Sidebar — full viewport height below sticky h-14 Header */}
       <aside className="hidden md:flex shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] self-start">
-        {sidebarContent}
+        {renderSidebarContent(collapsed)}
       </aside>
 
       {/* Mobile Drawer Overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/25 transition-opacity"
+            className="fixed inset-0 bg-[#1A2B4C]/30 backdrop-blur-[1px] transition-opacity"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative z-50 h-full w-64 shadow-lg animate-in slide-in-from-left duration-200">
-            {sidebarContent}
+          <div className="relative z-50 h-full w-64 shadow-xl animate-in slide-in-from-left duration-200">
+            {renderSidebarContent(false)}
           </div>
         </div>
       )}

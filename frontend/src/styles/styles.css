@@ -100,40 +100,44 @@
   /* Corner radius base (8px) */
   --radius: 0.5rem;
 
-  /* Brand Signature: Crisp White + Baby Blue (#8FD9FB) Unslop Palette */
-  --baby-blue: #8fd9fb;
-  --baby-blue-hover: #70ccf7;
-  --baby-blue-tint: #e9f7fe;
-  --baby-blue-wash: #f5fbff;
-  --baby-blue-border: #cbeafd;
-  --baby-blue-deep: #0369a1;
-  --baby-blue-ink: #0b192c;
+  /* Handover Global Academic SaaS Palette */
+  --sky-blue: #29b6f6;
+  --bright-azure: #1e88e5;
+  --curved-border: #4fc3f7;
+  --azure-accent: #388ee8;
+  --primary-blue: #2196f3;
+  --surface-nav-active: #d9f2ff;
+  --surface-icon: #e1f0ff;
+  --surface-secondary: #f0f6fc;
+  --surface-page: #eff3f6;
+  --ink-dark: #1a2b4c;
 
-  /* Surface Ramp (Airy White Canvas + Pure White Elevated Cards) */
-  --background: #f5fbff;
-  --foreground: #0b192c;
+  /* Surface Ramp (Light Grey Foundation + Pure White Cards & Modals) */
+  --background: #eff3f6;
+  --foreground: #1a2b4c;
   --card: #ffffff;
-  --card-foreground: #0b192c;
+  --card-foreground: #1a2b4c;
   --popover: #ffffff;
-  --popover-foreground: #0b192c;
+  --popover-foreground: #1a2b4c;
 
-  /* Signature Primary Accent: Baby Blue #8FD9FB with Deep Ink (WCAG AAA 11.5:1) */
-  --primary: #8fd9fb;
-  --primary-foreground: #0b192c;
+  /* Primary Accent: Bright Azure #1E88E5 (hover #2196F3) */
+  --primary: #1e88e5;
+  --primary-foreground: #ffffff;
+  --primary-hover: #2196f3;
 
-  /* Raised Secondary Surface */
-  --secondary: #e9f7fe;
-  --secondary-foreground: #0b192c;
+  /* Raised Secondary Surface & Icon Tint */
+  --secondary: #e1f0ff;
+  --secondary-foreground: #1a2b4c;
 
   /* Muted Surface & Subtle Text Roles */
-  --muted: #f0f9ff;
-  --muted-foreground: #4b647d;
+  --muted: #f0f6fc;
+  --muted-foreground: #526580;
 
   /* Selection / Quiet Accent */
-  --accent: #e9f7fe;
-  --accent-foreground: #0b192c;
+  --accent: #d9f2ff;
+  --accent-foreground: #1e88e5;
 
-  /* Semantic Alerts & Status Roles (WCAG AA contrast compliant) */
+  /* Semantic Alerts & Status Roles */
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --success: #047857;
@@ -144,50 +148,50 @@
   --warning-foreground: #ffffff;
   --warning-surface: #fffbeb;
   --warning-border: #fde68a;
-  --info: #0369a1;
-  --info-surface: #e9f7fe;
-  --info-border: #8fd9fb;
-  --surface-subtle: #f0f9ff;
+  --info: #1e88e5;
+  --info-surface: #e1f0ff;
+  --info-border: #4fc3f7;
+  --surface-subtle: #f0f6fc;
 
-  /* Hairline Borders & Inputs (Crisp Sky-Tinted Hairlines) */
-  --border: #d4eefc;
-  --input: #cbeafd;
-  --ring: #0369a1;
+  /* Hairline Borders & Inputs */
+  --border: #d8e2ec;
+  --input: #cbd8e6;
+  --ring: #388ee8;
 
-  /* Sidebar Palette: Exact Baby Blue (#8FD9FB) with Crisp Ink & White Active Pills */
-  --sidebar: #8fd9fb;
-  --sidebar-foreground: #0b192c;
-  --sidebar-primary: #8fd9fb;
-  --sidebar-primary-foreground: #0b192c;
-  --sidebar-accent: #ffffff;
-  --sidebar-accent-foreground: #0b192c;
-  --sidebar-border: #6bc8f5;
-  --sidebar-ring: #8fd9fb;
+  /* Sidebar Palette: Clean White Rail with #D9F2FF Active Pill & #1E88E5 Active Text */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1a2b4c;
+  --sidebar-primary: #1e88e5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #d9f2ff;
+  --sidebar-accent-foreground: #1e88e5;
+  --sidebar-border: #d8e2ec;
+  --sidebar-ring: #4fc3f7;
 
-  /* Data Visualization Hierarchy: Baby Blue Ramp */
-  --chart-1: #8fd9fb;
-  --chart-2: #8fd9fb;
-  --chart-3: #8fd9fb;
-  --chart-4: #8fd9fb;
-  --chart-5: #cbeafd;
+  /* Data Visualization Hierarchy */
+  --chart-1: #1e88e5;
+  --chart-2: #2196f3;
+  --chart-3: #29b6f6;
+  --chart-4: #4fc3f7;
+  --chart-5: #e1f0ff;
 
-  /* Soft Airy Shadows */
-  --shadow-paper: 0 1px 2px 0 rgba(11, 25, 44, 0.04), 0 1px 3px 0 rgba(143, 217, 251, 0.14);
-  --shadow-action: 0 1px 2px 0 rgba(2, 132, 199, 0.14);
-  --glass-shadow: 0 2px 8px 0 rgba(143, 217, 251, 0.18);
+  /* Restrained Academic Shadows */
+  --shadow-paper: 0 1px 2px 0 rgba(26, 43, 76, 0.05), 0 1px 3px 0 rgba(26, 43, 76, 0.04);
+  --shadow-action: 0 1px 3px 0 rgba(30, 136, 229, 0.22);
+  --glass-shadow: 0 4px 16px 0 rgba(26, 43, 76, 0.08);
 
   /* Backward Compatibility Aliases */
-  --navy: #0b192c;
+  --navy: #1a2b4c;
   --paper: #ffffff;
-  --paper-ink: #0b192c;
+  --paper-ink: #1a2b4c;
   --peach: #d97706;
-  --lavender: #4b647d;
-  --electric: #0369a1;
+  --lavender: #526580;
+  --electric: #1e88e5;
   --rose: #dc2626;
   --glass: #ffffff;
-  --glass-border: #d4eefc;
-  --gradient-dusk: #f5fbff;
-  --gradient-action: #8fd9fb;
+  --glass-border: #d8e2ec;
+  --gradient-dusk: #eff3f6;
+  --gradient-action: #1e88e5;
 }
 
 .dark {

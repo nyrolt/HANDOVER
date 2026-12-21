@@ -168,7 +168,7 @@ export function NotchNavbar({ className, userRole, onLogout, ...props }: NotchNa
                     <div className="flex items-center gap-2">
                       <Link
                         to="/dashboard"
-                        className="px-3.5 py-1 text-xs font-semibold text-[#0B192C] bg-[#8FD9FB] hover:bg-[#70CCF7] border border-[#6BC8F5]/70 rounded-full transition-colors shadow-2xs whitespace-nowrap flex items-center gap-1.5"
+                        className="px-3.5 py-1 text-xs font-semibold text-white bg-[#1E88E5] hover:bg-[#2196F3] rounded-full transition-colors shadow-2xs whitespace-nowrap flex items-center gap-1.5"
                       >
                         <GraduationCap className="w-3.5 h-3.5" />
                         <span>Dashboard</span>
@@ -185,7 +185,7 @@ export function NotchNavbar({ className, userRole, onLogout, ...props }: NotchNa
                   ) : (
                     <Link
                       to="/auth"
-                      className="px-3.5 py-1 text-xs font-semibold text-[#0B192C] bg-[#8FD9FB] hover:bg-[#70CCF7] border border-[#6BC8F5]/70 rounded-full transition-colors shadow-2xs whitespace-nowrap flex items-center gap-1.5"
+                      className="px-3.5 py-1 text-xs font-semibold text-white bg-[#1E88E5] hover:bg-[#2196F3] rounded-full transition-colors shadow-2xs whitespace-nowrap flex items-center gap-1.5"
                     >
                       <LogIn className="w-3.5 h-3.5" />
                       <span>Sign in</span>
@@ -198,7 +198,7 @@ export function NotchNavbar({ className, userRole, onLogout, ...props }: NotchNa
               <div className="lg:hidden flex items-center gap-2 mb-1">
                 <Link
                   to={userRole ? "/dashboard" : "/auth"}
-                  className="px-3 py-1 text-[11px] font-semibold text-[#0B192C] bg-[#8FD9FB] hover:bg-[#70CCF7] border border-[#6BC8F5]/70 rounded-full whitespace-nowrap"
+                  className="px-3 py-1 text-[11px] font-semibold text-white bg-[#1E88E5] hover:bg-[#2196F3] rounded-full whitespace-nowrap"
                 >
                   {userRole ? "Dashboard" : "Sign in"}
                 </Link>
@@ -267,7 +267,7 @@ export function NotchNavbar({ className, userRole, onLogout, ...props }: NotchNa
               <div className="h-px bg-border my-2" />
               <Link
                 to={userRole ? "/dashboard" : "/auth"}
-                className="flex items-center justify-center gap-2 p-2.5 rounded-lg bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-sm font-semibold"
+                className="flex items-center justify-center gap-2 p-2.5 rounded-lg bg-[#1E88E5] hover:bg-[#2196F3] text-white text-sm font-semibold"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 {userRole ? "Enter Academic Dashboard" : "Sign in to Portal"}

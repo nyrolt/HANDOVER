@@ -288,12 +288,12 @@ function AuthPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background text-foreground flex flex-col justify-between selection:bg-[#8FD9FB] selection:text-[#0B192C]">
+    <main className="min-h-screen bg-background text-foreground flex flex-col justify-between selection:bg-[#D9F2FF] selection:text-[#1A2B4C]">
       {/* Top Navbar */}
       <header className="w-full max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 font-bold flex items-center justify-center text-sm shadow-xs group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-[#1E88E5] text-white border border-[#4FC3F7]/60 font-bold flex items-center justify-center text-sm shadow-xs group-hover:scale-105 transition-transform">
               H
             </div>
             <span className="font-bold text-base tracking-tight text-neutral-900">Handover</span>
@@ -309,7 +309,7 @@ function AuthPage() {
             onClick={() => setShowMobilePreview(!showMobilePreview)}
             className="xl:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-200/80 text-neutral-700 font-medium hover:bg-neutral-300 transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#0B192C]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#1E88E5]" />
             <span>{showMobilePreview ? "Show Form" : "Preview Dashboard"}</span>
           </button>
 
@@ -385,7 +385,7 @@ function AuthPage() {
                         setRecoveryError(null);
                         setRecoveryNotice(null);
                       }}
-                      className="font-semibold text-neutral-900 hover:text-[#0B192C] underline underline-offset-4 transition-colors"
+                      className="font-semibold text-neutral-900 hover:text-[#1E88E5] underline underline-offset-4 transition-colors"
                     >
                       Register a Student Account
                     </button>
@@ -402,7 +402,7 @@ function AuthPage() {
                         setRecoveryError(null);
                         setRecoveryNotice(null);
                       }}
-                      className="font-semibold text-neutral-900 hover:text-[#0B192C] underline underline-offset-4 transition-colors"
+                      className="font-semibold text-neutral-900 hover:text-[#1E88E5] underline underline-offset-4 transition-colors"
                     >
                       Back to Sign in
                     </button>
@@ -445,7 +445,7 @@ function AuthPage() {
                       : "text-neutral-600 hover:text-neutral-900"
                   }`}
                 >
-                  <GraduationCap className="w-3.5 h-3.5 text-[#0B192C]" aria-hidden="true" />
+                  <GraduationCap className="w-3.5 h-3.5 text-[#1E88E5]" aria-hidden="true" />
                   <span>Faculty</span>
                 </button>
 
@@ -476,7 +476,7 @@ function AuthPage() {
               </div>
             ) : (
               <div className="bg-white border border-neutral-200/90 rounded-2xl p-3 text-xs text-neutral-600 flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-[#0B192C] shrink-0 mt-0.5" />
+                <ShieldCheck className="w-4 h-4 text-[#1E88E5] shrink-0 mt-0.5" />
                 <span>
                   Public signup is restricted to students and requires email verification before
                   accessing enrolled rosters. Faculty accounts are provisioned by institution
@@ -678,7 +678,7 @@ function AuthPage() {
                 <button
                   type="submit"
                   disabled={isSubmittingSignIn}
-                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
+                  className="w-full h-11 bg-[#1E88E5] hover:bg-[#2196F3] disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
                 >
                   {isSubmittingSignIn ? (
                     <>
@@ -719,13 +719,13 @@ function AuthPage() {
                     placeholder="user@institution.edu"
                     autoComplete="email"
                     required
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8FD9FB]/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-[#4FC3F7] focus:outline-none focus:ring-2 focus:ring-[#29B6F6]/25"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmittingRecovery}
-                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="w-full h-11 bg-[#1E88E5] hover:bg-[#2196F3] disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   {isSubmittingRecovery ? (
                     <>
@@ -762,7 +762,7 @@ function AuthPage() {
                     autoComplete="new-password"
                     required
                     minLength={8}
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8FD9FB]/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-[#4FC3F7] focus:outline-none focus:ring-2 focus:ring-[#29B6F6]/25"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -781,13 +781,13 @@ function AuthPage() {
                     autoComplete="new-password"
                     required
                     minLength={8}
-                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8FD9FB]/15"
+                    className="w-full bg-white text-neutral-900 placeholder:text-neutral-500 text-xs h-11 px-4 rounded-xl border border-slate-200 focus:border-[#4FC3F7] focus:outline-none focus:ring-2 focus:ring-[#29B6F6]/25"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmittingRecovery}
-                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="w-full h-11 bg-[#1E88E5] hover:bg-[#2196F3] disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   {isSubmittingRecovery ? (
                     <>
@@ -969,7 +969,7 @@ function AuthPage() {
                 <button
                   type="submit"
                   disabled={isSubmittingSignUp}
-                  className="w-full h-11 bg-[#8FD9FB] hover:bg-[#70CCF7] disabled:opacity-60 text-[#0B192C] border border-[#6BC8F5]/70 rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
+                  className="w-full h-11 bg-[#1E88E5] hover:bg-[#2196F3] disabled:opacity-60 text-white rounded-full text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all group mt-2"
                 >
                   {isSubmittingSignUp ? (
                     <>
@@ -989,7 +989,7 @@ function AuthPage() {
             {/* Footer inside Left Column */}
             <div className="pt-4 border-t border-neutral-200/60 flex items-center justify-between text-[11px] text-neutral-400">
               <div className="flex items-center gap-1.5">
-                <div className="w-4 h-4 rounded-sm bg-[#8FD9FB] text-[#0B192C] border border-[#6BC8F5]/70 font-bold flex items-center justify-center text-[9px]">
+                <div className="w-4 h-4 rounded-sm bg-[#1E88E5] text-white border border-[#4FC3F7]/60 font-bold flex items-center justify-center text-[9px]">
                   H
                 </div>
                 <span>© 2026 HANDOVER</span>

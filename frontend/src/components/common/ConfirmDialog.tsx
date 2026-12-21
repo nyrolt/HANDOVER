@@ -35,9 +35,9 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => (!nextOpen ? onCancel() : undefined)}>
-      <AlertDialogContent className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-md">
+      <AlertDialogContent className="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-base font-semibold text-slate-900">
+          <AlertDialogTitle className="text-base font-semibold text-[#1A2B4C]">
             {title}
           </AlertDialogTitle>
           <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed">
@@ -61,7 +61,7 @@ export function ConfirmDialog({
             className={
               variant === "destructive"
                 ? "text-xs bg-rose-600 hover:bg-rose-700 text-white"
-                : "text-xs bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70"
+                : "text-xs bg-[#1E88E5] hover:bg-[#2196F3] text-white"
             }
           >
             {busy ? "Processing..." : confirmLabel}

@@ -79,17 +79,17 @@ export function TeacherReports() {
       tier: "A+",
       label: "Excellent (≥ 80%)",
       count: 0,
-      color: "bg-[#8FD9FB]",
-      text: "text-[#0B192C]",
-      badgeBg: "bg-[#E9F7FE] border-[#CBEAFD]",
+      color: "bg-[#1E88E5]",
+      text: "text-[#1E88E5]",
+      badgeBg: "bg-[#E1F0FF] border-[#4FC3F7]/40",
     },
     {
       tier: "A",
       label: "Very Good (≥ 70%)",
       count: 0,
-      color: "bg-[#8FD9FB]",
-      text: "text-[#0B192C]",
-      badgeBg: "bg-[#E9F7FE] border-[#CBEAFD]",
+      color: "bg-[#1E88E5]",
+      text: "text-[#1E88E5]",
+      badgeBg: "bg-[#E1F0FF] border-[#4FC3F7]/40",
     },
     {
       tier: "B+",
@@ -163,7 +163,7 @@ export function TeacherReports() {
           <Button
             size="sm"
             onClick={() => exportToCSV(currentSection, rows)}
-            className="bg-[#8FD9FB] hover:bg-[#70CCF7] text-[#0B192C] border border-[#6BC8F5]/70 text-xs gap-1.5 h-8 rounded-md px-3 font-medium"
+            className="bg-[#1E88E5] hover:bg-[#2196F3] text-white text-xs gap-1.5 h-8 rounded-md px-3 font-semibold"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Download CSV</span>
@@ -212,8 +212,8 @@ export function TeacherReports() {
 
       {/* Grade Tier Distribution Visualization */}
       {totalStudents === 0 ? (
-        <div className="bg-white border border-[#CBEAFD] rounded-2xl p-8 sm:p-12 text-center shadow-xs">
-          <div className="w-14 h-14 rounded-2xl bg-[#E9F7FE] border border-[#CBEAFD] flex items-center justify-center mx-auto mb-4 text-[#0B192C]">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-8 sm:p-12 text-center shadow-xs">
+          <div className="w-14 h-14 rounded-2xl bg-[#E1F0FF] border border-[#4FC3F7]/40 flex items-center justify-center mx-auto mb-4 text-[#1E88E5]">
             <Users className="w-7 h-7" />
           </div>
           <h3 className="font-serif text-2xl font-normal text-slate-900 tracking-tight">
@@ -225,7 +225,7 @@ export function TeacherReports() {
           </p>
         </div>
       ) : (
-        <div className="bg-white border border-[#CBEAFD] rounded-xl p-5 space-y-4 shadow-xs">
+        <div className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Grade Tier Distribution</h3>

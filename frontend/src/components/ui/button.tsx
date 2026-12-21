@@ -10,18 +10,18 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[#8FD9FB] text-[#0B192C] font-semibold border border-[#6BC8F5]/70 shadow-2xs hover:bg-[#70CCF7]",
+          "bg-[#1E88E5] text-white font-semibold border border-[#1E88E5] shadow-2xs hover:bg-[#2196F3] hover:border-[#2196F3]",
         glass:
-          "border border-[#CBEAFD] bg-white/85 text-[#0B192C] backdrop-blur-xl shadow-2xs hover:bg-[#F0F9FF]",
+          "border border-slate-200/90 bg-white/90 text-[#1A2B4C] backdrop-blur-xl shadow-2xs hover:bg-[#F0F6FC] hover:border-[#4FC3F7]",
         violet:
-          "bg-[#8FD9FB] text-[#0B192C] font-semibold border border-[#6BC8F5]/70 shadow-2xs hover:bg-[#70CCF7]",
+          "bg-[#1E88E5] text-white font-semibold border border-[#1E88E5] shadow-2xs hover:bg-[#2196F3] hover:border-[#2196F3]",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-[#CBEAFD] bg-white text-[#0B192C] shadow-2xs hover:bg-[#E9F7FE] hover:border-[#8FD9FB]",
+          "border border-slate-200 bg-white text-[#1A2B4C] shadow-2xs hover:bg-[#F0F6FC] hover:border-[#4FC3F7] hover:text-[#1E88E5]",
         secondary:
-          "bg-[#E9F7FE] text-[#0B192C] border border-[#CBEAFD] shadow-2xs hover:bg-[#D5F0FD]",
-        ghost: "hover:bg-[#E9F7FE] hover:text-[#0B192C]",
-        link: "text-[#0B192C] underline-offset-4 hover:underline",
+          "bg-[#E1F0FF] text-[#1E88E5] font-semibold border border-[#4FC3F7]/40 shadow-2xs hover:bg-[#D9F2FF]",
+        ghost: "text-[#1A2B4C] hover:bg-[#F0F6FC] hover:text-[#1E88E5]",
+        link: "text-[#1E88E5] underline-offset-4 hover:underline hover:text-[#2196F3]",
       },
       size: {
         default: "h-9 px-4 py-2",
